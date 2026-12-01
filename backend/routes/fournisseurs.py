@@ -3,16 +3,17 @@
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from backend.arrondi import round_output
-from backend.deps import Connecte, get_conn
+from backend.deps import Connecte, Emplacements, get_conn, get_conn_comptes
 from backend.models import ApplicationListeFournisseurs, FournisseurCreation, FournisseurModif
-from backend.services import droits, fournisseurs, fournisseurs_liste
+from backend.services import droits, fournisseurs, fournisseurs_liste, fournisseurs_proposes
 
 router = APIRouter(prefix="/api/fournisseurs", tags=["fournisseurs"])
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 
 
 @router.get("")
@@ -21,12 +22,17 @@ def read_fournisseurs(conn: Conn) -> list[dict]:
 
 
 @router.post("", status_code=201)
-def create_fournisseur(corps: FournisseurCreation, conn: Conn, utilisateur: Connecte) -> dict:
-    valeurs = corps.model_dump()
-    if not utilisateur.admin:
-        # Proposé par un contributeur : à valider par un administrateur.
-        valeurs["statut"] = "A valider"
-    return fournisseurs.create_fournisseur(conn, valeurs)
+def create_fournisseur(
+    corps: FournisseurCreation,
+    request: Request,
+    emp: Emplacements,
+    conn: Conn,
+    comptes: ConnComptes,
+    utilisateur: Connecte,
+) -> dict:
+    return fournisseurs_proposes.create_depuis_projet(
+        conn, comptes, request.app.state.registre, emp.code, utilisateur, corps.model_dump()
+    )
 
 
 @router.post("/comparaison")

@@ -3,13 +3,14 @@
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
-from backend.deps import Auteur, Connecte, Emplacements, get_conn
+from backend.deps import Auteur, Connecte, Emplacements, get_conn, get_conn_comptes
 from backend.models import ApplicationImport
 from backend.services import (
+    fournisseurs_proposes,
     guide_import,
     import_analyse,
     import_application,
@@ -19,6 +20,7 @@ from backend.services import (
 
 router = APIRouter(prefix="/api", tags=["import"])
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -78,8 +80,17 @@ def read_depot(depot: int, conn: Conn) -> dict:
 
 @router.post("/imports/{depot}/appliquer")
 def apply_depot(
-    depot: int, corps: ApplicationImport, emp: Emplacements, conn: Conn, utilisateur: Connecte
+    depot: int,
+    corps: ApplicationImport,
+    request: Request,
+    emp: Emplacements,
+    conn: Conn,
+    comptes: ConnComptes,
+    utilisateur: Connecte,
 ) -> dict:
+    proposes = fournisseurs_proposes.proposer_depuis_depot(
+        conn, comptes, request.app.state.registre, emp.code, depot, corps.decisions, utilisateur
+    )
     return import_application.apply_depot(
         conn,
         emp.base,
@@ -87,6 +98,7 @@ def apply_depot(
         depot,
         corps.decisions,
         utilisateur,
+        proposes,
     )
 
 

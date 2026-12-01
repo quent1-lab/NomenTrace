@@ -66,7 +66,7 @@ def get_fiche(conn: sqlite3.Connection, nom: str) -> dict:
     return fournisseur
 
 
-def _homonyme(conn: sqlite3.Connection, nom: str) -> str | None:
+def homonyme(conn: sqlite3.Connection, nom: str) -> str | None:
     """Fournisseur actif dont le nom ne diffère que par la casse, les espaces ou la ponctuation."""
     cle = normaliser_entete(nom)
     for (autre,) in conn.execute("SELECT nom FROM fournisseur WHERE archive = 0").fetchall():
@@ -82,9 +82,9 @@ def create_fournisseur(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> dic
     """
     nom = valeurs["nom"]
     with db.transaction(conn):
-        homonyme = _homonyme(conn, nom)
-        if homonyme is not None:
-            raise Conflit(f"Le fournisseur « {homonyme} » existe déjà.")
+        autre = homonyme(conn, nom)
+        if autre is not None:
+            raise Conflit(f"Le fournisseur « {autre} » existe déjà.")
         existant = db.fetch_one(conn, "SELECT statut FROM fournisseur WHERE nom = ?", (nom,))
         if existant is not None:
             renseignes = {cle: v for cle, v in valeurs.items() if v is not None and cle != "nom"}

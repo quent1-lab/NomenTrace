@@ -24,6 +24,7 @@ from backend.services import (
     saisie,
     sauvegardes,
 )
+from backend.services.fournisseurs_liste import cle_nom
 from backend.services.import_analyse import avec_attributs, identiques
 
 ORIGINE = journal.ORIGINE_IMPORT
@@ -41,8 +42,11 @@ class Application:
         conn: sqlite3.Connection,
         decisions: dict[str, dict],
         utilisateur: droits.Utilisateur | None = None,
+        proposes: set[str] | None = None,
     ) -> None:
         self.conn = conn
+        # Fournisseurs proposés à l'organisme juste avant (noms normalisés).
+        self.proposes = proposes or set()
         self.decisions = decisions
         self.utilisateur = utilisateur
         self.crees: dict[int, str] = {}
@@ -186,7 +190,7 @@ def _creer_entite(conn: sqlite3.Connection, entite: dict, lot: int) -> bool:
         if propagation.etat(conn).get("actif"):
             raise LigneRefusee(
                 f"le fournisseur « {entite['nom']} » n'est pas dans la liste de l'organisme :"
-                " il s'y ajoute depuis la page de l'organisme."
+                " le proposer demande la permission achats."
             )
         # Trouvé par l'équipe : à compléter et valider par une personne autorisée.
         db.insert_row(conn, "fournisseur", {"nom": entite["nom"], "statut": "A valider"})
@@ -227,7 +231,10 @@ def _creer_entite(conn: sqlite3.Connection, entite: dict, lot: int) -> bool:
 def _appliquer_entite(app: Application, ligne: dict, decision: dict) -> bool:
     if decision.get("action") != "creer":
         return False
-    return _creer_entite(app.conn, ligne["donnees"]["entite"], ligne["lot_id"])
+    entite = ligne["donnees"]["entite"]
+    if entite["type"] == "fournisseur" and cle_nom(entite["nom"]) in app.proposes:
+        return True
+    return _creer_entite(app.conn, entite, ligne["lot_id"])
 
 
 # --- Une ligne par catégorie ----------------------------------------------------------------------
@@ -391,6 +398,7 @@ def apply_depot(
     depot: int,
     decisions: dict[str, dict],
     utilisateur: droits.Utilisateur | None = None,
+    proposes: set[str] | None = None,
 ) -> dict:
     """Applique les décisions ; une sauvegarde de la base est prise juste avant.
 
@@ -403,7 +411,7 @@ def apply_depot(
             f"Le dépôt {depot} est déjà {lots[0]['statut']} : il ne peut plus être appliqué."
         )
     sauvegardes.create_sauvegarde(chemin_base, dossier_sauvegardes)
-    app = Application(conn, decisions, utilisateur)
+    app = Application(conn, decisions, utilisateur, proposes)
     with db.transaction(conn):
         lignes = import_depots.list_lignes(conn, depot)
         # Les entités d'abord : les lignes qui les citent en ont besoin.

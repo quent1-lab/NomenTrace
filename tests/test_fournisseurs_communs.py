@@ -253,8 +253,9 @@ def test_liste_verrouillee_dans_un_projet(app: FastAPI, range_: TestClient) -> N
     creer_compte(app, "admin@ecole.test", "administrateur")
     admin = connecter(app, "admin@ecole.test")
     avant = lire(app, PROJET, FICHES)
+    # Proposer un fournisseur passe par l'organisme (tests/test_fournisseurs_proposes.py) ;
+    # modifier ou archiver une fiche de la liste reste refusé dans le projet.
     for methode, adresse, corps in (
-        ("POST", "/api/fournisseurs", {"nom": "Neuf"}),
         ("PATCH", "/api/fournisseurs/Farnell", {"contact": "x"}),
         ("POST", "/api/fournisseurs/Atelier/archiver", None),
     ):

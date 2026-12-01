@@ -290,7 +290,8 @@ export async function afficherOngletFournisseurs(cible, parametres = null) {
       el("p", { class: "texte-doux" }, "Un fournisseur archivé n'est plus proposé, mais les composants et les commandes qui le citent le gardent."),
       el("span", { class: "actions" },
         champFichierListe(comparer),
-        el("button", { type: "button", class: "bouton si-ecriture si-libre", onclick: () => ouvrirFormulaireFournisseur(null, { fournisseurs, surEnregistre: rafraichir }) }, "Nouveau fournisseur"),
+        // Projet rangé : la liste est celle de l'organisme, on y propose un fournisseur.
+        el("button", { type: "button", class: reglagesImposes() ? "bouton si-achats" : "bouton si-ecriture", onclick: () => ouvrirFormulaireFournisseur(null, { fournisseurs, surEnregistre: rafraichir }) }, reglagesImposes() ? "Proposer un fournisseur" : "Nouveau fournisseur"),
       ),
     ),
     fournisseurs.length
