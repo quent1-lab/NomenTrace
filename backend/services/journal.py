@@ -25,6 +25,12 @@ CLES_PRIMAIRES: dict[str, str] = {
     "frais_commande": "id",
     "commune": "numero",
     "frais_commune": "id",
+    "membre": "id",
+    "pole": "id",
+    "lot_planning": "id",
+    "tache": "id",
+    "periode": "id",
+    "jalon": "id",
 }
 
 

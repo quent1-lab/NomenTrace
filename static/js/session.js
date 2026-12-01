@@ -16,6 +16,7 @@ export async function chargerSession() {
   corps.toggle("peut-achats", aPermission("achats"));
   corps.toggle("peut-ensembles", aPermission("ensembles"));
   corps.toggle("peut-attributs", aPermission("attributs"));
+  corps.toggle("peut-planning", aPermission("planning"));
   corps.toggle("reglages-imposes", Boolean(reglagesImposes()));
   corps.toggle("blocs-imposes", familleImposee("blocs"));
   corps.toggle("fournisseurs-imposes", Boolean(reglagesImposes()) && !fournisseursLibres());

@@ -20,6 +20,7 @@ const PERMISSIONS = [
   ["achats", "Achats : commandes, réceptions, demandes de devis, fiches fournisseurs"],
   ["ensembles", "Ensembles : créer et modifier l'arborescence (hors budgets)"],
   ["attributs", "Attributs : créer et modifier les attributs et leurs valeurs"],
+  ["planning", "Planning : pôles, lots, tâches, périodes, jalons et membres"],
 ];
 
 function cases(nom, options, coches) {

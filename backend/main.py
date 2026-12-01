@@ -34,6 +34,7 @@ from backend.routes import (
     mcp,
     nettoyage,
     pilotage,
+    planning,
     recherche,
     sante,
     session,
@@ -63,6 +64,7 @@ SANS_EXPORT: tuple[str, ...] = (
     "/api/dossiers",
     "/api/projets",
     "/api/mcp",
+    "/api/planning",
 )
 
 # Routes de l'API, dans l'ordre d'inclusion ; chacune a sa règle dans services/droits.py.
@@ -84,6 +86,7 @@ MODULES = (
     routes_sauvegardes,
     recherche,
     visas,
+    planning,
     mcp,
 )
 ROUTEURS_PROJET = (session.router_projet, *(module.router for module in MODULES))

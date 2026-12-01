@@ -1,0 +1,222 @@
+"""Planning : structure (membres, pôles, lots, périodes, jalons), identifiants, archivage.
+
+Chaque élément porte un identifiant texte stable (POL-001, LOT-001, TAC-0001…), qu'une copie
+du planning garde. Les tâches vivent dans `planning_taches.py`, la lecture calculée dans
+`planning_lecture.py`. Tout s'archive ; rien ne se supprime ici.
+"""
+
+import sqlite3
+from datetime import datetime
+from typing import Any
+
+from backend import db
+from backend.erreurs import Conflit, ErreurMetier, Introuvable
+from backend.services import journal
+
+# Préfixe et largeur du numéro de chaque table : liste blanche des tables du planning.
+PREFIXES: dict[str, tuple[str, int]] = {
+    "membre": ("MEM-", 3),
+    "pole": ("POL-", 3),
+    "lot_planning": ("LOT-", 3),
+    "tache": ("TAC-", 4),
+    "periode": ("PER-", 2),
+    "jalon": ("JAL-", 3),
+}
+LIBELLES: dict[str, str] = {
+    "membre": "Membre",
+    "pole": "Pôle",
+    "lot_planning": "Lot",
+    "tache": "Tâche",
+    "periode": "Période",
+    "jalon": "Jalon",
+}
+# Colonnes modifiables par l'API, table par table.
+COLONNES: dict[str, frozenset[str]] = {
+    "membre": frozenset({"nom"}),
+    "pole": frozenset({"nom", "code_bloc", "ordre"}),
+    "lot_planning": frozenset({"nom", "pole_id", "ordre"}),
+    "periode": frozenset({"nom", "debut", "fin"}),
+    "jalon": frozenset({"nom", "date", "pole_id"}),
+}
+# Tables qui ont une colonne modifie_le.
+HORODATEES: frozenset[str] = frozenset({"membre", "pole", "lot_planning", "tache", "jalon"})
+
+
+def maintenant() -> str:
+    return datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def nouvel_id(conn: sqlite3.Connection, table: str) -> str:
+    """Identifiant suivant : le plus grand numéro de la table, plus un."""
+    prefixe, largeur = PREFIXES[table]
+    lignes = conn.execute(
+        f"SELECT id FROM {table} WHERE id LIKE ?",  # noqa: S608 - table de PREFIXES
+        (prefixe + "%",),
+    ).fetchall()
+    numeros = [
+        int(ligne[0][len(prefixe) :]) for ligne in lignes if ligne[0][len(prefixe) :].isdigit()
+    ]
+    return f"{prefixe}{(max(numeros, default=0) + 1):0{largeur}d}"
+
+
+def lire(conn: sqlite3.Connection, table: str, identifiant: str, actif: bool = True) -> dict:
+    """Ligne d'une table du planning ; refus si absente, ou archivée quand `actif`."""
+    if table not in PREFIXES:
+        raise ValueError(f"Table hors planning : {table}")
+    ligne = db.fetch_one(
+        conn,
+        f"SELECT * FROM {table} WHERE id = ?",  # noqa: S608 - table de PREFIXES
+        (identifiant,),
+    )
+    if ligne is None:
+        raise Introuvable(f"{LIBELLES[table]} « {identifiant} » introuvable.")
+    if actif and ligne["archive"]:
+        raise Conflit(f"{LIBELLES[table]} « {identifiant} » est archivé.")
+    return ligne
+
+
+def verifier_dates(debut: str, fin: str) -> None:
+    if fin < debut:
+        raise ErreurMetier(f"La fin ({fin}) précède le début ({debut}).")
+
+
+def _verifier_references(conn: sqlite3.Connection, table: str, valeurs: dict[str, Any]) -> None:
+    if valeurs.get("pole_id") is not None:
+        lire(conn, "pole", valeurs["pole_id"])
+    if valeurs.get("code_bloc") is not None:
+        bloc = db.fetch_one(
+            conn, "SELECT archive FROM bloc WHERE code = ?", (valeurs["code_bloc"],)
+        )
+        if bloc is None:
+            raise Introuvable(f"Bloc « {valeurs['code_bloc']} » introuvable.")
+    if table == "lot_planning" and "pole_id" in valeurs and valeurs["pole_id"] is None:
+        raise ErreurMetier("Un lot appartient à un pôle.")
+
+
+def create(conn: sqlite3.Connection, table: str, valeurs: dict[str, Any]) -> dict:
+    """Crée un membre, un pôle, un lot, une période ou un jalon ; journalisé."""
+    colonnes = sorted(set(valeurs) & COLONNES[table])
+    with db.transaction(conn):
+        _verifier_references(conn, table, valeurs)
+        if table == "periode":
+            verifier_dates(valeurs["debut"], valeurs["fin"])
+        identifiant = nouvel_id(conn, table)
+        champs = ["id", *colonnes]
+        conn.execute(
+            f"INSERT INTO {table} ({', '.join(champs)})"  # noqa: S608 - listes blanches
+            f" VALUES ({', '.join('?' for _ in champs)})",
+            (identifiant, *(valeurs[c] for c in colonnes)),
+        )
+        journal.write_journal(conn, table, identifiant, "creation", None, valeurs.get("nom"))
+    return lire(conn, table, identifiant, actif=False)
+
+
+def patch(
+    conn: sqlite3.Connection, table: str, identifiant: str, modifications: dict[str, Any]
+) -> dict:
+    """Modifie un élément de structure, champ par champ, journalisé."""
+    with db.transaction(conn):
+        actuel = lire(conn, table, identifiant)
+        _verifier_references(conn, table, modifications)
+        if table == "periode":
+            verifier_dates(
+                modifications.get("debut", actuel["debut"]), modifications.get("fin", actuel["fin"])
+            )
+        changes = journal.update_with_journal(
+            conn, table, identifiant, modifications, COLONNES[table]
+        )
+        if changes and table in HORODATEES:
+            toucher(conn, table, identifiant)
+    return lire(conn, table, identifiant, actif=False)
+
+
+def toucher(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
+    conn.execute(
+        f"UPDATE {table} SET modifie_le = ? WHERE id = ?",  # noqa: S608 - table de PREFIXES
+        (maintenant(), identifiant),
+    )
+
+
+# Enfants actifs qui empêchent d'archiver : (table enfant, colonne, libellé).
+_ENFANTS: dict[str, tuple[str, str, str]] = {
+    "pole": ("lot_planning", "pole_id", "lot(s)"),
+    "lot_planning": ("tache", "lot_id", "tâche(s)"),
+}
+# Parent qui doit être actif pour désarchiver : (table parent, colonne).
+_PARENTS: dict[str, tuple[str, str]] = {
+    "lot_planning": ("pole", "pole_id"),
+    "tache": ("lot_planning", "lot_id"),
+}
+
+
+def archiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
+    """Archive un élément ; un pôle ou un lot qui a encore des enfants actifs est refusé."""
+    with db.transaction(conn):
+        lire(conn, table, identifiant)
+        if table in _ENFANTS:
+            enfant, colonne, libelle = _ENFANTS[table]
+            nombre = conn.execute(
+                f"SELECT COUNT(*) FROM {enfant} WHERE {colonne} = ? AND archive = 0",  # noqa: S608
+                (identifiant,),
+            ).fetchone()[0]
+            if nombre:
+                raise Conflit(
+                    f"{LIBELLES[table]} « {identifiant} » contient encore {nombre} {libelle} :"
+                    " archivez-les d'abord."
+                )
+        journal.update_with_journal(
+            conn, table, identifiant, {"archive": 1}, frozenset({"archive"})
+        )
+        if table in HORODATEES:
+            toucher(conn, table, identifiant)
+
+
+def desarchiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
+    """Remet un élément en service ; refusé si son parent est archivé."""
+    with db.transaction(conn):
+        ligne = lire(conn, table, identifiant, actif=False)
+        if table in _PARENTS:
+            parent, colonne = _PARENTS[table]
+            lire(conn, parent, ligne[colonne])
+        if table == "tache" and ligne["parent_id"]:
+            lire(conn, "tache", ligne["parent_id"])
+        journal.unarchive(conn, table, identifiant)
+        if table in HORODATEES:
+            toucher(conn, table, identifiant)
+
+
+# --- Membres --------------------------------------------------------------------------------
+
+
+def sync_membres(conn: sqlite3.Connection, comptes: list[dict]) -> None:
+    """Membres tirés des comptes du projet : ajoute les absents, suit les changements de nom.
+
+    `comptes` : [{id, nom}] des comptes qui ont accès au projet. Un membre dont le compte perd
+    son accès reste (il peut porter des tâches) ; rien n'est archivé ici.
+    """
+    with db.transaction(conn):
+        connus = {
+            ligne["compte_id"]: ligne
+            for ligne in db.fetch_all(conn, "SELECT * FROM membre WHERE compte_id IS NOT NULL")
+        }
+        for compte in comptes:
+            membre = connus.get(compte["id"])
+            if membre is None:
+                identifiant = nouvel_id(conn, "membre")
+                conn.execute(
+                    "INSERT INTO membre (id, nom, compte_id) VALUES (?, ?, ?)",
+                    (identifiant, compte["nom"], compte["id"]),
+                )
+                journal.write_journal(conn, "membre", identifiant, "creation", None, compte["nom"])
+            elif membre["nom"] != compte["nom"]:
+                journal.update_with_journal(
+                    conn, "membre", membre["id"], {"nom": compte["nom"]}, COLONNES["membre"]
+                )
+
+
+def membre_du_compte(conn: sqlite3.Connection, compte_id: int | None) -> str | None:
+    """Identifiant du membre qui représente ce compte, s'il existe."""
+    if compte_id is None:
+        return None
+    ligne = db.fetch_one(conn, "SELECT id FROM membre WHERE compte_id = ?", (compte_id,))
+    return ligne["id"] if ligne else None

@@ -610,7 +610,7 @@ class InvitationAcceptation(ModeleSecret):
 
 
 Role = Literal["lecteur", "contributeur", "administrateur"]
-Permission = Literal["achats", "ensembles", "attributs"]
+Permission = Literal["achats", "ensembles", "attributs", "planning"]
 
 
 class UtilisateurCreation(Modele):
@@ -704,3 +704,52 @@ class ProfilModif(Modele):
 
 class ResponsableAchats(Modele):
     utilisateur_id: int
+
+
+# --- Planning -------------------------------------------------------------------------------
+
+DatePlanning = Annotated[str, Field(pattern=MOTIF_DATE)]
+
+
+class ElementPlanning(Modele):
+    """Membre, pôle, lot, période ou jalon : chaque table prend ses champs (service)."""
+
+    nom: str | None = Field(default=None, min_length=1, max_length=200)
+    code_bloc: str | None = None
+    pole_id: str | None = None
+    ordre: int | None = None
+    debut: DatePlanning | None = None
+    fin: DatePlanning | None = None
+    date: DatePlanning | None = None
+
+
+class PiecesTache(Modele):
+    composants: list[str] = []
+    ensembles: list[str] = []
+
+
+class TacheCreation(Modele):
+    nom: str = Field(min_length=1, max_length=200)
+    lot_id: str | None = None
+    parent_id: str | None = None
+    debut: DatePlanning
+    fin: DatePlanning
+    avancement: int = Field(default=0, ge=0, le=100)
+    responsable_id: str | None = None
+    ordre: int = 0
+    intervenants: list[str] | None = None
+    precedentes: list[str] | None = None
+    pieces: PiecesTache | None = None
+
+
+class TacheModif(Modele):
+    nom: str | None = Field(default=None, min_length=1, max_length=200)
+    lot_id: str | None = None
+    debut: DatePlanning | None = None
+    fin: DatePlanning | None = None
+    avancement: int | None = Field(default=None, ge=0, le=100)
+    responsable_id: str | None = None
+    ordre: int | None = None
+    intervenants: list[str] | None = None
+    precedentes: list[str] | None = None
+    pieces: PiecesTache | None = None

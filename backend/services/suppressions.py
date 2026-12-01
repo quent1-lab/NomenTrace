@@ -103,6 +103,9 @@ def raison_bloc(conn: sqlite3.Connection, code: str) -> str | None:
     nombre = _compter(conn, "SELECT COUNT(*) FROM composant WHERE bloc_code = ?", code)
     if nombre:
         return f"porte {_pluriel(nombre, 'composant', 'composants')}, archivés compris"
+    poles = _compter(conn, "SELECT COUNT(*) FROM pole WHERE code_bloc = ?", code)
+    if poles:
+        return f"cité par {_pluriel(poles, 'pôle', 'pôles')} du planning, archivés compris"
     return None
 
 
@@ -111,7 +114,10 @@ def raison_ensemble(conn: sqlite3.Connection, code: str) -> str | None:
     affectations = _compter(conn, "SELECT COUNT(*) FROM affectation WHERE ensemble_code = ?", code)
     montages = _compter(conn, "SELECT COUNT(*) FROM mouvement_stock WHERE ensemble_code = ?", code)
     enfants = _compter(conn, "SELECT COUNT(*) FROM ensemble WHERE parent_code = ?", code)
+    taches = _compter(conn, "SELECT COUNT(*) FROM tache_piece WHERE ensemble_code = ?", code)
     traces = []
+    if taches:
+        traces.append(_pluriel(taches, "tâche du planning", "tâches du planning"))
     if affectations:
         traces.append(_pluriel(affectations, "affectation", "affectations"))
     if montages:
@@ -136,10 +142,25 @@ def _delete_composant(conn: sqlite3.Connection, identifiant: str) -> None:
         " WHERE composant_id = ?",
         (identifiant,),
     )
+    # Un lien de planning n'est pas une trace : il part avec le composant, noté au résumé.
+    taches = [
+        t["tache_id"]
+        for t in db.fetch_all(
+            conn, "SELECT tache_id FROM tache_piece WHERE composant_id = ?", (identifiant,)
+        )
+    ]
     conn.execute("DELETE FROM affectation WHERE composant_id = ?", (identifiant,))
     conn.execute("DELETE FROM composant_attribut WHERE composant_id = ?", (identifiant,))
+    conn.execute("DELETE FROM tache_piece WHERE composant_id = ?", (identifiant,))
     conn.execute("DELETE FROM composant WHERE id = ?", (identifiant,))
-    resume = _resume({**(ligne or {}), "affectations": affectations, "attributs": caracteristiques})
+    resume = _resume(
+        {
+            **(ligne or {}),
+            "affectations": affectations,
+            "attributs": caracteristiques,
+            "taches_planning": taches,
+        }
+    )
     journal.write_journal(conn, "composant", identifiant, CHAMP_SUPPRESSION, resume, None)
 
 

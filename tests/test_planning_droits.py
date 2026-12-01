@@ -1,0 +1,67 @@
+"""Droits du planning en mode connecté : permission planning, responsable, lecteur, membres."""
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from tests.test_comptes import (  # noqa: F401 - fixtures du mode connecté
+    app,
+    chemin_comptes,
+    code_projet,
+    connecter,
+    creer_compte,
+    scrypt_rapide,
+)
+from tests.test_planning import _cree, _lot, _planning, _tache
+
+
+def _structure(admin: TestClient, responsable: str = "ihm") -> tuple[str, str]:
+    lot = _lot(admin)
+    _planning(admin)  # les membres suivent les comptes du projet
+    membres = {m["nom"]: m["id"] for m in _planning(admin)["membres"]}
+    a_moi = _tache(admin, lot, "2026-12-01", "2026-12-10", responsable_id=membres[responsable])
+    autre = _tache(admin, lot, "2026-12-01", "2026-12-10")
+    return a_moi, autre
+
+
+def test_contributeur_regle_ses_taches_seulement(app: FastAPI) -> None:  # noqa: F811
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    creer_compte(app, "ihm@ecole.test", "contributeur", blocs=("IHM",))
+    admin = connecter(app, "admin@ecole.test")
+    a_moi, autre = _structure(admin)
+    ihm = connecter(app, "ihm@ecole.test")
+    assert ihm.patch(f"/api/planning/taches/{a_moi}", json={"avancement": 40}).status_code == 200
+    assert ihm.patch(f"/api/planning/taches/{autre}", json={"avancement": 40}).status_code == 403
+    assert ihm.patch(f"/api/planning/taches/{a_moi}", json={"nom": "x"}).status_code == 403
+    assert ihm.post("/api/planning/poles", json={"nom": "P"}).status_code == 403
+    assert _planning(ihm)["moi"] is not None
+
+
+def test_permission_planning_ouvre_la_structure(app: FastAPI) -> None:  # noqa: F811
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    creer_compte(app, "plan@ecole.test", "contributeur", permissions=("planning",))
+    admin = connecter(app, "admin@ecole.test")
+    _, autre = _structure(admin, "admin")
+    plan = connecter(app, "plan@ecole.test")
+    assert plan.post("/api/planning/poles", json={"nom": "P"}).status_code == 201
+    assert plan.patch(f"/api/planning/taches/{autre}", json={"nom": "y"}).status_code == 200
+
+
+def test_lecteur_lit_sans_ecrire(app: FastAPI) -> None:  # noqa: F811
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    creer_compte(app, "lecteur@ecole.test", "lecteur")
+    admin = connecter(app, "admin@ecole.test")
+    a_moi, _ = _structure(admin, "admin")
+    lecteur = connecter(app, "lecteur@ecole.test")
+    assert lecteur.get("/api/planning").status_code == 200
+    assert lecteur.patch(f"/api/planning/taches/{a_moi}", json={"avancement": 1}).status_code == 403
+
+
+def test_membres_suivent_les_comptes(app: FastAPI) -> None:  # noqa: F811
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    admin = connecter(app, "admin@ecole.test")
+    _cree(admin, "membres", nom="Encadrant extérieur")
+    noms = {m["nom"]: m["compte_id"] for m in _planning(admin)["membres"]}
+    assert noms["admin"] is not None
+    assert noms["Encadrant extérieur"] is None
+    _planning(admin)
+    assert len(_planning(admin)["membres"]) == 2

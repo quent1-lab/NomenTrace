@@ -10,8 +10,11 @@ Les rôles :
   mouvements de stock et les imports (ligne par ligne, dans ses blocs). Trois permissions
   s'ajoutent au cas par cas : « achats » (commandes, réceptions, demandes de devis,
   modification des fournisseurs), « ensembles » (création et modification de
-  l'arborescence) et « attributs » (création et modification des attributs et de leurs
-  valeurs). Tout contributeur peut proposer un fournisseur, qui reste « à valider » ;
+  l'arborescence), « attributs » (création et modification des attributs et de leurs
+  valeurs) et « planning » (pôles, lots, tâches, périodes, jalons, membres). Un contributeur
+  sans « planning » règle les dates, l'avancement et les intervenants des tâches dont il est
+  responsable ou intervenant. Tout contributeur peut proposer un fournisseur, qui reste
+  « à valider » ;
 - administrateur : tout, dont les paramètres, les budgets, les utilisateurs, le nettoyage,
   les sauvegardes et la validation des fournisseurs.
 
@@ -38,7 +41,8 @@ ROLES: tuple[str, ...] = (LECTEUR, CONTRIBUTEUR, ADMINISTRATEUR)
 ACHATS = "achats"
 ENSEMBLES = "ensembles"
 ATTRIBUTS = "attributs"
-PERMISSIONS: tuple[str, ...] = (ACHATS, ENSEMBLES, ATTRIBUTS)
+PLANNING = "planning"
+PERMISSIONS: tuple[str, ...] = (ACHATS, ENSEMBLES, ATTRIBUTS, PLANNING)
 
 GESTION = "gestion"
 LECTURE_ORGANISME = "lecture"
@@ -156,9 +160,12 @@ def exiger_ecriture(utilisateur: Utilisateur) -> None:
 
 def exiger_permission(utilisateur: Utilisateur, permission: str) -> None:
     if not utilisateur.a_permission(permission):
-        libelle = {ACHATS: "les achats", ENSEMBLES: "les ensembles", ATTRIBUTS: "les attributs"}[
-            permission
-        ]
+        libelle = {
+            ACHATS: "les achats",
+            ENSEMBLES: "les ensembles",
+            ATTRIBUTS: "les attributs",
+            PLANNING: "le planning",
+        }[permission]
         raise AccesRefuse(f"Vous n'avez pas la permission de modifier {libelle}.")
 
 
@@ -269,6 +276,7 @@ ADMIN = Regle("admin")
 ACHAT = Regle("permission", ACHATS)
 ENSEMBLE = Regle("permission", ENSEMBLES)
 ATTRIBUT = Regle("permission", ATTRIBUTS)
+PLAN = Regle("permission", PLANNING)
 COMPOSANT = Regle("composant", parametre="identifiant")
 
 REGLES: dict[tuple[str, str], Regle] = {
@@ -361,6 +369,20 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("POST", "/api/listes/{liste}"): ADMIN,
     ("PATCH", "/api/listes/{liste}/{code:path}"): ADMIN,
     ("DELETE", "/api/listes/{liste}/{code:path}"): ADMIN,
+    # Planning : structure avec la permission planning ; une tâche se modifie aussi par son
+    # responsable ou ses intervenants (dates, avancement, intervenants : contrôle dans la route).
+    ("GET", "/api/planning"): LECTURE,
+    ("POST", "/api/planning/{chemin}"): PLAN,
+    ("PATCH", "/api/planning/{chemin}/{identifiant}"): PLAN,
+    ("POST", "/api/planning/{chemin}/{identifiant}/archiver"): PLAN,
+    ("POST", "/api/planning/{chemin}/{identifiant}/desarchiver"): PLAN,
+    ("POST", "/api/planning/taches"): PLAN,
+    ("GET", "/api/planning/taches/{identifiant}"): LECTURE,
+    ("PATCH", "/api/planning/taches/{identifiant}"): ECRITURE,
+    ("POST", "/api/planning/taches/{identifiant}/archiver"): PLAN,
+    ("POST", "/api/planning/taches/{identifiant}/desarchiver"): PLAN,
+    ("GET", "/api/planning/taches/{identifiant}/decalage"): LECTURE,
+    ("POST", "/api/planning/taches/{identifiant}/decalage"): PLAN,
     # Blocs
     ("GET", "/api/blocs"): LECTURE,
     ("POST", "/api/blocs"): ADMIN,
