@@ -330,8 +330,8 @@ restauration de la base d'un projet ne touche pas aux comptes.
 | `session` | Sessions ouvertes : empreinte SHA-256 du jeton du cookie, `expire_le` (14 jours), adresse IP. | `empreinte` |
 | `projet` | Registre des projets servis : `code` (minuscules, chiffres et tirets, 40 au plus), `dossier` (vide : hors dossier), `nom_equipe`, `mcp_acces` (`ferme` par défaut, `admin` ou `membres` : qui peut brancher un assistant IA), `cree_le`, `archive`. Chaque projet inscrit a sa base `data/projets/<code>/nomentrace.db` et son dossier `echange/projets/<code>/`. | `code` |
 | `jeton_api` | Jeton personnel d'un compte pour un seul projet, pour l'accès d'un assistant IA : `utilisateur_id`, `projet`, `nom` (celui de l'ordinateur, par exemple), `empreinte` SHA-256 du jeton (le jeton en clair n'est jamais gardé), `cree_le`, `dernier_usage`, `revoque_le`. Supprimé avec son compte. | `id` |
-| `organisme` | Organisme : `code` d'adresse (`/o/<code>/`), `nom`, `archive`. | `code` |
-| `dossier` | Dossier d'un organisme : `code` d'adresse (`/d/<code>/`), `organisme`, `nom`, `nom_projet` (donné aux projets créés dans le dossier ; vide, chaque projet choisit le sien), `partage_composants` (0 ou 1, 0 par défaut : références proposées d'un projet à l'autre à la création d'un composant), `archive`. | `code` |
+| `organisme` | Organisme : `code` d'adresse (`/o/<code>/`), `nom`, `saisie_budget`, `fournisseurs_libres` (0 : liste imposée, recopiée entière dans chaque projet ; 1 : chaque projet tient sa liste, puisée dans la base de l'organisme ; migration comptes 012), `archive`. | `code` |
+| `dossier` | Dossier d'un organisme : `code` d'adresse (`/d/<code>/`), `organisme`, `nom`, `nom_projet` (donné aux projets créés dans le dossier ; vide, chaque projet choisit le sien), `partage_composants` (0 ou 1, 0 par défaut : références proposées d'un projet à l'autre à la création d'un composant), `blocs_libres`, `listes_libres`, `attributs_libres`, `etablissement_libres` (0 : famille imposée par le dossier, 1 : libre dans chaque projet ; migration comptes 011), `archive`. | `code` |
 | `acces_organisme` | Profil d'un compte dans un organisme : `gestion`, `lecture` ou `achats_stock`. | `utilisateur_id`, `organisme` |
 | `acces_dossier` | Rôle d'un compte dans un dossier : `responsable_achats`. | `utilisateur_id`, `dossier` |
 
@@ -362,13 +362,27 @@ rangé est verrouillée par déclencheurs comme les autres réglages imposés.
 Dans chaque base de projet, la table `reglages_imposes` (une ligne) porte le verrou des
 réglages imposés : `actif` (projet rangé dans un dossier), `propagation` (synchronisation en
 cours, posé et retiré dans la même transaction), `dossier`, `nom_impose` (1 quand le dossier donne un nom à ses projets, 0 sinon ; migration 029), `budget_impose` (1 quand le dossier a fixé le budget du projet, 0 quand le projet règle le sien ; migration 030), `empreinte` (empreinte SHA-256
-du contenu imposé de la référence appliqué au projet) et, dans une référence,
+du contenu imposé de la référence appliqué au projet), les drapeaux `blocs_libres`, `listes_libres`, `attributs_libres`, `etablissement_libres` (migration 034) et `fournisseurs_libres` (migration 035), tenus par la synchronisation depuis la base commune, et, dans une référence,
 `initialisee`. Des déclencheurs refusent toute écriture d'un réglage imposé quand le verrou
 est posé hors synchronisation : blocs (code, nom, ordre, description, archive), valeurs des
 listes `mode_appro`, `criticite`, `type_mouvement`, `type_frais`, attributs et leurs
 valeurs, paramètres de l'établissement, TVA, champs obligatoires, nom du projet (seulement quand `nom_impose` vaut 1), budget (seulement quand `budget_impose` vaut 1),
-préfixe, logo. Un projet est à jour quand son empreinte égale celle de la référence, relue à
-chaque contrôle.
+préfixe, logo. Un déclencheur ne verrouille plus une famille dont le drapeau vaut 1 : pour les
+fournisseurs libres, l'insertion et la modification de la fiche restent refusées en base (une
+fiche n'entre dans un projet que copiée de la base de l'organisme, par un service qui lève le
+verrou), seuls `archive` et la suppression restent au projet. Un projet est à jour quand son
+empreinte égale celle de la référence, relue à chaque contrôle ; l'empreinte ne porte que les
+familles imposées et les drapeaux, et, pour une liste de fournisseurs libre, pas la base.
+
+Règles de synchronisation d'une famille libre. La synchronisation ne copie ni ne retire rien
+d'une famille libre, sauf à l'entrée d'un projet dans le dossier : les lignes absentes du
+projet lui sont alors copiées, une fois. Pour les fournisseurs libres, les fiches que le
+projet détient sont accordées à la base (colonnes de fiche et statut, `archive` restant au
+projet) et les renommages rejoués, sans ajout ni retrait. Le retour d'une famille à
+« imposé » passe seulement par la page du dossier ou de l'organisme : une synchronisation à
+blanc (transaction annulée) compte les lignes existantes que l'alignement retirerait,
+désactiverait ou modifierait, et le retour est refusé (409) si ce compte n'est pas nul, sans
+écriture dans aucun projet.
 
 ## Commandes communes
 

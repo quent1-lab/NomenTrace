@@ -38,7 +38,13 @@ déclencheurs refusent toute écriture qui ne vient pas d'une synchronisation av
 référence, si bien qu'une route ou un import ne peut pas les contourner. La référence d'un
 dossier ne sert que ses réglages, et seuls l'administrateur du serveur et les
 administrateurs de l'organisme y écrivent. La liste des fournisseurs d'un organisme ne se
-modifie que dans sa référence, par ses profils « gestion » et « achats et stock ».
+modifie que dans sa référence, par ses profils « gestion » et « achats et stock ». Une famille que le dossier laisse
+libre n'est plus verrouillée en base ; le choix « imposé » ou « libre » ne se règle que par la
+gestion de l'organisme. Pour les fournisseurs libres, la base garde le verrou sur l'insertion
+et sur la fiche : un projet n'y reçoit une fiche que par le service qui la copie de la base de
+l'organisme. Depuis un projet rangé, proposer un fournisseur ou modifier sa fiche demande
+l'administrateur du projet ou la permission « achats », et le statut d'un fournisseur ne se
+règle que sur la page de l'organisme.
 
 La suppression d'un projet non vide, d'un dossier ou d'un organisme entier est réservée à l'administrateur du serveur. Le serveur exige une confirmation égale au code visé (400 sinon) et refuse tout autre compte (403) ; l'écran ne fait que demander de taper ce code. Rien n'est effacé du disque : les dossiers partent à la corbeille, après une sauvegarde.
 

@@ -52,6 +52,14 @@ attributs, établissement, logo et budget, recopiés dans chacun à chaque modif
 nouveau projet peut reprendre d'un autre ses statuts et son arborescence d'ensembles. Les
 fournisseurs sont communs à l'organisme, tenus depuis sa page.
 
+Chaque projet d'un dossier peut ensuite gagner en autonomie. La gestion de l'organisme
+laisse libre, famille par famille, ce que le dossier imposait : blocs, listes de valeurs,
+attributs, établissement ; revenir à « imposé » reste refusé si un projet a ses propres
+réglages. Pour les fournisseurs, l'organisme choisit entre une liste recopiée entière dans
+chaque projet et une liste propre à chaque projet, puisée dans une base commune. Dans les
+deux cas, un projet peut proposer un fournisseur, ajouté « à valider » à l'organisme, qui en
+est averti sur l'accueil et sur sa page.
+
 Les responsables achats d'un dossier passent des commandes communes à plusieurs projets
 chez un même fournisseur. Chaque projet a sa commande, avec ses lignes, sa part des frais et
 sa part du montant réel, et la reçoit lui-même ; documents, demande de devis et suivi de

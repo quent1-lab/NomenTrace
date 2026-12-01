@@ -77,6 +77,9 @@ range leurs projets par organisme puis par dossier, en cartes : nom du projet et
 l'équipe (« Épreuve · Alpha »), accès, avancement de l'approvisionnement et montant engagé sur
 le budget ; tant que rien n'est engagé, la carte montre à la place le coût estimé des
 composants. Le bouton « Vos projets » de l'en-tête y ramène depuis n'importe quel projet.
+Pour les administrateurs d'un organisme et le profil « Achats et stock », le titre de
+l'organisme porte une étiquette « N fournisseur(s) à valider » quand des fournisseurs
+ajoutés par les projets attendent leur validation ; elle mène à la page de l'organisme.
 
 Trois rôles se partagent le travail. Le lecteur consulte tout et télécharge les exports
 Excel, sans rien modifier. Le contributeur modifie les composants des blocs
@@ -153,6 +156,15 @@ liste… » lit un classeur Excel de fournisseurs de référence et propose, lig
 ce qui peut être créé ou complété ; rien n'est écrit avant « Appliquer ». Un fournisseur
 ajouté par l'équipe au fil de l'eau arrive avec le statut « à valider », signalé sur le
 tableau de bord jusqu'à ce qu'on complète sa fiche.
+
+Dans un projet rangé dans un organisme, cette liste vient de l'organisme. Le bouton
+« Proposer un fournisseur » (« Ajouter un fournisseur » quand l'organisme laisse les
+fournisseurs libres, voir « Organismes, dossiers et projets ») est ouvert à
+l'administrateur du projet et à qui a la permission « achats » : le nom saisi est ajouté
+« à valider » à la liste de l'organisme, puis apparaît dans le projet. L'import Excel fait
+de même : un fournisseur absent, que l'on accepte de créer à la revue, est ajouté « à
+valider » à l'organisme. Sans la permission « achats », la ligne est refusée. Le statut ne
+se change jamais depuis un projet rangé : la validation se fait sur la page de l'organisme.
 
 ## Saisir les composants
 
@@ -599,7 +611,9 @@ liste inconnus à créer, ligne invalide. La page de revue présente ces proposi
 par champ pour les modifications ; on coche ce qu'on accepte, puis on applique.
 L'application se fait en une seule transaction, après une sauvegarde. Si la base a changé
 entre l'analyse et l'application sur un champ concerné, la ligne est refusée plutôt
-qu'écrasée.
+qu'écrasée. Au téléphone, la page de revue reste lisible : les deux fiches d'un doublon
+s'empilent sur une colonne, les textes libres (raison d'un rejet, valeur proposée) passent
+à la ligne au lieu d'élargir le tableau, et la barre d'application se replie sur deux lignes.
 
 ### Partir de son propre Excel
 
@@ -717,7 +731,7 @@ hors ligne ne peut pas l'être tant qu'il n'est pas revenu en ligne. L'administr
 choisissent parmi les membres de ses projets : ils voient le résumé de tous les projets du
 dossier, sans pouvoir ouvrir ceux dont ils ne sont pas membres.
 
-Un dossier impose à ses projets une partie de leurs réglages : les blocs (code, nom, ordre,
+Un dossier impose par défaut à ses projets une partie de leurs réglages : les blocs (code, nom, ordre,
 description), les listes « modes d'approvisionnement », « criticités », « types de
 mouvement » et « types de frais », les attributs et leurs valeurs, les champs obligatoires,
 la TVA par défaut, la taille maximale d'un document, l'établissement, ses adresses, son contact achats et son logo, et le nom
@@ -730,8 +744,25 @@ projet » (avec le nom, quand le dossier le laisse libre), et la page du dossier
 « (projet) » après son montant. Fixé depuis la page du dossier, en cliquant sur son montant,
 le budget s'impose au projet. Effacé de la page du dossier, il est rendu au projet, qui garde
 le dernier montant. Restent propres à chaque projet : le budget cible et
-le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles, les
-fournisseurs et le préfixe des identifiants, choisi à la création.
+le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles et le préfixe
+des identifiants, choisi à la création. Les fournisseurs viennent de l'organisme (voir plus
+bas).
+
+Le panneau « Autonomie des projets », sur la page du dossier, laisse la gestion de
+l'organisme choisir, pour quatre familles, si elle reste imposée ou devient libre dans
+chaque projet : les blocs, les listes de valeurs (modes d'approvisionnement, criticités,
+types de mouvement et de frais), les attributs, et l'établissement (TVA, coordonnées, logo,
+champs obligatoires, taille des documents). Les autres membres le voient en lecture seule.
+Passer une famille en « libre » est toujours permis : chaque projet garde sa copie du
+moment, qu'il peut alors modifier, et plus rien ne la défait quand les paramètres communs
+changent. Dans un projet, l'onglet d'une famille libre redevient modifiable (par exemple
+« Nouveau bloc » dans Paramètres › Blocs) et le bandeau ne cite plus que les familles
+restées imposées. Dans les paramètres communs du dossier, une famille libre est signalée :
+elle ne sert plus que de modèle aux projets créés ensuite, qui en reçoivent une copie à leur
+entrée dans le dossier. Revenir à « imposé » est refusé si l'alignement sur le dossier
+modifierait ou retirerait une ligne d'un projet ; le message nomme les projets et le nombre
+de lignes concernés. Il faut alors aligner d'abord les projets sur les paramètres communs,
+ou laisser libre. Le nom du projet, son budget et son préfixe gardent leurs règles propres.
 
 Le premier projet existant rangé dans un dossier lui donne ses réglages, sans rien changer
 chez lui. Les projets créés ou rangés ensuite reçoivent ceux du dossier. Rien ne se perd
@@ -747,17 +778,39 @@ du dossier à se voir proposer, à la création d'un composant, les références
 équipes (voir « Saisir les composants »). Seuls les administrateurs de l'organisme au profil
 « Gestion complète » la règlent ; elle est décochée à la création d'un dossier. Aucune liste
 n'est montrée en entier, et quantités, commandes et identifiants restent propres à chaque
-équipe. Les membres des projets voient sur la page du dossier si elle est active.
+équipe. Quand les blocs ou les attributs sont libres, la reprise laisse vide un bloc que le projet
+n'a pas, et ne garde une caractéristique que si le projet a un attribut de même code et de
+même type. Les membres des projets voient sur la page du dossier si elle est active.
 
 Les fournisseurs sont communs à tout l'organisme. Leur liste se tient depuis la page de
 l'organisme, bouton « Fournisseurs », par ses administrateurs aux profils « Gestion
 complète » et « Achats et stock » : création, fiches, validation, renommage, archivage,
 comparaison avec un classeur. Chaque modification est recopiée dans tous les projets de
 l'organisme, où la liste se consulte sans se modifier ; un fournisseur nouveau s'ajoute donc
-d'abord à la liste de l'organisme. Un renommage suit les composants et les commandes de
+d'abord à la liste de l'organisme, ou est proposé « à valider » depuis un projet (voir
+« Régler le projet »). Un renommage suit les composants et les commandes de
 chaque projet. Un fournisseur retiré de la liste reste archivé dans les projets qui le
 citent. Au rangement d'un projet, ses fournisseurs absents de la liste la rejoignent ; pour
 un nom déjà présent, majuscules et accents mis à part, la fiche de l'organisme fait foi.
+
+La page de l'organisme règle aussi, dans le panneau du nom, le champ « Fournisseurs » :
+« Liste imposée à tous les projets » (le fonctionnement décrit ci-dessus) ou « Liste propre
+à chaque projet ». Dans ce second cas, la liste de l'organisme devient une base : chaque
+projet n'y garde que les fournisseurs dont il a besoin. Dans un projet, « Ajouter un
+fournisseur » propose en saisie les noms de la base que le projet n'a pas encore ; un nom de
+la base en reprend la fiche, un nom nouveau est ajouté à la base « à valider » puis au
+projet. Modifier la fiche d'un fournisseur depuis un projet (permission « achats ») l'écrit
+dans la base et dans les projets qui ont ce fournisseur ; archiver reste propre au projet.
+Un renommage de la base suit les composants et les commandes de chaque projet. Un
+fournisseur de la base présent dans la liste d'un projet ne peut pas être supprimé de la
+base, seulement archivé. Le statut, lui, se règle toujours sur la page de l'organisme. Revenir à une liste
+imposée est refusé si elle changerait la liste d'un projet (fournisseur retiré, fiche
+différente), avec le détail par projet.
+
+Quand des fournisseurs attendent leur validation, la page de l'organisme affiche, pour la
+gestion et le profil « Achats et stock », un bandeau « N fournisseur(s) à valider, ajouté(s)
+par les projets » qui mène à la liste. Le même compte est repris par l'étiquette de
+l'accueil.
 
 ### Les commandes communes
 
@@ -767,7 +820,11 @@ gère depuis la page du dossier, panneau « Commandes communes », par les respo
 achats du dossier et les administrateurs de l'organisme aux profils « Gestion complète » et
 « Achats et stock ». Les autres la consultent.
 
-« Nouvelle commande commune » demande le fournisseur, pris dans la liste de l'organisme. Sur
+« Nouvelle commande commune » demande le fournisseur, pris dans la liste de l'organisme. Si
+l'organisme laisse les fournisseurs libres et qu'un projet participant ne l'a pas (ou l'a
+archivé), la fiche lui est remise dans sa liste au moment de la copie de la commande. Si
+des listes sont libres dans le dossier, un projet qui n'a pas un type de frais choisi refuse
+la commande, avec un message : il faut l'ajouter à ses listes avant de synchroniser. Sur
 la page de la commande, « Ajouter des composants » propose, projet par projet, les
 composants de ce fournisseur qui restent à commander, avec la quantité qui manque ; on coche
 ceux qu'on prend. Un composant d'un autre fournisseur s'ajoute à la main, en choisissant le

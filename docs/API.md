@@ -70,7 +70,7 @@ l'auteur de la dernière modification.
 | Méthode | Chemin | Rôle |
 |---|---|---|
 | POST | `/api/session` | Connexion : `identifiant`, `mot_de_passe` ; 401 si refusée, 429 après trop d'échecs, 503 si trop de connexions sont en cours |
-| GET | `/api/session` | Utilisateur connecté et ses droits effectifs dans le projet de l'adresse (`tous_blocs`, `admin_serveur` compris), nom du projet, nom d'équipe, mode local ; `nom_libre` dit si le projet choisit son nom (hors dossier, ou dossier qui n'en donne pas) |
+| GET | `/api/session` | Utilisateur connecté et ses droits effectifs dans le projet de l'adresse (`tous_blocs`, `admin_serveur` compris), nom du projet, nom d'équipe, mode local ; `nom_libre` dit si le projet choisit son nom (hors dossier, ou dossier qui n'en donne pas) ; dans un projet rangé, `libres` liste les familles que le dossier laisse libres (`blocs`, `listes`, `attributs`, `etablissement`) et `fournisseurs_libres` dit si l'organisme laisse libre la liste des fournisseurs |
 | DELETE | `/api/session` | Déconnexion : la session est supprimée côté serveur |
 | POST | `/api/invitation/verifier` | Validité d'un jeton d'invitation (`jeton`) : compte concerné, ou 410 |
 | POST | `/api/invitation` | Choix du mot de passe (`jeton`, `mot_de_passe`), puis session ouverte ; 400 qui cite les exigences non remplies |
@@ -96,14 +96,14 @@ périmètre.
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
-| GET | `/api/accueil` | Projets visibles, rangés par organisme et dossier, avec accès et résumé ; `destination` quand le compte n'a qu'un projet |
+| GET | `/api/accueil` | Projets visibles, rangés par organisme et dossier, avec accès et résumé ; `destination` quand le compte n'a qu'un projet ; `a_valider` par organisme : nombre de fournisseurs « à valider » de sa liste, pour la gestion de l'organisme et le profil « Achats et stock » (`null` pour les autres) |
 | POST | `/api/organismes` | Nouvel organisme (`code`, `nom`) ; administrateur du serveur |
-| GET, PATCH | `/api/organismes/{code}` | Dossiers, budget cumulé, administrateurs (pour la gestion) ; `enveloppe_ht` de chaque dossier ; PATCH : `nom` et `saisie_budget` (`HT` ou `TTC`, unité de saisie des budgets) |
+| GET, PATCH | `/api/organismes/{code}` | Dossiers, budget cumulé, administrateurs (pour la gestion) ; `enveloppe_ht` de chaque dossier ; PATCH : `nom`, `saisie_budget` (`HT` ou `TTC`, unité de saisie des budgets) et `fournisseurs_libres` (booléen : liste de fournisseurs propre à chaque projet ou imposée ; gestion de l'organisme) ; la lecture donne `fournisseurs_libres` et `a_valider` (même règle que l'accueil) ; passer à `false` répond 409 si la liste de l'organisme, recopiée, changerait une ligne existante d'un projet, avec le détail par projet ; une réponse réussie porte aussi `propagation`, le rapport de l'accord des projets |
 | DELETE | `/api/organismes/{code}?confirmation=<code>` | Suppression de l'organisme entier : ses dossiers, leurs projets et sa liste de fournisseurs `org-<code>` ; administrateur du serveur seul (403 sinon), `confirmation` égale au code (400 sinon) ; tout part à la corbeille |
 | POST | `/api/organismes/{code}/dossiers` | Nouveau dossier (`code`, `nom`, `nom_projet`) ; gestion de l'organisme |
 | POST | `/api/organismes/{code}/membres` | Profil d'organisme (`identifiant`, `nom`, `profil`) ; compte créé au besoin, avec son jeton d'invitation |
 | PATCH, DELETE | `/api/organismes/{code}/membres/{id}` | Changement de profil ; retrait |
-| GET, PATCH | `/api/dossiers/{code}` | Projets du dossier avec leur résumé (`budget_impose`, `budget_ttc`), responsables achats, candidats, `budget_ht` (enveloppe), `budget_reparti_ht` (somme des budgets connus de ses projets), `budget_reste_ht` (négatif : dépassement) et leurs équivalents `*_ttc` avec `taux_tva` ; PATCH : nom, nom du projet, `partage_composants`, `budget_ht` ou `budget_ttc` (enveloppe, `null` pour l'effacer ; les deux ensemble sont refusés) |
+| GET, PATCH | `/api/dossiers/{code}` | Projets du dossier avec leur résumé (`budget_impose`, `budget_ttc`), responsables achats, candidats, `budget_ht` (enveloppe), `budget_reparti_ht` (somme des budgets connus de ses projets), `budget_reste_ht` (négatif : dépassement) et leurs équivalents `*_ttc` avec `taux_tva` ; PATCH : nom, nom du projet, `partage_composants`, `budget_ht` ou `budget_ttc` (enveloppe, `null` pour l'effacer ; les deux ensemble sont refusés), `libres` (objet `{famille: booléen}` sur `blocs`, `listes`, `attributs`, `etablissement` : `true` laisse la famille libre dans chaque projet ; gestion de l'organisme) ; la lecture donne `libres` pour les quatre familles. Repasser une famille à `false` répond 409 si l'alignement sur le dossier modifierait ou retirerait une ligne d'un projet, ou si un projet est hors ligne : le message nomme les projets et le nombre de lignes, et rien n'est écrit |
 | DELETE | `/api/dossiers/{code}?confirmation=<code>` | Suppression du dossier, de tous ses projets archivés compris et de ses paramètres communs `ref-<code>` ; mêmes règles de droit et de confirmation |
 | POST | `/api/dossiers/{code}/projets` | Nouveau projet (`code`, `nom_equipe`, `prefixe_id`, `nom_projet`, `admin_identifiant`, `modele`) : base créée et en ligne sans redémarrage ; `nom_projet`, facultatif, n'est pris que si le dossier ne donne pas de nom à ses projets ; `modele`, un projet du même dossier dont il reprend les listes locales et les ensembles |
 | POST | `/api/dossiers/{code}/responsables` | Responsable achats (`utilisateur_id`), choisi parmi les membres des projets du dossier |
@@ -125,7 +125,22 @@ La liste des fournisseurs d'un organisme se règle par les routes `/api/fourniss
 suppression `/api/nettoyage/entites/fournisseur/{nom}`, sous l'adresse de sa référence
 `/p/org-<organisme>/` ; les listes s'y lisent, le reste répond 404. Les profils « gestion »
 et « achats et stock » y sont administrateurs, « lecture » lecteur. `GET
-/api/organismes/{code}` donne le code de cette référence (`fournisseurs`).
+/api/organismes/{code}` donne le code de cette référence (`fournisseurs`). La suppression
+d'un fournisseur de cette base répond 409 quand un projet d'un organisme aux fournisseurs
+libres le détient dans sa liste : il faut l'archiver.
+
+Dans un projet rangé, `POST /api/fournisseurs` ne crée pas sur place : il propose le nom à
+l'organisme, au statut « A valider », puis l'ajoute à la liste du projet (permission
+« achats », 403 sinon ; 409 si le nom existe déjà dans le projet, ou, quand l'organisme
+impose sa liste, dans celle de l'organisme ; quand elle est libre, un nom déjà dans la base
+y est simplement repris). `PATCH /api/fournisseurs/{nom}` y répond 409 quand l'organisme impose sa liste ;
+quand elle est libre, il écrit la fiche dans la base de l'organisme (permission « achats »)
+puis l'accorde dans les projets qui la détiennent. Un changement de `statut` y est refusé
+(403) : il se règle sur la page de l'organisme. `GET /api/fournisseurs?base=true` renvoie, pour
+un organisme aux fournisseurs libres, les noms (`[{nom}]`) de la base que le projet n'a pas
+encore, et une liste vide sinon. L'application d'un import (`POST /api/imports/{depot}/appliquer`)
+dans un projet rangé propose de même à l'organisme les fournisseurs absents dont la création
+est retenue.
 
 ## Commandes communes
 

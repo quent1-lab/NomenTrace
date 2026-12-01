@@ -190,6 +190,32 @@ projet (journal à identifiants aléatoires, cascade vers composants et commande
 nouveau nom existe), aligne les noms qui ne diffèrent que par la casse ou les accents, puis
 accorde les fiches. L'union d'un projet qui entre dans l'organisme précède sa synchronisation.
 
+Chaque famille de réglages imposés peut être laissée libre (blocs, listes, attributs,
+établissement par dossier, fournisseurs par organisme) : le choix est une colonne `*_libres`
+de la base commune, recopiée en drapeau dans la table `reglages_imposes` de chaque projet,
+où les déclencheurs ne verrouillent plus la famille. `services/autonomie.py` règle ce choix
+(gestion de l'organisme) et refuse le retour à « imposé » par une synchronisation à blanc,
+`propagation.simuler_retour` pour les quatre familles du dossier et
+`simuler_retour_fournisseurs` pour la liste de l'organisme : la transaction est annulée et
+le nombre de lignes qui changeraient est compté. `propagation.synchroniser` saute les
+familles libres, hors la copie des lignes absentes à l'entrée d'un projet, et refuse
+(`Conflit`) de repasser à « imposé » une famille dont le drapeau est libre en dehors de ces
+routes ; l'empreinte ne porte que les familles imposées et les drapeaux, et une seule
+fonction la calcule pour la synchronisation et pour l'état des projets.
+
+Quand les fournisseurs sont libres, `fournisseurs_communs.synchroniser` n'ajoute ni ne retire
+rien : il accorde les fiches que le projet détient, rejoue les renommages, retire l'ancienne
+ligne d'une fusion, et expose `fiche_de_la_base` et `placer_fiche` pour copier une fiche de
+la base dans un projet. `reference.propager_fiches` accorde les fiches projet par projet,
+sans sauvegarde, après toute écriture sur la base de l'organisme.
+`services/fournisseurs_proposes.py` porte les écritures venues d'un projet rangé : un nom
+nouveau entre dans la base « A valider » avant d'entrer dans le projet, un nom de la base
+est copié, une fiche modifiée dans un projet est écrite dans la base puis accordée ; le
+même service propose les fournisseurs d'un import avant son application et refuse la
+suppression, dans la base, d'un fournisseur que détient un projet. Les commandes communes
+(`communes_sync`) remettent la fiche du fournisseur dans la liste d'un projet participant
+avant la copie, et refusent d'écrire quand un projet n'a pas un type de frais de la commande.
+
 Certaines règles ont besoin du corps de la requête : le bloc d'un composant créé, le
 composant d'une affectation, les champs de budget d'un ensemble, le statut d'un
 fournisseur. La table les déclare alors au niveau « écriture » et la route appelle la
