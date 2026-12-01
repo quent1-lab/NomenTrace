@@ -2,7 +2,7 @@
 
 import { api } from "../api.js";
 import { lireLimites, refusEnvoi } from "../envoi.js";
-import { familleImposee, reglagesImposes } from "../session.js";
+import { familleImposee, fournisseursLibres, reglagesImposes } from "../session.js";
 import { formatMontant, formatNombre, libelle } from "../format.js";
 import { champNombre, champTexte, champZone, lireFormulaire, ligneChamp, suivreModifications } from "../formulaire.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
@@ -261,8 +261,8 @@ export async function afficherOngletFournisseurs(cible, parametres = null) {
         "td",
         { class: "nombre", onclick: (e) => e.stopPropagation() },
         el("span", { class: "actions actions--droite" },
-          el("button", { type: "button", class: "bouton bouton--petit bouton--discret si-achats si-libre", onclick: () => ouvrirFormulaireFournisseur(f, { fournisseurs, surEnregistre: rafraichir }) }, "Modifier"),
-          el("button", { type: "button", class: "bouton bouton--petit bouton--danger si-admin si-libre", onclick: async () => (await archiverFournisseur(f)) && rafraichir() }, "Archiver"),
+          el("button", { type: "button", class: "bouton bouton--petit bouton--discret si-achats si-libre-fournisseurs", onclick: () => ouvrirFormulaireFournisseur(f, { fournisseurs, surEnregistre: rafraichir }) }, "Modifier"),
+          el("button", { type: "button", class: "bouton bouton--petit bouton--danger si-admin si-libre-fournisseurs", onclick: async () => (await archiverFournisseur(f)) && rafraichir() }, "Archiver"),
         ),
       ),
     );
@@ -291,7 +291,7 @@ export async function afficherOngletFournisseurs(cible, parametres = null) {
       el("span", { class: "actions" },
         champFichierListe(comparer),
         // Projet rangé : la liste est celle de l'organisme, on y propose un fournisseur.
-        el("button", { type: "button", class: reglagesImposes() ? "bouton si-achats" : "bouton si-ecriture", onclick: () => ouvrirFormulaireFournisseur(null, { fournisseurs, surEnregistre: rafraichir }) }, reglagesImposes() ? "Proposer un fournisseur" : "Nouveau fournisseur"),
+        el("button", { type: "button", class: reglagesImposes() ? "bouton si-achats" : "bouton si-ecriture", onclick: () => ouvrirFormulaireFournisseur(null, { fournisseurs, surEnregistre: rafraichir }) }, reglagesImposes() ? (fournisseursLibres() ? "Ajouter un fournisseur" : "Proposer un fournisseur") : "Nouveau fournisseur"),
       ),
     ),
     fournisseurs.length

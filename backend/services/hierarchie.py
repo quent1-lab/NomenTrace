@@ -60,11 +60,13 @@ def _nom(nom: str | None, quoi: str) -> str:
 def get_organisme(conn: sqlite3.Connection, code: str) -> dict:
     ligne = db.fetch_one(
         conn,
-        "SELECT code, nom, saisie_budget FROM organisme WHERE code = ? AND archive = 0",
+        "SELECT code, nom, saisie_budget, fournisseurs_libres FROM organisme"
+        " WHERE code = ? AND archive = 0",
         (code,),
     )
     if ligne is None:
         raise Introuvable(f"Organisme « {code} » introuvable.")
+    ligne["fournisseurs_libres"] = bool(ligne["fournisseurs_libres"])
     return ligne
 
 

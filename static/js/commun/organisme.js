@@ -100,6 +100,20 @@ function panneauMembres(organisme, rafraichir) {
   );
 }
 
+const AIDE_FOURNISSEURS =
+  "Imposée : la liste de l'organisme est recopiée entière dans chaque projet. Propre à chaque projet : chacun ajoute les fournisseurs dont il a besoin, pris dans la base de l'organisme ou créés « à valider », et la base rassemble ceux de tous les projets. La fiche d'un fournisseur reste commune. Revenir à la liste imposée n'est possible que si aucun projet n'en a retiré.";
+
+// Fournisseurs ajoutés par les projets, en attente de validation par l'organisme.
+function avertissementAValider(organisme) {
+  if (!organisme.a_valider) return null;
+  return el(
+    "p",
+    { class: "message message-info" },
+    `${organisme.a_valider} fournisseur(s) à valider, ajouté(s) par les projets. `,
+    el("a", { href: `/p/${organisme.fournisseurs}/#/parametres?onglet=fournisseurs` }, "Les voir"),
+  );
+}
+
 function panneauNom(organisme, rafraichir) {
   if (!organisme.gestion) return null;
   const formulaire = formulairePanneau(
@@ -108,10 +122,16 @@ function panneauNom(organisme, rafraichir) {
       ["Budgets saisis en", champChoix("saisie_budget", [["HT", "HT"], ["TTC", "TTC"]], organisme.saisie_budget ?? "HT"), {
         aide: "Unité dans laquelle on saisit les budgets des dossiers et des projets. Ils restent calculés en HT : un montant TTC est converti au taux de TVA par défaut.",
       }],
+      ["Fournisseurs", champChoix("fournisseurs_libres", [["impose", "Liste imposée à tous les projets"], ["libre", "Liste propre à chaque projet"]], organisme.fournisseurs_libres ? "libre" : "impose"), {
+        aide: AIDE_FOURNISSEURS,
+      }],
     ],
     "Enregistrer",
     async (champs) => {
-      await api.patchOrganisme(organisme.code, { nom: champs.nom.value.trim(), saisie_budget: champs.saisie_budget.value });
+      const modifs = { nom: champs.nom.value.trim(), saisie_budget: champs.saisie_budget.value };
+      const libre = champs.fournisseurs_libres.value === "libre";
+      if (libre !== Boolean(organisme.fournisseurs_libres)) modifs.fournisseurs_libres = libre;
+      await api.patchOrganisme(organisme.code, modifs);
       await rafraichir();
     },
   );
@@ -149,6 +169,7 @@ export async function afficherOrganisme(code, { contenu, fil }) {
       el("h1", {}, organisme.nom),
       el("a", { class: "bouton bouton--discret", href: `/p/${organisme.fournisseurs}/#/parametres?onglet=fournisseurs` }, "Fournisseurs"),
     ),
+    avertissementAValider(organisme),
     el(
       "div",
       { class: "commun__colonnes" },

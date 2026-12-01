@@ -224,7 +224,37 @@ def augmenter_version(ref: sqlite3.Connection, numero: str) -> int:
         return ref.execute("SELECT version FROM commune WHERE numero = ?", (numero,)).fetchone()[0]
 
 
-def assurer_copie(conn: sqlite3.Connection, commune: dict, numero_local: str) -> None:
+def _fournisseur_dans_le_projet(
+    conn: sqlite3.Connection, commune: dict, organisme: Path | None
+) -> None:
+    """Le fournisseur de la commune est dans la liste du projet (transaction ouverte).
+
+    Organisme aux fournisseurs libres (ACH-11b) : absent ou retiré de la liste du projet, il
+    y est remis depuis la base de l'organisme, dans la transaction de la copie.
+    """
+    from backend.services import fournisseurs_communs
+
+    nom = commune["fournisseur_nom"]
+    ligne = db.fetch_one(conn, "SELECT archive FROM fournisseur WHERE nom = ?", (nom,))
+    libre = db.fetch_one(conn, "SELECT fournisseurs_libres FROM reglages_imposes WHERE id = 1")
+    if organisme is not None and libre and libre["fournisseurs_libres"]:
+        if ligne is not None and not ligne["archive"]:
+            return
+        fiche = fournisseurs_communs.fiche_de_la_base(organisme, nom)
+        if fiche is None:
+            raise Conflit(f"Le fournisseur « {nom} » n'est plus dans la base de l'organisme.")
+        fournisseurs_communs.placer_fiche(conn, fiche, f"commande commune {commune['numero']}")
+        return
+    if ligne is None:
+        raise Conflit(
+            f"Le fournisseur « {nom} » n'est pas dans la liste de ce"
+            " projet : vérifier la liste des fournisseurs de l'organisme."
+        )
+
+
+def assurer_copie(
+    conn: sqlite3.Connection, commune: dict, numero_local: str, organisme: Path | None = None
+) -> None:
     """Crée la copie d'un projet si elle manque (dans une transaction `ouverte`).
 
     Un numéro pris par une commande ordinaire du projet est refusé : les lignes de la
@@ -237,14 +267,9 @@ def assurer_copie(conn: sqlite3.Connection, commune: dict, numero_local: str) ->
                 f"Le numéro {numero_local} de ce projet est pris par une autre commande :"
                 f" la copie de {commune['numero']} ne peut pas y être écrite."
             )
+        _fournisseur_dans_le_projet(conn, commune, organisme)
         return
-    if not db.fetch_one(
-        conn, "SELECT 1 FROM fournisseur WHERE nom = ?", (commune["fournisseur_nom"],)
-    ):
-        raise Conflit(
-            f"Le fournisseur « {commune['fournisseur_nom']} » n'est pas dans la liste de ce"
-            " projet : vérifier la liste des fournisseurs de l'organisme."
-        )
+    _fournisseur_dans_le_projet(conn, commune, organisme)
     db.insert_row(
         conn,
         "commande",
@@ -259,7 +284,9 @@ def assurer_copie(conn: sqlite3.Connection, commune: dict, numero_local: str) ->
     journal.write_journal(conn, "commande", numero_local, "creation", None, commune["numero"])
 
 
-def creer_copie(base: Path, auteur: str | None, commune: dict) -> str:
+def creer_copie(
+    base: Path, auteur: str | None, commune: dict, organisme: Path | None = None
+) -> str:
     """Copie d'un projet qui rejoint la commune, ou celle qu'il a déjà (inscription
     interrompue) ; son numéro est tiré dans la transaction qui la crée."""
     conn = db.connect(base, auteur, creer=False)
@@ -271,7 +298,7 @@ def creer_copie(base: Path, auteur: str | None, commune: dict) -> str:
             if deja is not None:
                 return deja[0]
             numero_local = next_numero(conn)
-            assurer_copie(conn, commune, numero_local)
+            assurer_copie(conn, commune, numero_local, organisme)
             return numero_local
     finally:
         conn.close()
@@ -337,11 +364,16 @@ def _ecrire_frais(conn: sqlite3.Connection, numero_local: str, voulus: list[dict
 
 
 def _ecrire_copie(
-    conn: sqlite3.Connection, commune: dict, numero_local: str, part: dict, lignes: list[dict]
+    conn: sqlite3.Connection,
+    commune: dict,
+    numero_local: str,
+    part: dict,
+    lignes: list[dict],
+    organisme: Path | None = None,
 ) -> bool:
     """Accorde une copie à la commune ; False si la copie a déjà une version plus récente."""
     with ouverte(conn):
-        assurer_copie(conn, commune, numero_local)
+        assurer_copie(conn, commune, numero_local, organisme)
         copie = db.fetch_one(conn, "SELECT * FROM commande WHERE numero = ?", (numero_local,))
         if (copie["version_commune"] or 0) > commune["version"]:
             return False
@@ -408,7 +440,9 @@ def synchroniser(emp: Emplacements, numero: str, auteur: str | None = None) -> d
                 return {"ecrites": ecrites, "manquants": [], "perimee": True}
             conn = db.connect(emp.projets[projet], signature, creer=False)
             try:
-                if _ecrire_copie(conn, commune, numero_local, parts[projet], lignes[projet]):
+                if _ecrire_copie(
+                    conn, commune, numero_local, parts[projet], lignes[projet], emp.organisme
+                ):
                     ecrites.append(projet)
             finally:
                 conn.close()

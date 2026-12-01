@@ -60,7 +60,13 @@ function sectionOrganisme(org) {
   return el(
     "section",
     { class: "commun__organisme" },
-    el("div", { class: "titre-section" }, el("h1", {}, org.nom), org.page ? el("a", { class: "bouton bouton--discret", href: `/o/${org.code}/` }, "Page de l'organisme") : null),
+    el(
+      "div",
+      { class: "titre-section" },
+      el("h1", {}, org.nom),
+      org.page ? el("a", { class: "bouton bouton--discret", href: `/o/${org.code}/` }, "Page de l'organisme") : null,
+      org.a_valider ? el("a", { class: "etiquette etiquette--attention", href: `/o/${org.code}/` }, `${org.a_valider} fournisseur(s) à valider`) : null,
+    ),
     org.dossiers.length
       ? org.dossiers.map((dos) =>
           el(

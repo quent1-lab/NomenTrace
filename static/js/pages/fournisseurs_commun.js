@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { champChoix, champNombre, champTexte, champZone, lireFormulaire, ligneChamp, suivreModifications } from "../formulaire.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
-import { aPermission, estAdmin, reglagesImposes } from "../session.js";
+import { aPermission, estAdmin, fournisseursLibres, reglagesImposes } from "../session.js";
 import { afficherErreur, el, masquerErreur } from "../ui.js";
 import { BASES_PRIX } from "../valeurs.js";
 
@@ -118,6 +118,16 @@ function listeCategories(fournisseurs) {
   return el("datalist", { id: "categories-fournisseurs" }, [...categories].sort().map((c) => el("option", { value: c })));
 }
 
+// Noms de la base de l'organisme que le projet n'a pas encore, proposés à la saisie.
+function listeBase() {
+  const liste = el("datalist", { id: "base-fournisseurs" });
+  api
+    .getFournisseursBase()
+    .then((noms) => liste.replaceChildren(...noms.map((f) => el("option", { value: f.nom }))))
+    .catch(() => {});
+  return liste;
+}
+
 export function ouvrirFormulaireFournisseur(fournisseur, { fournisseurs = [], surEnregistre }) {
   const creation = fournisseur === null;
   const f = fournisseur ?? {};
@@ -126,10 +136,17 @@ export function ouvrirFormulaireFournisseur(fournisseur, { fournisseurs = [], su
   const formulaire = el(
     "form",
     { class: "formulaire", novalidate: true },
-    ligneChamp("Nom", champTexte("nom", f.nom ?? ""), {
+    ligneChamp("Nom", champTexte("nom", f.nom ?? "", creation && fournisseursLibres() ? { list: "base-fournisseurs", autocomplete: "off" } : {}), {
       requis: true,
-      aide: creation ? "" : "Renommer met à jour les composants et les commandes qui citent ce fournisseur.",
+      aide: creation
+        ? fournisseursLibres()
+          ? "Un nom de la base de l'organisme reprend sa fiche ; un nom nouveau y est ajouté « à valider »."
+          : ""
+        : reglagesImposes()
+          ? "Fiche commune à l'organisme : la modifier la change dans tous les projets qui ont ce fournisseur."
+          : "Renommer met à jour les composants et les commandes qui citent ce fournisseur.",
     }),
+    creation && fournisseursLibres() ? listeBase() : null,
     ligneChamp(LIBELLES_FOURNISSEUR.categorie, champTexte("categorie", f.categorie ?? "", { list: "categories-fournisseurs", autocomplete: "off" }), {
       aide: "Électronique, mécanique… Plusieurs catégories se séparent par « / ».",
     }),
@@ -142,8 +159,9 @@ export function ouvrirFormulaireFournisseur(fournisseur, { fournisseurs = [], su
     ligneChamp(LIBELLES_FOURNISSEUR.pays, champTexte("pays", f.pays ?? "")),
     ligneChamp(LIBELLES_FOURNISSEUR.delai_moyen_j, champNombre("delai_moyen_j", f.delai_moyen_j ?? null)),
     ligneChamp(LIBELLES_FOURNISSEUR.commentaire, champZone("commentaire", f.commentaire ?? "")),
-    // Valider un fournisseur revient à l'administrateur ; proposé par un autre, il reste à valider.
-    estAdmin()
+    // Valider un fournisseur revient à l'administrateur ; proposé par un autre, il reste à
+    // valider. Dans un projet rangé, la validation se fait sur la page de l'organisme.
+    estAdmin() && !reglagesImposes()
       ? ligneChamp("Statut", champChoix("statut", [["Valide", "Validé"], [A_VALIDER, "À valider"]], f.statut ?? "Valide"), {
           aide: "« À valider » : trouvé par l'équipe, pas encore vérifié par une personne autorisée.",
         })
@@ -158,7 +176,9 @@ export function ouvrirFormulaireFournisseur(fournisseur, { fournisseurs = [], su
   formulaire.addEventListener("submit", async (e) => {
     e.preventDefault();
     const { statut: _statut, ...sansStatut } = DESCRIPTION;
-    const lu = lireFormulaire(formulaire, estAdmin() ? DESCRIPTION : sansStatut, { delai_moyen_j: "Délai moyen" });
+    // Le champ Statut n'existe que pour l'administrateur d'un projet hors organisme.
+    const avecStatut = estAdmin() && !reglagesImposes();
+    const lu = lireFormulaire(formulaire, avecStatut ? DESCRIPTION : sansStatut, { delai_moyen_j: "Délai moyen" });
     if (lu.erreur) return afficherErreur(lu.erreur);
     if (!lu.valeurs.nom) return afficherErreur("Le nom du fournisseur est obligatoire.");
     try {

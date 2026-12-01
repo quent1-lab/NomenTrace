@@ -142,15 +142,15 @@ export async function afficherFicheFournisseur(conteneur, _parametres, nom) {
       el(
         "div",
         { class: "actions" },
-        el("button", { type: "button", class: "bouton bouton--discret si-achats si-libre", onclick: () => ouvrirFormulaireFournisseur(f, { fournisseurs, surEnregistre: recharger }) }, "Modifier"),
-        f.archive ? null : el("button", { type: "button", class: "bouton bouton--danger si-admin si-libre", onclick: async () => (await archiverFournisseur(usages)) && recharger() }, "Archiver"),
+        el("button", { type: "button", class: "bouton bouton--discret si-achats si-libre-fournisseurs", onclick: () => ouvrirFormulaireFournisseur(f, { fournisseurs, surEnregistre: recharger }) }, "Modifier"),
+        f.archive ? null : el("button", { type: "button", class: "bouton bouton--danger si-admin si-libre-fournisseurs", onclick: async () => (await archiverFournisseur(usages)) && recharger() }, "Archiver"),
       ),
     ),
     f.archive
       ? bandeauArchive({
           element: f,
           texte: "Il n'est plus proposé à la saisie ; les composants et commandes qui le citent le gardent.",
-          classeDroit: "si-admin si-libre",
+          classeDroit: "si-admin si-libre-fournisseurs",
           desarchiver: () => api.desarchiveFournisseur(f.nom),
           apres: () => recharger(),
         })

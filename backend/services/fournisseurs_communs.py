@@ -50,6 +50,9 @@ FOURNISSEUR = Table(
         "statut",
     ),
 )
+# Organisme libre (ACH-11b) : la fiche est commune, l'archivage (retrait de la liste du
+# projet) reste propre à chaque projet.
+FICHE = Table("fournisseur", ("nom",), tuple(c for c in FOURNISSEUR.colonnes if c != "archive"))
 
 
 def contenu(conn: sqlite3.Connection, schema: str) -> list[list]:
@@ -67,8 +70,14 @@ def _noms(conn: sqlite3.Connection, schema: str) -> set[str]:
     return {ligne[0] for ligne in conn.execute(requete[schema]).fetchall()}
 
 
-def _renommer(conn: sqlite3.Connection, ancien: str, nouveau: str, rapport: Rapport) -> None:
-    """Renomme dans le projet (les citations suivent), ou fusionne si le nouveau nom y est."""
+def _renommer(
+    conn: sqlite3.Connection, ancien: str, nouveau: str, rapport: Rapport, libre: bool = False
+) -> None:
+    """Renomme dans le projet (les citations suivent), ou fusionne si le nouveau nom y est.
+
+    En imposé, l'ancienne ligne d'une fusion part au retrait suivant ; en libre, rien ne la
+    retire : elle est supprimée ici, ou archivée si quelque chose la cite encore.
+    """
     if nouveau in _noms(conn, "main"):
         for requete in (
             "UPDATE composant SET fournisseur_nom = ? WHERE fournisseur_nom = ?",
@@ -77,30 +86,34 @@ def _renommer(conn: sqlite3.Connection, ancien: str, nouveau: str, rapport: Rapp
             conn.execute(requete, (nouveau, ancien))
         journal.write_journal(conn, "fournisseur", ancien, "fusion", ancien, nouveau)
         rapport.signalements.append(f"Fournisseur « {ancien} » fusionné dans « {nouveau} ».")
+        if libre:
+            ligne = _lignes(conn, "main", FOURNISSEUR).get((ancien,))
+            if ligne is not None:
+                _retirer(conn, ancien, ligne, rapport)
     else:
         conn.execute("UPDATE fournisseur SET nom = ? WHERE nom = ?", (nouveau, ancien))
         journal.write_journal(conn, "fournisseur", ancien, "nom", ancien, nouveau)
     rapport.modifiees += 1
 
 
-def _rejouer_renommages(conn: sqlite3.Connection, rapport: Rapport) -> None:
+def _rejouer_renommages(conn: sqlite3.Connection, rapport: Rapport, libre: bool = False) -> None:
     lignes = conn.execute(
         "SELECT id, ancien, nouveau FROM org.renommage_fournisseur"
         " WHERE id NOT IN (SELECT id FROM main.renommage_applique) ORDER BY rang"
     ).fetchall()
     for ligne in lignes:
         if ligne["ancien"] in _noms(conn, "main"):
-            _renommer(conn, ligne["ancien"], ligne["nouveau"], rapport)
+            _renommer(conn, ligne["ancien"], ligne["nouveau"], rapport, libre)
         conn.execute("INSERT INTO main.renommage_applique (id) VALUES (?)", (ligne["id"],))
 
 
-def _normaliser(conn: sqlite3.Connection, rapport: Rapport) -> None:
+def _normaliser(conn: sqlite3.Connection, rapport: Rapport, libre: bool = False) -> None:
     """« FARNELL » du projet est le « Farnell » de l'organisme : il en prend le nom."""
-    references = {cle_nom(nom): nom for nom in _noms(conn, "org")}
+    references = {cle_nom(nom): nom for nom in sorted(_noms(conn, "org"))}
     for nom in sorted(_noms(conn, "main")):
         voulu = references.get(cle_nom(nom))
         if voulu is not None and voulu != nom:
-            _renommer(conn, nom, voulu, rapport)
+            _renommer(conn, nom, voulu, rapport, libre)
 
 
 def _retirer(conn: sqlite3.Connection, nom: str, ligne: dict, rapport: Rapport) -> None:
@@ -117,10 +130,20 @@ def _retirer(conn: sqlite3.Connection, nom: str, ligne: dict, rapport: Rapport) 
         )
 
 
-def synchroniser(conn: sqlite3.Connection, rapport: Rapport) -> None:
-    """Accorde la liste du projet (main) à celle de l'organisme (org) ; dans une transaction."""
-    _normaliser(conn, rapport)
-    _rejouer_renommages(conn, rapport)
+def synchroniser(conn: sqlite3.Connection, rapport: Rapport, libre: bool = False) -> None:
+    """Accorde la liste du projet (main) à celle de l'organisme (org) ; dans une transaction.
+
+    Libre : seules les fiches que le projet détient sont accordées (archivage local gardé) ;
+    rien n'est ajouté ni retiré.
+    """
+    _normaliser(conn, rapport, libre)
+    _rejouer_renommages(conn, rapport, libre)
+    if libre:
+        voulues = _lignes(conn, "org", FICHE)
+        for cle, ligne in _lignes(conn, "main", FICHE).items():
+            if cle in voulues:
+                _accorder(conn, FICHE, cle, voulues[cle], ligne, rapport)
+        return
     voulues = _lignes(conn, "org", FOURNISSEUR)
     actuelles = _lignes(conn, "main", FOURNISSEUR)
     for cle, ligne in voulues.items():
@@ -128,6 +151,7 @@ def synchroniser(conn: sqlite3.Connection, rapport: Rapport) -> None:
             _inserer(conn, FOURNISSEUR, ligne)
             journal.write_journal(conn, "fournisseur", cle[0], "creation", None, "liste commune")
             rapport.modifiees += 1
+            rapport.ajoutees += 1
         else:
             _accorder(conn, FOURNISSEUR, cle, ligne, actuelles[cle], rapport)
     for cle, ligne in actuelles.items():
@@ -170,6 +194,45 @@ def unir(organisme: Path, projet: Path, auteur: str) -> int:
         projet.parent.name,
     )
     return ajoutes
+
+
+def fiche_de_la_base(organisme: Path, nom: str) -> dict | None:
+    """Fiche d'un fournisseur de la base de l'organisme, cherchée par nom normalisé."""
+    conn = db.connect(organisme, creer=False)
+    try:
+        lignes = _lignes(conn, "main", FOURNISSEUR)
+    finally:
+        conn.close()
+    cle = cle_nom(nom)
+    return next((ligne for (n,), ligne in sorted(lignes.items()) if cle_nom(n) == cle), None)
+
+
+def placer_fiche(conn: sqlite3.Connection, fiche: dict, motif: str) -> str:
+    """Met la fiche de la base dans la liste du projet (dans une transaction ouverte).
+
+    Absente : copiée, archivage à 0. Présente sous un nom de même clé : remise dans la liste
+    (désarchivée). Le verrou est levé le temps de l'écriture. Renvoie le nom du projet.
+    """
+    present = next(
+        (
+            ligne
+            for ligne in db.fetch_all(conn, "SELECT nom, archive FROM main.fournisseur")
+            if cle_nom(ligne["nom"]) == cle_nom(fiche["nom"])
+        ),
+        None,
+    )
+    conn.execute("UPDATE main.reglages_imposes SET propagation = 1 WHERE id = 1")
+    if present is None:
+        _inserer(conn, FOURNISSEUR, {**fiche, "archive": 0})
+        journal.write_journal(conn, "fournisseur", fiche["nom"], "creation", None, motif)
+        nom = fiche["nom"]
+    else:
+        nom = present["nom"]
+        if present["archive"]:
+            conn.execute("UPDATE main.fournisseur SET archive = 0 WHERE nom = ?", (nom,))
+            journal.write_journal(conn, "fournisseur", nom, "archive", 1, 0)
+    conn.execute("UPDATE main.reglages_imposes SET propagation = 0 WHERE id = 1")
+    return nom
 
 
 def _noms_ref(conn: sqlite3.Connection) -> set[str]:

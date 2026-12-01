@@ -64,8 +64,17 @@ def read_organisme(code: str, request: Request, compte: Compte, conn: ConnCompte
 
 
 @router.patch("/organismes/{code}")
-def update_organisme(code: str, corps: OrganismeModif, compte: Compte, conn: ConnComptes) -> dict:
-    return hierarchie.patch_organisme(conn, compte, code, corps.model_dump(exclude_unset=True))
+def update_organisme(
+    code: str, corps: OrganismeModif, request: Request, compte: Compte, conn: ConnComptes
+) -> dict:
+    modifs = corps.model_dump(exclude_unset=True)
+    libre = modifs.pop("fournisseurs_libres", None)
+    registre = request.app.state.registre
+    organisme = hierarchie.patch_organisme(conn, compte, code, modifs)
+    if libre is None:
+        return organisme
+    propagation_ = autonomie.regler_fournisseurs(conn, registre, compte, code, libre)
+    return {**hierarchie.get_organisme(conn, code), "propagation": propagation_}
 
 
 @router.post("/organismes/{code}/dossiers", status_code=201)

@@ -84,6 +84,16 @@ def _organisme(conn: sqlite3.Connection, dossier: str) -> str | None:
     return ligne[0] if ligne else None
 
 
+def fournisseurs_libres(conn: sqlite3.Connection, organisme: str | None) -> bool:
+    """L'organisme laisse-t-il chaque projet tenir sa liste de fournisseurs (ACH-11b) ?"""
+    if organisme is None:
+        return False
+    ligne = conn.execute(
+        "SELECT fournisseurs_libres FROM organisme WHERE code = ?", (organisme,)
+    ).fetchone()
+    return bool(ligne and ligne[0])
+
+
 def _emplacement(registre: Registre, code: str) -> EmplacementsProjet:
     emp = registre.projets.get(code)
     if emp is None:
@@ -131,6 +141,7 @@ def accorder(
         _liste_organisme(conn, registre, dossier),
         libres_du_dossier(conn, dossier),
         bascule,
+        fournisseurs_libres(conn, _organisme(conn, dossier)),
     )
 
 
@@ -230,11 +241,56 @@ def propager(
 
 
 def propager_organisme(
-    conn: sqlite3.Connection, registre: Registre, organisme: str, exclu: str | None = None
+    conn: sqlite3.Connection,
+    registre: Registre,
+    organisme: str,
+    exclu: str | None = None,
+    bascule: frozenset[str] = frozenset(),
 ) -> dict[str, dict]:
     resultats: dict[str, dict] = {}
     for dossier in dossiers_de_l_organisme(conn, organisme):
-        resultats.update(propager(conn, registre, dossier, exclu))
+        resultats.update(propager(conn, registre, dossier, exclu, bascule))
+    return resultats
+
+
+def _accorder_fiches(base: Path, liste: Path, auteur: str) -> propagation.Rapport:
+    conn = db.connect(base, auteur, creer=False)
+    rapport = propagation.Rapport()
+    try:
+        conn.execute("ATTACH DATABASE ? AS org", (f"{liste.resolve().as_uri()}?mode=ro",))
+        with db.transaction(conn):
+            conn.execute("UPDATE main.reglages_imposes SET propagation = 1 WHERE id = 1")
+            fournisseurs_communs.synchroniser(conn, rapport, libre=True)
+            conn.execute("UPDATE main.reglages_imposes SET propagation = 0 WHERE id = 1")
+        conn.execute("DETACH DATABASE org")
+    finally:
+        conn.close()
+    return rapport
+
+
+def propager_fiches(conn: sqlite3.Connection, registre: Registre, organisme: str) -> dict:
+    """Organisme libre : chaque projet accorde les fiches qu'il détient à la base.
+
+    Ni sauvegarde ni empreinte : rien n'est ajouté ni retiré, seules des colonnes de fiche
+    (et les renommages) changent, et chaque changement est journalisé.
+    """
+    liste = registre.projets.get(code_organisme(organisme))
+    resultats: dict[str, dict] = {}
+    if liste is None:
+        return resultats
+    for dossier in dossiers_de_l_organisme(conn, organisme):
+        for code in projets_du_dossier(conn, dossier):
+            emp = registre.projets.get(code)
+            if emp is None:
+                continue
+            try:
+                rapport = _accorder_fiches(emp.base, liste.base, f"liste de {organisme}")
+                resultats[code] = rapport.resume()
+            except (sqlite3.Error, OSError, ErreurMetier) as erreur:
+                journal_log.error(
+                    "Projet %s : fiches de fournisseurs non accordées : %s", code, erreur
+                )
+                resultats[code] = {"erreur": str(erreur)}
     return resultats
 
 
@@ -248,6 +304,7 @@ def etat_des_projets(conn: sqlite3.Connection, registre: Registre, dossier: str)
         _nom_projet(conn, dossier),
         _liste_organisme(conn, registre, dossier),
         libres_du_dossier(conn, dossier),
+        fournisseurs_libres(conn, _organisme(conn, dossier)),
     )
     resultat = {}
     for code in projets_du_dossier(conn, dossier):
@@ -324,6 +381,8 @@ def apres_reglage_commun(conn: sqlite3.Connection, registre: Registre, code_ref:
     if ligne is None:
         return {}
     if ligne["organisme"] is not None:
+        if fournisseurs_libres(conn, ligne["organisme"]):
+            return propager_fiches(conn, registre, ligne["organisme"])
         return propager_organisme(conn, registre, ligne["organisme"])
     if ligne["dossier"] is None:
         return {}
@@ -352,6 +411,7 @@ def situation(conn: sqlite3.Connection, conn_projet: sqlite3.Connection, code: s
         "nom_libre": True,
         "budget_libre": True,
         "libres": [],
+        "fournisseurs_libres": False,
     }
     if ligne is None:
         return {**vide, "type_reference": None}
@@ -376,6 +436,7 @@ def situation(conn: sqlite3.Connection, conn_projet: sqlite3.Connection, code: s
         "libres": sorted(libres_du_dossier(conn, ligne["dossier"]))
         if ligne["reference"]
         else [f for f in propagation.FAMILLES if impose and verrou.get(f"{f}_libres")],
+        "fournisseurs_libres": bool(impose and verrou.get("fournisseurs_libres")),
         "dossier": ligne["dossier"],
         "type_reference": "dossier" if ligne["reference"] else None,
     }

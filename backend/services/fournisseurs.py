@@ -66,10 +66,16 @@ def get_fiche(conn: sqlite3.Connection, nom: str) -> dict:
     return fournisseur
 
 
-def homonyme(conn: sqlite3.Connection, nom: str) -> str | None:
-    """Fournisseur actif dont le nom ne diffère que par la casse, les espaces ou la ponctuation."""
+def homonyme(conn: sqlite3.Connection, nom: str, archives: bool = False) -> str | None:
+    """Fournisseur dont le nom ne diffère que par la casse, les espaces ou la ponctuation ;
+    actif seulement, sauf `archives`."""
     cle = normaliser_entete(nom)
-    for (autre,) in conn.execute("SELECT nom FROM fournisseur WHERE archive = 0").fetchall():
+    requete = (
+        "SELECT nom FROM fournisseur"
+        if archives
+        else "SELECT nom FROM fournisseur WHERE archive = 0"
+    )
+    for (autre,) in conn.execute(requete).fetchall():
         if normaliser_entete(autre) == cle:
             return autre
     return None
@@ -107,10 +113,10 @@ def patch_fournisseur(conn: sqlite3.Connection, nom: str, modifications: dict[st
     """Modifie un fournisseur, y compris son nom."""
     nouveau_nom = modifications.get("nom", nom)
     with db.transaction(conn):
-        if nouveau_nom != nom and db.fetch_one(
-            conn, "SELECT 1 FROM fournisseur WHERE nom = ?", (nouveau_nom,)
-        ):
-            raise Conflit(f"Le fournisseur « {nouveau_nom} » existe déjà.")
+        if nouveau_nom != nom:
+            autre = homonyme(conn, nouveau_nom, archives=True)
+            if autre is not None and autre != nom:
+                raise Conflit(f"Le fournisseur « {autre} » existe déjà.")
         journal.update_with_journal(conn, "fournisseur", nom, modifications, CHAMPS_MODIFIABLES)
     return get_fournisseur(conn, nouveau_nom)
 

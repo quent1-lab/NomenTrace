@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.arrondi import round_output
 from backend.deps import Connecte, Emplacements, get_conn, get_conn_comptes
 from backend.models import ApplicationListeFournisseurs, FournisseurCreation, FournisseurModif
-from backend.services import droits, fournisseurs, fournisseurs_liste, fournisseurs_proposes
+from backend.services import fournisseurs, fournisseurs_liste, fournisseurs_proposes
 
 router = APIRouter(prefix="/api/fournisseurs", tags=["fournisseurs"])
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
@@ -17,7 +17,15 @@ ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 
 
 @router.get("")
-def read_fournisseurs(conn: Conn) -> list[dict]:
+def read_fournisseurs(
+    request: Request, emp: Emplacements, conn: Conn, comptes: ConnComptes, base: bool = False
+) -> list[dict]:
+    if base:
+        # Organisme libre : noms de la base absents de la liste du projet.
+        noms = fournisseurs_proposes.noms_de_la_base(
+            conn, comptes, request.app.state.registre, emp.code
+        )
+        return [{"nom": nom} for nom in noms]
     return fournisseurs.list_fournisseurs(conn)
 
 
@@ -74,7 +82,20 @@ def unarchive_fournisseur(nom: str, conn: Conn) -> dict:
 
 @router.patch("/{nom:path}")
 def update_fournisseur(
-    nom: str, corps: FournisseurModif, conn: Conn, utilisateur: Connecte
+    nom: str,
+    corps: FournisseurModif,
+    request: Request,
+    emp: Emplacements,
+    conn: Conn,
+    comptes: ConnComptes,
+    utilisateur: Connecte,
 ) -> dict:
-    droits.exiger_statut_fournisseur(conn, utilisateur, nom, corps.statut)
-    return fournisseurs.patch_fournisseur(conn, nom, corps.model_dump(exclude_unset=True))
+    return fournisseurs_proposes.patch_depuis_projet(
+        conn,
+        comptes,
+        request.app.state.registre,
+        emp.code,
+        utilisateur,
+        nom,
+        corps.model_dump(exclude_unset=True),
+    )

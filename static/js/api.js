@@ -273,6 +273,7 @@ export const api = {
   getProchainId: (code) => requete("GET", `/api/blocs/${encodeURIComponent(code)}/prochain-id`),
 
   getFournisseurs: () => requete("GET", "/api/fournisseurs"),
+  getFournisseursBase: () => requete("GET", "/api/fournisseurs?base=true"),
   createFournisseur: (valeurs) => requete("POST", "/api/fournisseurs", valeurs),
   patchFournisseur: (nom, modifs) => requete("PATCH", `/api/fournisseurs/${encodeURIComponent(nom)}`, modifs),
   getFournisseur: (nom) => requete("GET", `/api/fournisseurs/${encodeURIComponent(nom)}`),

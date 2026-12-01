@@ -3771,7 +3771,8 @@ body.est-reference .menu__lien:not([data-route="/parametres"]),
 body.est-reference .recherche-globale,
 body.est-reference .etat-export,
 body.reglages-imposes .si-libre,
-body.blocs-imposes .si-libre-blocs {
+body.blocs-imposes .si-libre-blocs,
+body.fournisseurs-imposes .si-libre-fournisseurs {
   display: none;
 }
 

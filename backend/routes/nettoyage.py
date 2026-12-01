@@ -3,16 +3,17 @@
 import sqlite3
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from backend.arrondi import round_output
-from backend.deps import Emplacements, get_conn
+from backend.deps import Emplacements, get_conn, get_conn_comptes
 from backend.models import PurgeJournal, TraitementLot
-from backend.services import nettoyage, suppressions
+from backend.services import fournisseurs_proposes, nettoyage, suppressions
 from backend.services.projets import EmplacementsProjet
 
 router = APIRouter(prefix="/api/nettoyage", tags=["nettoyage"])
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
+ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 
 
 def _emplacements(emp: EmplacementsProjet) -> suppressions.Emplacements:
@@ -49,7 +50,16 @@ def read_entites_supprimables(conn: Conn) -> list[dict]:
 
 
 @router.delete("/entites/{type_entite}/{cle:path}")
-def delete_entite(type_entite: str, cle: str, emp: Emplacements, conn: Conn) -> dict:
+def delete_entite(
+    type_entite: str,
+    cle: str,
+    request: Request,
+    emp: Emplacements,
+    conn: Conn,
+    comptes: ConnComptes,
+) -> dict:
+    if type_entite == "fournisseur":
+        fournisseurs_proposes.exiger_non_detenu(comptes, request.app.state.registre, emp.code, cle)
     suppressions.delete_entite(conn, _emplacements(emp), type_entite, cle)
     return {"statut": "supprimé"}
 

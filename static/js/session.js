@@ -18,6 +18,7 @@ export async function chargerSession() {
   corps.toggle("peut-attributs", aPermission("attributs"));
   corps.toggle("reglages-imposes", Boolean(reglagesImposes()));
   corps.toggle("blocs-imposes", familleImposee("blocs"));
+  corps.toggle("fournisseurs-imposes", Boolean(reglagesImposes()) && !fournisseursLibres());
   corps.toggle("est-reference", Boolean(dossierReference()));
   return courante;
 }
@@ -40,6 +41,12 @@ export function reglagesImposes() {
 // « listes », « attributs » ou « etablissement ».
 export function familleLibre(famille) {
   return (courante?.libres ?? []).includes(famille);
+}
+
+// Organisme aux fournisseurs libres (ACH-11b) : le projet tient sa liste, puisée dans la
+// base de l'organisme, et en modifie les fiches (écrites dans la base).
+export function fournisseursLibres() {
+  return Boolean(courante?.fournisseurs_libres);
 }
 
 // Famille imposée par le dossier : projet rangé, famille non laissée libre.

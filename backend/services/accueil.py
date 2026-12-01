@@ -17,7 +17,7 @@ import sqlite3
 from typing import Any
 
 from backend import db
-from backend.services import budgets, comptes, hierarchie, parametres, reference
+from backend.services import budgets, comptes, droits, hierarchie, parametres, reference
 from backend.services.droits import Utilisateur
 from backend.services.projets import Registre
 
@@ -132,6 +132,32 @@ def resume_compte(compte: Utilisateur) -> dict:
     return {"nom": compte.nom, "admin_serveur": compte.admin_serveur, "local": compte.local}
 
 
+def a_valider(
+    conn: sqlite3.Connection,
+    registre: Registre,
+    compte: Utilisateur,
+    organisme: str,
+    profil: str | None,
+) -> int | None:
+    """Fournisseurs « A valider » de la base de l'organisme, pour qui peut les valider.
+
+    None pour les autres comptes : l'avertissement ne s'adresse qu'à la gestion de
+    l'organisme et au profil achats et stock.
+    """
+    if not (hierarchie.peut_gerer(conn, compte, organisme) or profil == droits.ACHATS_STOCK):
+        return None
+    emp = registre.projets.get(reference.code_organisme(organisme))
+    if emp is None:
+        return None
+    lecture = db.connect(emp.base, creer=False)
+    try:
+        return lecture.execute(
+            "SELECT COUNT(*) FROM fournisseur WHERE statut = 'A valider' AND archive = 0"
+        ).fetchone()[0]
+    finally:
+        lecture.close()
+
+
 def get_accueil(conn: sqlite3.Connection, registre: Registre, compte: Utilisateur) -> dict:
     roles = _roles_du_compte(conn, compte)
     projets = [p for p in _projets(conn) if _visible(compte, roles, p)]
@@ -157,6 +183,9 @@ def get_accueil(conn: sqlite3.Connection, registre: Registre, compte: Utilisateu
                     **org,
                     "profil": roles["profils"].get(org["code"]),
                     "gestion": hierarchie.peut_gerer(conn, compte, org["code"]),
+                    "a_valider": a_valider(
+                        conn, registre, compte, org["code"], roles["profils"].get(org["code"])
+                    ),
                     "page": voit_tout,
                     "dossiers": sous_dossiers,
                 }
@@ -255,6 +284,9 @@ def get_vue_organisme(
         "compte": resume_compte(compte),
         "gestion": gestion,
         "fournisseurs": reference.code_organisme(code),
+        "a_valider": a_valider(
+            conn, registre, compte, code, hierarchie.get_profil(conn, compte, code)
+        ),
         "dossiers": dossiers,
         "membres": membres,
     }

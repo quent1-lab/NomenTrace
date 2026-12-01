@@ -420,7 +420,7 @@ def _numero_local(
     participants = communes_sync.lire_participants(ref, commune["numero"])
     if projet in participants:
         return participants[projet]
-    numero_local = communes_sync.creer_copie(emp.projets[projet], auteur, commune)
+    numero_local = communes_sync.creer_copie(emp.projets[projet], auteur, commune, emp.organisme)
     with db.transaction(ref):
         db.insert_row(
             ref,
@@ -431,13 +431,18 @@ def _numero_local(
 
 
 def _inserer_lignes(
-    base: Any, auteur: str, commune: dict, numero_local: str, lignes: list[dict]
+    base: Any,
+    auteur: str,
+    commune: dict,
+    numero_local: str,
+    lignes: list[dict],
+    organisme: Any = None,
 ) -> None:
     conn = db.connect(base, auteur, creer=False)
     try:
         engagee = communes_sync.est_engagee(commune["type"], commune["statut"])
         with communes_sync.ouverte(conn):
-            communes_sync.assurer_copie(conn, commune, numero_local)
+            communes_sync.assurer_copie(conn, commune, numero_local, organisme)
             for ligne in lignes:
                 composant = db.fetch_one(
                     conn,
@@ -493,7 +498,9 @@ def add_lignes(
     finally:
         ref.close()
     for projet, lignes_projet in par_projet.items():
-        _inserer_lignes(emp.projets[projet], compte.nom, commune, locaux[projet], lignes_projet)
+        _inserer_lignes(
+            emp.projets[projet], compte.nom, commune, locaux[projet], lignes_projet, emp.organisme
+        )
         if projet not in deja:
             communes_documents.recopier(emp, participants, projet, compte.nom)
     rapport = communes_sync.synchroniser(emp, numero, compte.nom)

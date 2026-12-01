@@ -44,6 +44,56 @@ def _ecarts(
     return ecarts
 
 
+def regler_fournisseurs(
+    conn: sqlite3.Connection,
+    registre: Registre,
+    compte: Utilisateur,
+    organisme: str,
+    libre: bool,
+) -> dict[str, dict]:
+    """Fournisseurs de l'organisme imposés ou libres (ACH-11b), puis accord des projets.
+
+    Retour à « imposé » refusé si la liste entière, recopiée, changerait une ligne existante
+    d'un projet (fournisseur retiré de sa liste, fiche différente, reste d'une fusion).
+    """
+    hierarchie.get_organisme(conn, organisme)
+    hierarchie.exiger_gestion(conn, compte, organisme)
+    actuel = reference.fournisseurs_libres(conn, organisme)
+    if actuel == libre:
+        return {}
+    liste = registre.projets.get(reference.code_organisme(organisme))
+    if not libre and liste is not None:
+        ecarts: list[str] = []
+        for dossier in reference.dossiers_de_l_organisme(conn, organisme):
+            for code in reference.projets_du_dossier(conn, dossier):
+                emp = registre.projets.get(code)
+                if emp is None:
+                    ecarts.append(f"projet « {code} » hors ligne")
+                    continue
+                nombre = propagation.simuler_retour_fournisseurs(emp.base, liste.base)
+                if nombre:
+                    ecarts.append(f"projet « {code} » : {nombre} ligne(s)")
+        if ecarts:
+            raise Conflit(
+                "Retour à une liste imposée refusé : des projets ont retiré ou modifié des"
+                " fournisseurs, que la liste de l'organisme rétablirait ("
+                + " ; ".join(ecarts)
+                + "). Laisser libre, ou rétablir d'abord ces fournisseurs dans les projets."
+            )
+    with db.transaction(conn):
+        conn.execute(
+            "UPDATE organisme SET fournisseurs_libres = ? WHERE code = ?", (int(libre), organisme)
+        )
+    journal_log.info(
+        "Fournisseurs de l'organisme %s %s par %s",
+        organisme,
+        "laissés libres" if libre else "imposés",
+        compte.nom,
+    )
+    bascule = frozenset() if libre else frozenset({"fournisseurs"})
+    return reference.propager_organisme(conn, registre, organisme, bascule=bascule)
+
+
 def regler(
     conn: sqlite3.Connection,
     registre: Registre,

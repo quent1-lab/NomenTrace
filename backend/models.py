@@ -652,6 +652,8 @@ class OrganismeModif(Modele):
     nom: str | None = Field(default=None, min_length=1, max_length=80)
     # Unité de saisie des budgets de l'organisme ; ils restent stockés en HT.
     saisie_budget: Literal["HT", "TTC"] | None = None
+    # Fournisseurs (ACH-11b) : liste tenue par chaque projet (True) ou imposée (False).
+    fournisseurs_libres: bool | None = None
 
 
 class DossierCreation(Modele):

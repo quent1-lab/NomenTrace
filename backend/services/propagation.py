@@ -150,6 +150,7 @@ def empreinte(
     nom_projet: str | None,
     schema_org: str | None = None,
     libres: frozenset[str] = frozenset(),
+    fournisseurs_libres: bool = False,
 ) -> str:
     """Empreinte du contenu imposé : référence du dossier (attachée sous `schema`), nom du
     projet et, s'il y en a une, liste des fournisseurs de l'organisme (sous `schema_org`).
@@ -159,7 +160,11 @@ def empreinte(
     contenu: dict[str, Any] = {"nom_projet": nom_projet}
     if libres:
         contenu["libres"] = sorted(libres)
-    if schema_org is not None:
+    if fournisseurs_libres:
+        # Base de l'organisme hors empreinte : ses fiches sont accordées projet par projet,
+        # seulement dans ceux qui les détiennent (reference.propager_fiches).
+        contenu["fournisseurs_libres"] = True
+    elif schema_org is not None:
         contenu["fournisseur"] = fournisseurs_communs.contenu(conn, schema_org)
     exclues = {nom for famille in libres for nom in FAMILLES[famille]}
     for table in TABLES:
@@ -179,12 +184,13 @@ def empreinte_base(
     nom_projet: str | None,
     organisme: Path | None = None,
     libres: frozenset[str] = frozenset(),
+    fournisseurs_libres: bool = False,
 ) -> str:
     """Empreinte voulue pour les projets d'un dossier : seule fonction appelée pour la calculer."""
     conn = db.connect(chemin, creer=False)
     try:
-        if organisme is None:
-            return empreinte(conn, "main", nom_projet, libres=libres)
+        if organisme is None or fournisseurs_libres:
+            return empreinte(conn, "main", nom_projet, None, libres, fournisseurs_libres)
         conn.execute("ATTACH DATABASE ? AS org", (f"{organisme.resolve().as_uri()}?mode=ro",))
         try:
             return empreinte(conn, "main", nom_projet, "org", libres)
@@ -382,6 +388,53 @@ def _synchroniser_famille(
     rapport.ajouter(partiel)
 
 
+def _synchroniser_fournisseurs(
+    conn: sqlite3.Connection,
+    courant: dict,
+    entree: bool,
+    libre: bool,
+    bascule: frozenset[str],
+    rapport: Rapport,
+) -> None:
+    """Liste des fournisseurs : libre (fiches détenues) ou imposée, retour contrôlé."""
+    from backend.services import fournisseurs_communs
+
+    retour = bool(courant.get("fournisseurs_libres")) and not entree and not libre
+    if retour and "fournisseurs" not in bascule:
+        raise Conflit(
+            "Les fournisseurs sont libres dans ce projet : la liste ne redevient imposée que"
+            " depuis la page de l'organisme."
+        )
+    partiel = Rapport()
+    fournisseurs_communs.synchroniser(conn, partiel, libre)
+    if retour and partiel.destructifs():
+        raise Conflit(
+            "La liste des fournisseurs de ce projet diffère de celle de l'organisme"
+            f" ({partiel.destructifs()} ligne(s) changeraient) : elle reste libre."
+        )
+    rapport.ajouter(partiel)
+
+
+def simuler_retour_fournisseurs(projet: Path, organisme: Path) -> int:
+    """Lignes existantes du projet qu'une liste imposée changerait ; rien n'est écrit."""
+    from backend.services import fournisseurs_communs
+
+    conn = db.connect(projet, creer=False)
+    try:
+        conn.execute("ATTACH DATABASE ? AS org", (f"{organisme.resolve().as_uri()}?mode=ro",))
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            _sous_verrou_leve(conn)
+            partiel = Rapport()
+            fournisseurs_communs.synchroniser(conn, partiel)
+            return partiel.destructifs()
+        finally:
+            conn.execute("ROLLBACK")
+            conn.execute("DETACH DATABASE org")
+    finally:
+        conn.close()
+
+
 def simuler_retour(projet: Path, reference: Path, familles: frozenset[str]) -> dict[str, int]:
     """Lignes existantes du projet qu'un retour à « imposé » changerait, par famille.
 
@@ -416,6 +469,7 @@ def synchroniser(
     organisme: Path | None = None,
     libres: frozenset[str] = frozenset(),
     bascule: frozenset[str] = frozenset(),
+    fournisseurs_libres: bool = False,
 ) -> Rapport:
     """Accorde les tables imposées d'un projet à la référence de son dossier, et sa liste de
     fournisseurs à celle de son organisme s'il y en a une, puis pose le verrou.
@@ -428,9 +482,9 @@ def synchroniser(
     Sans effet si le projet est déjà à jour (même empreinte). Une sauvegarde du projet est
     prise avant tout changement.
     """
-    from backend.services import fournisseurs_communs
 
-    voulue = empreinte_base(reference, nom_projet, organisme, libres)
+    fournisseurs_libres = fournisseurs_libres and organisme is not None
+    voulue = empreinte_base(reference, nom_projet, organisme, libres, fournisseurs_libres)
     conn = db.connect(projet, f"paramètres communs · {dossier}", creer=False)
     try:
         courant = etat(conn)
@@ -441,6 +495,7 @@ def synchroniser(
             and courant.get("dossier") == dossier
             and courant.get("nom_impose") == nom_impose
             and all(bool(courant.get(f"{f}_libres")) == (f in libres) for f in FAMILLES)
+            and bool(courant.get("fournisseurs_libres")) == fournisseurs_libres
         ):
             return Rapport()
         entree = not courant.get("actif") or courant.get("dossier") != dossier
@@ -456,12 +511,21 @@ def synchroniser(
                 _synchroniser_famille(conn, famille, courant, entree, libres, bascule, rapport)
             _nom_projet(conn, nom_projet, rapport)
             if organisme is not None:
-                fournisseurs_communs.synchroniser(conn, rapport)
+                _synchroniser_fournisseurs(
+                    conn, courant, entree, fournisseurs_libres, bascule, rapport
+                )
             conn.execute(
                 "UPDATE main.reglages_imposes SET actif = 1, propagation = 0, dossier = ?,"
                 " empreinte = ?, nom_impose = ?, blocs_libres = ?, listes_libres = ?,"
-                " attributs_libres = ?, etablissement_libres = ? WHERE id = 1",
-                (dossier, voulue, nom_impose, *(int(f in libres) for f in FAMILLES)),
+                " attributs_libres = ?, etablissement_libres = ?, fournisseurs_libres = ?"
+                " WHERE id = 1",
+                (
+                    dossier,
+                    voulue,
+                    nom_impose,
+                    *(int(f in libres) for f in FAMILLES),
+                    int(fournisseurs_libres),
+                ),
             )
         conn.execute("DETACH DATABASE ref")
         if organisme is not None:
@@ -482,7 +546,7 @@ def lever_verrou(projet: Path) -> None:
             conn.execute(
                 "UPDATE reglages_imposes SET actif = 0, dossier = NULL, empreinte = NULL,"
                 " blocs_libres = 0, listes_libres = 0, attributs_libres = 0,"
-                " etablissement_libres = 0 WHERE id = 1"
+                " etablissement_libres = 0, fournisseurs_libres = 0 WHERE id = 1"
             )
     finally:
         conn.close()
