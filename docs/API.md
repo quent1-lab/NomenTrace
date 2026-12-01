@@ -47,8 +47,8 @@ valide, une route répond 401 ; avec une session mais sans le droit demandé, 40
 accessibles sans connexion ; `/api/sante` ne donne alors ni le nom du projet ni l'état de
 l'export.
 
-La condition de chaque route (lecture, écriture, permission « achats », « ensembles » ou
-« attributs », bloc du composant concerné, administrateur) est écrite dans la table `REGLES` de
+La condition de chaque route (lecture, écriture, permission « achats », « ensembles »,
+« attributs » ou « planning », bloc du composant concerné, administrateur) est écrite dans la table `REGLES` de
 `backend/services/droits.py`, qui fait référence. Une route absente de cette table est
 réservée à l'administrateur.
 
@@ -272,6 +272,30 @@ Verrouiller le budget d'un ensemble se fait par PATCH avec `budget_cible_ht` et
 `budget_verrouille: true` ; le déverrouiller avec `budget_verrouille: false`, et
 éventuellement `budget_cible_ht: null`.
 
+## Planning
+
+Le planning se lit en un appel, calculé à la date du jour ; les écritures se partagent entre
+la structure (membres, pôles, lots, périodes, jalons) et les tâches. Les calculs sont décrits
+dans [MODELE.md](MODELE.md#planning). Rien ne se supprime : un élément s'archive.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/api/planning` | Tout le planning non archivé, en arbre (pôles, lots, tâches, sous-tâches) avec dates, avancement pondéré, retard, conflit « commence trop tôt », pièces attendues, puis périodes, jalons, membres et réceptions prévues. `jour=AAAA-MM-JJ` recalcule à une autre date. `moi` donne le membre du compte appelant. Hors mode local, les comptes du projet sont d'abord synchronisés en membres |
+| POST | `/api/planning/taches` | Crée une tâche dans un lot (`lot_id`) ou une sous-tâche (`parent_id`), avec responsable, intervenants, tâches précédentes et pièces attendues ; permission planning |
+| GET | `/api/planning/taches/{id}` | Une tâche telle que saisie, avec ses listes |
+| PATCH | `/api/planning/taches/{id}` | Modification. Permission planning : tous les champs. Sans elle, un contributeur ne change que `debut`, `fin`, `avancement` et `intervenants` d'une tâche dont il est responsable ou intervenant, sinon 403. Dates et avancement d'une tâche à sous-tâches sont refusés (400) |
+| POST | `/api/planning/taches/{id}/archiver` | Archive la tâche ; elle sort du planning et des calculs (permission planning) |
+| POST | `/api/planning/taches/{id}/desarchiver` | Remise en service ; 409 si le lot ou la tâche mère est archivé |
+| GET | `/api/planning/taches/{id}/decalage` | Aperçu : nouvelles dates des tâches suivantes, en chaîne, sans rien écrire (`jour` possible) |
+| POST | `/api/planning/taches/{id}/decalage` | Applique ce décalage, tout ou rien (permission planning) |
+| POST | `/api/planning/{chemin}` | Crée un élément ; `chemin` vaut `membres`, `poles`, `lots`, `periodes` ou `jalons`. Champs obligatoires : `nom` (et `pole_id` pour un lot, `debut` et `fin` pour une période, `date` pour un jalon) ; un champ sans objet pour l'élément est refusé (permission planning) |
+| PATCH | `/api/planning/{chemin}/{id}` | Modifie un élément |
+| POST | `/api/planning/{chemin}/{id}/archiver` | Archive ; 409 si un pôle contient encore des lots ou un lot des tâches non archivés |
+| POST | `/api/planning/{chemin}/{id}/desarchiver` | Remise en service ; 409 si le pôle du lot est archivé |
+
+Un bloc cité par un pôle, et un ensemble cité par une tâche, ne se suppriment pas (écran
+Nettoyage) ; supprimer un composant retire ses liens avec les tâches et le journalise.
+
 ## Achats et stock
 
 | Méthode | Chemin | Rôle |
@@ -361,6 +385,15 @@ comme image ou comme ressource jointe) et en joint (`create_document_composant`,
 `create_document_commande`) par les routes de contenu en base64. Il monte des pièces dans un
 ensemble et annule un montage (`create_montage`, `create_demontage`, routes de la page de
 montage) ; `list_composants_ensemble` donne le monté et le reste à monter.
+
+Douze outils couvrent le planning. `get_planning` lit l'arbre calculé (avec `jour` pour une
+autre date) et `get_tache` une tâche telle que saisie. `create_tache`, `update_tache`,
+`archive_tache` et `unarchive_tache` écrivent les tâches ; `get_decalage_suivantes` montre le
+décalage des suivantes sans rien écrire et `apply_decalage_suivantes` l'applique.
+`create_element_planning`, `update_element_planning`, `archive_element_planning` et
+`unarchive_element_planning` prennent un `chemin` (`membres`, `poles`, `lots`, `periodes`,
+`jalons`). Les droits sont ceux du compte : la permission « planning » pour la structure, et
+pour un contributeur sans elle, ses propres tâches seulement.
 
 ## Nettoyage, export et sauvegardes
 

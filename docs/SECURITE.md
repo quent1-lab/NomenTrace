@@ -20,6 +20,14 @@ par leur empreinte. Toute écriture doit venir d'une page de l'outil (contrôle 
 l'outil. Le SQL passe par des paramètres liés, et les rares noms de colonne insérés dans
 une requête sont d'abord comparés à une liste écrite dans le code.
 
+Le planning suit la même règle. Les routes de sa structure (pôles, lots, périodes, jalons,
+membres) et la création, l'archivage et le décalage des tâches demandent la permission
+« planning » d'un contributeur, ou l'administrateur. Sans elle, un contributeur ne modifie
+que les dates, l'avancement et les intervenants des tâches dont il est responsable ou
+intervenant ; tout autre champ, ou une tâche qui n'est pas la sienne, est refusé en 403. La
+vérification se fait dans la route, le serveur faisant foi : l'interface ne fait que masquer
+les boutons. L'assistant IA passe par les mêmes routes, avec les mêmes limites.
+
 Le projet d'une requête vient de son adresse (`/p/<code>/`). Le code est comparé à un motif
 strict et à la liste des projets connus avant toute autre chose ; refusé, il reçoit 404 et
 aucun fichier n'est ouvert ni créé. Chaque projet a sa propre base : une requête n'atteint

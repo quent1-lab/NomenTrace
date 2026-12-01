@@ -17,7 +17,7 @@ documents.
 Les comptes et les droits aussi. Les comptes sont internes à l'outil : un administrateur
 crée chaque utilisateur et lui transmet un lien d'invitation, par lequel la personne
 choisit son mot de passe. Le lecteur voit tout ; le contributeur modifie les composants de
-ses blocs, avec en plus, au cas par cas, les achats ou l'arborescence des ensembles ;
+ses blocs, avec en plus, au cas par cas, les achats, l'arborescence des ensembles, les attributs ou le planning ;
 l'administrateur a le reste. Chaque modification porte son auteur dans le journal, et une
 modification faite sur un composant changé entre-temps est signalée au lieu d'écraser
 l'autre. Le mode local, sans connexion, reste celui du double-clic sur `lancer.bat`. Le
@@ -84,6 +84,16 @@ composants, ensembles et commandes, enregistre réceptions et montages, archive 
 désarchive, et lit ou joint des documents ; il ne supprime rien et ne touche ni aux budgets
 ni aux comptes. Un élément archivé se remet en service depuis sa fiche.
 
+Le planning du projet est fait. Un écran Planning présente un Gantt par pôle, lot, tâche et
+sous-tâche, avec l'avancement pondéré par la durée des tâches, le retard, les tâches qui
+commencent avant la fin de leurs précédentes, les pièces attendues, les réceptions prévues
+des commandes et les jalons ; une tâche se décale avec ses suivantes, et au téléphone une
+liste « Mes tâches » remplace le Gantt. Une permission « planning » ouvre la structure à un
+contributeur, qui sans elle règle seulement ses propres tâches, et l'assistant IA lit et
+écrit le planning par douze outils. Le détail est dans [UTILISATION.md](UTILISATION.md) et
+les formules dans [MODELE.md](MODELE.md). Les jalons au sens de photographies de l'état du
+projet, et les branches d'un planning, restent à venir (voir « Plus tard »).
+
 ## Plus tard
 
 Ces évolutions sont retenues, sans ordre ni date arrêtés.
@@ -91,8 +101,9 @@ Ces évolutions sont retenues, sans ordre ni date arrêtés.
 Des rapports PDF : suivi de projet, fiche de montage imprimable d'un ensemble (ce qu'il
 faut sortir du stock, avec une case à cocher par ligne), état des achats, bon de commande.
 
-Des jalons : figer l'état du projet à une date, par exemple une revue de conception, pour
-comparer plus tard ce qui a dérivé en coût et en avancement.
+Des jalons de projet : figer l'état du projet à une date, par exemple une revue de
+conception, pour comparer plus tard ce qui a dérivé en coût et en avancement. Les jalons du
+planning, eux, ne sont que des dates repères. Les branches du planning restent aussi à cadrer.
 
 Une courbe d'engagement dans le temps, sur le tableau de bord : le montant engagé cumulé
 mois par mois face au budget, qui montre le rythme de dépense et le risque de manquer

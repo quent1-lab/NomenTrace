@@ -56,7 +56,7 @@ python-multipart ; Chart.js est livré dans `static/vendor/`.
 | `backend/migrations/` | Le schéma, en fichiers SQL numérotés |
 | `backend/migrations_comptes/` | Le schéma de la base commune (comptes, registre des projets) |
 | `static/js/` | Modules partagés (API, format, routeur, édition, panneau, récapitulatif « Ajouté au stock » de `recap_stock.js` partagé par les réceptions, bandeau des fiches archivées de `archivage.js`…) |
-| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js`) |
+| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, et `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser ») |
 | `static/css/style.css` | Toute la feuille de style, écrite à la main |
 | `tests/` | Tests pytest et jeu d'essai fictif |
 | `lancer.bat` | Lancement Windows en double-clic |
@@ -274,6 +274,7 @@ les services.
 | `attributs`, `attributs_requetes`, `attributs_analyse` | Caractéristiques paramétrables, filtres et tris sur attribut, écran d'analyse |
 | `blocs`, `parametres`, `listes` | Blocs, paramètres du projet, listes de valeurs |
 | `ensembles`, `ensembles_arbre`, `ensembles_copie` | Ensembles et affectations, arborescence et budgets, duplication |
+| `planning`, `planning_taches`, `planning_lecture` | Planning : structure (membres, pôles, lots, périodes, jalons), identifiants, archivage et synchronisation des membres avec les comptes ; tâches, sous-tâches, intervenants, enchaînement sans cycle, pièces attendues et décalage des suivantes ; lecture en arbre avec tout ce qui dépend de la date du jour (retard, conflit, pièces attendues, réceptions prévues), la date étant un paramètre |
 | `commandes`, `receptions`, `mouvements`, `demandes_devis` | Achats, réceptions, stock, préparation des demandes de devis |
 | `communes`, `communes_sync`, `communes_documents`, `suivi_communes` | Commandes communes d'un dossier : droits, en-tête, lignes, frais, réception ; parts de chaque projet et synchronisation des copies ; documents joints à chaque copie ; suivi de l'établissement |
 | `catalogue` | Catalogue du dossier : références des autres projets proposées à la création d'un composant (lues dans leurs bases, gardées en mémoire tant que leurs fichiers n'ont pas changé), reprise avec copie des fiches techniques |
@@ -422,8 +423,8 @@ d'un formulaire.
 
 `session.js` charge une fois l'utilisateur connecté (`GET /api/session`) avant le premier
 affichage. Il pose sur `body` des classes (`peut-ecrire`, `est-admin`, `peut-achats`,
-`peut-ensembles`) qui masquent par CSS les éléments marqués `si-ecriture`, `si-admin`,
-`si-achats` ou `si-ensembles`, et fournit `ecritBloc()` pour ce qui dépend du bloc d'un
+`peut-ensembles`, `peut-planning`) qui masquent par CSS les éléments marqués `si-ecriture`,
+`si-admin`, `si-achats`, `si-ensembles` ou `si-planning`, et fournit `ecritBloc()` pour ce qui dépend du bloc d'un
 composant. Masquer n'est qu'un confort : le serveur refuse de toute façon. Une réponse 401
 ramène à `connexion.html`, page à part qui sert aussi à choisir son mot de passe depuis
 un lien d'invitation (le jeton est placé après `#`, donc jamais envoyé au serveur ni

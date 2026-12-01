@@ -55,21 +55,33 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `document` | Fichiers joints (devis, factures…) rangés dans `echange/documents/`, rattachés à une commande et/ou un composant. | `id` |
 | `import_lot`, `import_ligne` | Dépôts de fichiers d'équipe et leurs lignes analysées, en attente ou appliquées ; `import_lot.utilisateur` nomme qui a déposé le fichier dans l'outil. | `id` |
 | `journal` | Historique de toutes les modifications : table, clé, champ, ancienne et nouvelle valeur, origine (`interface` ou `import`), lot d'import éventuel, `utilisateur` (nom affiché de l'auteur au moment de l'écriture, `local` en mode local, vide avant la migration 015). | `id` |
+| `membre` | Personne du planning (migration 036) : `nom`, `compte_id` (compte de la base commune, sans clé étrangère puisque les bases sont distinctes, ou vide pour une personne sans compte). Les comptes du projet y entrent seuls à l'ouverture du planning. | `id` (`MEM-001`) |
+| `pole` | Pôle du planning : `nom`, `code_bloc` (bloc repris, facultatif), `ordre`. | `id` (`POL-001`) |
+| `lot_planning` | Lot d'un pôle : `pole_id`, `nom`, `ordre`. | `id` (`LOT-001`) |
+| `tache` | Tâche d'un lot, ou sous-tâche quand `parent_id` cite une tâche de premier niveau (un seul niveau, garanti par des déclencheurs) : `debut`, `fin`, `avancement` (0 à 100), `responsable_id`, `ordre`. | `id` (`TAC-0001`) |
+| `tache_intervenant` | Intervenants d'une tâche, parmi les membres. | `tache_id`, `membre_id` |
+| `tache_dependance` | « Commence après » : la tâche ne commence qu'une fois la précédente finie. Le service refuse les cycles ; un déclencheur refuse un lien entre une tâche et sa propre sous-tâche. | `tache_id`, `precedente_id` |
+| `tache_piece` | Pièces attendues par une tâche : un composant (`composant_id`) ou un ensemble (`ensemble_code`), l'un ou l'autre. | `id` |
+| `periode` | Période nommée du projet, qui sert de zoom au planning : `nom`, `debut`, `fin`. | `id` (`PER-01`) |
+| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. | `id` (`JAL-001`) |
 
 Composants, blocs, ensembles, commandes et fournisseurs portent une colonne `archive` qui
 les retire des listes et des calculs ; l'historique reste. Un bloc archivé n'accepte plus
-de nouveau composant. Dans la base commune, `projet.archive = 1` marque un projet retiré
+de nouveau composant. Les membres, pôles, lots, tâches, périodes et jalons du planning
+s'archivent aussi, et rien ne s'y supprime : un pôle ou un lot ne s'archive que vide, une
+tâche archivée sort du planning et des calculs, et un lot ou une tâche ne se désarchive que
+si son pôle, ou sa tâche mère, est actif. Dans la base commune, `projet.archive = 1` marque un projet retiré
 qui portait des traces : il n'est plus servi ni affiché, sa base reste intacte.
 
 La suppression physique est réservée à ce qui n'a laissé aucune trace (écran Nettoyage) :
 
 | Élément | Supprimable si | Part avec lui |
 |---|---|---|
-| Composant | aucune ligne de commande, aucun mouvement de stock, aucun document, aucun reclassement | ses affectations |
+| Composant | aucune ligne de commande, aucun mouvement de stock, aucun document, aucun reclassement | ses affectations et ses liens avec les tâches du planning (les tâches concernées figurent au résumé du journal, sous `taches_planning`) |
 | Commande | aucune ligne reçue, aucun mouvement de stock lié | ses lignes et ses documents ; leurs fichiers vont à la corbeille (`echange/documents/_corbeille/`) |
 | Fournisseur | cité par aucun composant ni aucune commande, archivés compris | — |
-| Bloc | aucun composant, archivés compris | — |
-| Ensemble | aucune affectation, aucun mouvement de montage, aucun sous-ensemble | — |
+| Bloc | aucun composant, archivés compris, et cité par aucun pôle du planning | — |
+| Ensemble | aucune affectation, aucun mouvement de montage, aucun sous-ensemble, et cité par aucune tâche du planning | — |
 
 Chaque suppression prend d'abord une sauvegarde de la base et laisse une ligne de journal
 (champ `suppression`, ancienne valeur = résumé JSON de la ligne supprimée). Vider le
@@ -111,6 +123,9 @@ l'export.
 | `v_pilotage` | Une ligne : tous les indicateurs du tableau de bord. |
 | `v_attribut_composant` | Chaque composant non archivé face à chaque attribut, avec sa valeur ou rien : base de la répartition des valeurs (écran Attributs). |
 | `v_qualite_composant` | Chaque composant, archivés compris : contrôles de qualité (désignation trop courte, fonction vide, achat sans prix ou sans fournisseur, besoin nul, lien invalide, valeur de liste désactivée, fournisseur archivé) et traces qui interdisent sa suppression. Les doublons probables sont repérés à part, par le moteur de l'import. |
+| `v_tache_feuille` | Feuilles du planning (migration 036) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. Porte la durée prévue (`duree`, en jours de calendrier, bornes comprises) et `duree_faite`. |
+| `v_tache` | Chaque tâche non archivée avec ses dates et son avancement : les siens si c'est une feuille, ceux de ses sous-tâches sinon (`a_sous_taches`). Les valeurs saisies restent lisibles (`debut_saisi`, `fin_saisie`, `avancement_saisi`) mais ne comptent plus pour une tâche à sous-tâches. |
+| `v_lot_planning`, `v_pole`, `v_planning` | Début, fin, durée et avancement d'un lot, d'un pôle et de tout le projet, sur les feuilles des lots et des pôles non archivés. |
 
 ## Valeurs autorisées
 
@@ -325,7 +340,7 @@ restauration de la base d'un projet ne touche pas aux comptes.
 | `identite` | Moyens de connexion d'un utilisateur. Seul `mot_de_passe` existe : `secret` est l'empreinte scrypt `scrypt$N$r$p$sel$hash`. Une connexion par un compte externe s'ajoutera ici. | `id` ; unique (`fournisseur`, `sujet`) |
 | `acces` | Rôle d'un utilisateur dans un projet (`lecteur`, `contributeur`, `administrateur`). Sans ligne, le projet lui est fermé. | `utilisateur_id`, `projet` |
 | `utilisateur_bloc` | Blocs dont un contributeur modifie les composants. | `utilisateur_id`, `projet`, `bloc_code` |
-| `utilisateur_permission` | Permissions en plus d'un contributeur : `achats`, `ensembles`, `attributs`. | `utilisateur_id`, `projet`, `permission` |
+| `utilisateur_permission` | Permissions en plus d'un contributeur : `achats`, `ensembles`, `attributs`, `planning` (migration 013 de la base commune). | `utilisateur_id`, `projet`, `permission` |
 | `invitation` | Liens d'invitation : empreinte SHA-256 du jeton, `expire_le` (72 heures), `utilisee_le`. | `id` |
 | `session` | Sessions ouvertes : empreinte SHA-256 du jeton du cookie, `expire_le` (14 jours), adresse IP. | `empreinte` |
 | `projet` | Registre des projets servis : `code` (minuscules, chiffres et tirets, 40 au plus), `dossier` (vide : hors dossier), `nom_equipe`, `mcp_acces` (`ferme` par défaut, `admin` ou `membres` : qui peut brancher un assistant IA), `cree_le`, `archive`. Chaque projet inscrit a sa base `data/projets/<code>/nomentrace.db` et son dossier `echange/projets/<code>/`. | `code` |
@@ -429,6 +444,63 @@ est rattrapée à l'ouverture de la commune et au démarrage. La table `commune_
 ligne, `ouverte`) porte le verrou : des déclencheurs refusent toute écriture locale sur une
 copie, ses lignes, ses frais, ses documents et ses mouvements de stock, hors des écritures
 de la commune et de la réception de ses lignes depuis le projet. Le renommage d'un fournisseur passe, par `ON UPDATE CASCADE`.
+
+## Planning
+
+Le planning (migration 036 du projet) range le travail en pôles, lots, tâches et sous-tâches.
+Les identifiants sont stables et propres à chaque table : `POL-001`, `LOT-001`, `TAC-0001`,
+`PER-01`, `JAL-001`, `MEM-001`, le suivant étant le plus grand numéro de la table plus un.
+Une copie du planning les garde tels quels. Un pôle peut reprendre un bloc (`code_bloc`),
+mais le planning ne dépend pas du découpage en blocs.
+
+**Ce que calculent les vues.** Elles ne lisent pas la date du jour et ne font aucun arrondi.
+
+```
+duree (jours)          = fin - debut + 1               (calendrier, bornes comprises)
+avancement d'un parent = Σ(duree × avancement) / Σ(duree) sur les feuilles qu'il contient
+                         (sous-tâches d'une tâche, tâches d'un lot, lots d'un pôle, projet)
+debut, fin d'un parent = plus petit début et plus grande fin de ses feuilles
+```
+
+Un parent sans feuille (un lot vide) a des dates et un avancement NULL, pas 0. Le poids
+est la durée : 10 jours à 50 % et 30 jours à 0 % donnent 12,5 %.
+
+**Ce que calcule le service.** Tout ce qui dépend de la date du jour est fait par
+`services/planning_lecture.py`, qui reçoit la date en paramètre (le paramètre `jour` de la
+route permet de relire le planning à une autre date) :
+
+```
+en retard            = fin < aujourd'hui et avancement < 100
+fin effective        = aujourd'hui si la tâche est en retard, sa fin prévue sinon
+commence trop tôt    = début <= plus grande fin effective de ses tâches précédentes ;
+                       chevauchement = (cette fin - début) + 1, en jours
+pièces attendues     = composants liés à la tâche, directement ou par un ensemble cité
+                       (ses composants affectés et ceux de ses sous-ensembles), dont
+                       l'avancement est « A commander » ou « Commande »
+tâche qui attend     = pièces attendues non vides, début - aujourd'hui <= 7 jours
+                       et avancement < 100
+réception prévue     = commande non archivée de type « Commande », au statut « Commande »
+                       ou « Livre partiel », sans réception réelle, avec au moins une ligne
+                       non annulée encore à recevoir, à la date
+                       COALESCE(date_reception_annoncee, livraison_annoncee)
+```
+
+Chaque réception prévue porte les tâches qu'elle sert, celles qui attendent un de ses
+composants, et un état : « retard » si sa date est passée, « apres_debut » si elle tombe
+après le début de la première tâche servie, « a_temps » sinon.
+
+**Décaler les suivantes.** À partir d'une tâche, le décalage reprend ses suivantes en
+chaîne. Chaque suivante dont le début est avant ou à la fin effective de ses précédentes
+est repoussée du nombre de jours de chevauchement, début et fin ensemble, et pousse à son
+tour les siennes. Une tâche à sous-tâches n'est pas décalée elle-même. L'aperçu n'écrit
+rien ; l'application est tout ou rien et journalisée.
+
+**Droits.** La permission `planning` d'un contributeur ouvre la structure et les tâches.
+Sans elle, il règle seulement les dates, l'avancement et les intervenants des tâches dont
+il est responsable ou intervenant. Les dates et l'avancement d'une tâche à sous-tâches ne
+se saisissent pas : le serveur refuse (400) et demande de modifier ses sous-tâches. Quand
+les intervenants, les tâches précédentes ou les pièces attendues d'une tâche changent, le
+journal garde l'ancienne et la nouvelle liste.
 
 ## Historique
 

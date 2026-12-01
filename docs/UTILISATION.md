@@ -85,11 +85,13 @@ Trois rôles se partagent le travail. Le lecteur consulte tout et télécharge l
 Excel, sans rien modifier. Le contributeur modifie les composants des blocs
 qui lui sont attribués (champs, caractéristiques, affectations, documents, imports), fait
 les mouvements de stock et peut proposer un nouveau fournisseur, qui restera « à valider ».
-Trois permissions s'ajoutent au cas par cas : « achats » ouvre les commandes, les
+Quatre permissions s'ajoutent au cas par cas : « achats » ouvre les commandes, les
 réceptions, les demandes de devis et la modification des fiches fournisseurs ;
 « ensembles » ouvre la création et la modification de l'arborescence des ensembles ;
 « attributs » ouvre Paramètres › Attributs, pour créer et modifier les attributs et leurs
-listes de valeurs. L'administrateur a tout le reste : paramètres, blocs, listes, budgets,
+listes de valeurs ; « planning » ouvre la structure du planning (pôles, lots, tâches,
+périodes, jalons, membres), alors que sans elle un contributeur ne règle que ses propres
+tâches. L'administrateur a tout le reste : paramètres, blocs, listes, budgets,
 validation des fournisseurs, nettoyage, sauvegardes et comptes.
 
 Ce qui n'est pas permis n'apparaît pas : la fiche d'un composant d'un autre bloc s'ouvre
@@ -587,6 +589,87 @@ ensemble compte comme une pièce montée dans cet ensemble ; c'est elle qui fait
 barre de montage et le statut de montage de l'ensemble. Pour monter pièce par pièce, la page de
 montage de l'ensemble est plus commode, et elle borne en plus au reste à monter (voir « La page de montage »).
 
+## Planifier
+
+L'écran Planning range le travail en pôles, en lots et en tâches, et les montre sur un
+Gantt. Un pôle regroupe des lots, un lot regroupe des tâches, et une tâche peut porter des
+sous-tâches, sur un seul niveau. Un pôle peut reprendre un bloc : il en prend alors la
+couleur, et « Créer un pôle par bloc » en ouvre un pour chaque bloc qui n'en a pas. Le
+titre de l'écran rappelle l'avancement du projet entier.
+
+### Lire le Gantt
+
+Chaque tâche est une barre nommée, remplie de la couleur de son pôle
+jusqu'à son avancement. Une ligne de pôle ou de lot repliée n'a pas de barre propre : elle
+montre ses enfants en barres nommées, sur autant de voies qu'il en faut quand leurs dates se
+chevauchent. Dépliée, elle montre ses enfants sur leurs propres lignes. Une ligne d'en-tête
+« Réceptions prévues » porte une boîte à la date de chaque commande attendue, et « Jalons du
+projet » un losange par jalon ; une ligne marque la date du jour. Trois boutons règlent le
+dépliage : « Pôles », « Pôles et lots » (le réglage par défaut) et « Jusqu'aux tâches ».
+Quatre zooms règlent l'échelle de temps : « Semaine », « Mois », « Période » (une des
+périodes du projet, choisie à côté ; le zoom reste fermé tant qu'aucune n'existe) et
+« Projet entier ».
+
+La ligne d'une tâche en retard, dont la fin est passée sans qu'elle soit à 100 %, porte la
+puce « En retard ». La puce « Trop tôt » signale une tâche qui commence avant la fin de l'une
+de ses tâches précédentes, avec le nombre de jours de chevauchement ; une tâche en retard
+compte comme finissant aujourd'hui. La puce « Pièces » signale une tâche à sept jours ou
+moins de son début, ou déjà commencée, dont les composants attendus sont encore « À
+commander » ou « Commandé ». L'avancement d'un pôle, d'un lot ou d'une tâche à sous-tâches
+n'est pas saisi : il se calcule sur les tâches qu'il contient, au prorata de leur durée (voir
+[MODELE.md](MODELE.md#planning)).
+
+### Filtrer
+
+Les filtres « Pôle » et « Personne » restreignent le Gantt. « Mes tâches »
+retient celles dont vous êtes responsable ou intervenant. « À surveiller » garde les tâches
+en retard, qui commencent trop tôt ou qui attendent des pièces. « Masquer les terminées »
+cache les tâches à 100 %. « Tout afficher » remet tous les filtres à zéro. Le dépliage, le
+zoom et les filtres sont gardés dans l'adresse de la page.
+
+### La fiche d'une tâche
+
+Un clic sur une barre ou sur un nom ouvre la fiche, dans le
+panneau de droite : nom, dates, avancement, responsable, intervenants, « Commence après »
+(les tâches précédentes), « Pièces attendues » (des composants, ou des ensembles : un
+ensemble compte ses composants et ceux de ses sous-ensembles), les sous-tâches, et
+l'historique des modifications. Les dates et l'avancement d'une tâche à sous-tâches s'y
+affichent mais ne se modifient pas : on règle ses sous-tâches. « Décaler les suivantes »
+montre d'abord, dans une confirmation, la nouvelle date de chaque tâche suivante, en
+chaîne, pour qu'aucune ne commence avant la fin de ses précédentes ; rien n'est écrit
+avant l'accord, et l'opération est tout ou rien. « Archiver » retire la tâche du planning et
+des calculs.
+
+### Organiser
+
+Le bouton « Organiser » ouvre les pôles, les lots, les périodes et les
+membres : on y crée, renomme, réordonne et archive. Les membres se remplissent seuls à partir
+des comptes du projet ; en mode local ou pour une personne sans compte, « + Membre » ajoute
+un nom. « Nouveau jalon » date un jalon, rattaché ou non à un pôle, et « Nouvelle tâche » en
+crée une dans un lot, ou une sous-tâche depuis la fiche de sa tâche mère. Un pôle ou un lot
+ne s'archive que vide. Il n'y a pas de suppression dans le planning : tout s'archive, et un
+élément archivé se remet en service par l'API ou l'assistant IA, tant que son pôle ou sa tâche mère est actif ; l'écran n'a pas encore de bouton pour cela.
+
+### Les liens avec le reste
+
+Un bloc cité par un pôle et un ensemble cité par une tâche ne
+se suppriment pas depuis l'écran Nettoyage. Supprimer un composant retire son lien avec les
+tâches, et le journal le garde.
+
+### Droits
+
+Sans la permission « planning », un contributeur ne voit pas les boutons de
+structure et ne règle, sur la fiche, que les dates, l'avancement et les intervenants des
+tâches dont il est responsable ou intervenant ; le serveur refuse le reste. Le lecteur
+consulte seulement.
+
+### Au téléphone
+
+Le Gantt complet s'ouvre sur ordinateur. Sur un écran étroit, l'écran
+devient « Mes tâches » : les tâches non terminées de la personne choisie (la vôtre par
+défaut), groupées en « En retard », « Échéance cette semaine », « Échéance ce mois-ci » et
+« Plus tard », chacune en carte qui ouvre sa fiche.
+
 ## Analyser les caractéristiques
 
 L'écran Attributs choisit une caractéristique et montre la répartition des composants par
@@ -893,7 +976,9 @@ L'adresse est celle du serveur et le code celui du projet. L'assistant lit le pr
 (pilotage, composants, ensembles, commandes, fournisseurs, stock) et peut y créer ou modifier
 composants, affectations, ensembles, fournisseurs, commandes, réceptions et mouvements de stock, avec les droits exacts du compte : un lecteur n'écrit pas, un contributeur reste
 limité à ses blocs. Il monte des pièces dans un ensemble ou annule un montage, comme la
-page de montage. Il lit et joint des documents (5 Mo au plus) et peut archiver ou
+page de montage. Il lit le planning, crée et modifie les pôles, lots, tâches, périodes,
+jalons et membres, règle l'avancement, archive ou désarchive, et décale les tâches
+suivantes, avec la permission « planning » du compte. Il lit et joint des documents (5 Mo au plus) et peut archiver ou
 désarchiver un composant, un ensemble ou une commande, mais pas un fournisseur. Il ne
 supprime rien et n'a pas accès aux budgets d'ensemble, aux comptes ni aux sauvegardes. Ses modifications sont signées « Nom (IA) » dans l'historique.
 En mode local, aucun jeton n'est nécessaire, mais l'accès doit avoir été ouvert.
