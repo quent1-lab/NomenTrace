@@ -120,8 +120,8 @@ function carteModifie(ligne) {
       el("tbody", {}, cases.map(({ champ, diff, coche }) => el("tr", {},
         el("td", {}, coche),
         el("td", {}, nomChamp(champ)),
-        el("td", { class: "valeur-actuelle" }, valeur(champ, diff.actuel)),
-        el("td", { class: "valeur-proposee" }, valeur(champ, diff.propose)),
+        el("td", { class: "valeur-actuelle texte-long" }, valeur(champ, diff.actuel)),
+        el("td", { class: "valeur-proposee texte-long" }, valeur(champ, diff.propose)),
       ))),
     ),
   );
@@ -207,7 +207,7 @@ function tableNouveaux(lignes) {
         el("td", { class: "nombre" }, formatNombre(v.qte_besoin)),
         el("td", { class: "nombre" }, v.pu_releve === null ? "" : `${formatMontant(v.pu_releve)} ${v.base_prix_releve}`),
         el("td", {}, d.affectation ? `${d.affectation.ensemble} × ${d.affectation.qte}` : ""),
-        el("td", {}, origine(ligne), remarques(ligne)),
+        el("td", { class: "texte-long" }, origine(ligne), remarques(ligne)),
       );
     })),
   );
@@ -254,7 +254,7 @@ function tableEntites(lignes) {
       return el("tr", {},
         el("td", {}, coche),
         el("td", {}, type),
-        el("td", { class: "fort" }, e.nom ?? e.libelle, e.type === "fournisseur" ? el("span", { class: "texte-doux texte-petit" }, " (créé « à valider »)") : null),
+        el("td", { class: "fort texte-long" }, e.nom ?? e.libelle, e.type === "fournisseur" ? el("span", { class: "texte-doux texte-petit" }, " (créé « à valider »)") : null),
         el("td", { class: "code texte-doux" }, e.code ?? ""),
         el("td", {}, origine(ligne)),
       );
@@ -270,8 +270,8 @@ function tableRejets(lignes) {
     el("tbody", {}, lignes.map((ligne) => el("tr", {},
       el("td", {}, origine(ligne)),
       el("td", {}, ligne.categorie === "INCONNU" ? "inconnu" : "invalide"),
-      el("td", { class: "texte-alerte" }, (ligne.donnees.raisons ?? []).join(" ; ")),
-      el("td", { class: "texte-petit texte-doux" }, Object.entries(ligne.donnees.brut ?? {}).map(([k, v]) => `${k} : ${v}`).join(" · ")),
+      el("td", { class: "texte-alerte texte-long" }, (ligne.donnees.raisons ?? []).join(" ; ")),
+      el("td", { class: "texte-petit texte-doux texte-long" }, Object.entries(ligne.donnees.brut ?? {}).map(([k, v]) => `${k} : ${v}`).join(" · ")),
     ))),
   );
 }

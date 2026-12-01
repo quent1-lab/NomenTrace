@@ -3450,6 +3450,31 @@ body:not(.peut-ensembles) .si-ensembles {
     white-space: nowrap;
   }
 
+  /* Texte libre (raison d'un rejet, valeur proposée) : il passe à la ligne plutôt que
+     d'étirer le tableau sur plusieurs écrans. */
+  .table td.texte-long {
+    min-width: 8rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Revue d'un import : doublon sur une colonne, barre d'application sur deux lignes. */
+  .grille-doublon {
+    grid-template-columns: 1fr;
+  }
+
+  .carte-import__entete {
+    flex-wrap: wrap;
+  }
+
+  .barre-application {
+    flex-wrap: wrap;
+  }
+
+  .barre-application .texte-doux {
+    flex-basis: 100%;
+  }
+
   .table-defilante {
     max-height: 70vh;
   }
