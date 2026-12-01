@@ -17,6 +17,7 @@ import { afficherRevueImport } from "./pages/import_revue.js";
 import { afficherImports } from "./pages/imports.js";
 import { afficherNettoyage } from "./pages/nettoyage.js";
 import { afficherParametres } from "./pages/parametres.js";
+import { afficherPlanning } from "./pages/planning.js";
 import { afficherFicheFournisseur } from "./pages/fournisseur_detail.js";
 import { afficherStock } from "./pages/stock.js";
 import { afficherTableau } from "./pages/tableau.js";
@@ -43,6 +44,7 @@ const ROUTES = {
   "/ensembles": afficherEnsembles,
   "/achats": afficherAchats,
   "/stock": afficherStock,
+  "/planning": afficherPlanning,
   "/attributs": afficherAttributs,
   "/parametres": afficherParametres,
   "/imports": afficherImports,

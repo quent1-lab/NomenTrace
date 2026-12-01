@@ -372,4 +372,17 @@ export const api = {
     requete("POST", `/api/ensembles/${encodeURIComponent(ensemble)}/affectations`, valeurs),
   patchAffectation: (id, modifs) => requete("PATCH", `/api/affectations/${id}`, modifs),
   deleteAffectation: (id) => requete("DELETE", `/api/affectations/${id}`),
+
+  getPlanning: () => requete("GET", "/api/planning"),
+  getJournalPlanning: (table, cle) => requete("GET", avecParametres("/api/journal", { table_cible: table, cle_cible: cle })),
+  getTache: (id) => requete("GET", `/api/planning/taches/${encodeURIComponent(id)}`),
+  createTache: (valeurs) => requete("POST", "/api/planning/taches", valeurs),
+  patchTache: (id, modifs) => requete("PATCH", `/api/planning/taches/${encodeURIComponent(id)}`, modifs),
+  archiverTache: (id) => requete("POST", `/api/planning/taches/${encodeURIComponent(id)}/archiver`),
+  getDecalage: (id) => requete("GET", `/api/planning/taches/${encodeURIComponent(id)}/decalage`),
+  appliquerDecalage: (id) => requete("POST", `/api/planning/taches/${encodeURIComponent(id)}/decalage`),
+  // chemin : membres, poles, lots, periodes ou jalons.
+  createElementPlanning: (chemin, valeurs) => requete("POST", `/api/planning/${chemin}`, valeurs),
+  patchElementPlanning: (chemin, id, modifs) => requete("PATCH", `/api/planning/${chemin}/${encodeURIComponent(id)}`, modifs),
+  archiverElementPlanning: (chemin, id) => requete("POST", `/api/planning/${chemin}/${encodeURIComponent(id)}/archiver`),
 };
