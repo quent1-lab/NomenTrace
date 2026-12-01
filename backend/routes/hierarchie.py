@@ -22,7 +22,15 @@ from backend.models import (
     ProjetModif,
     ResponsableAchats,
 )
-from backend.services import accueil, budgets, hierarchie, projets, reference, retrait_projet
+from backend.services import (
+    accueil,
+    autonomie,
+    budgets,
+    hierarchie,
+    projets,
+    reference,
+    retrait_projet,
+)
 
 router = APIRouter(prefix="/api", tags=["hierarchie"])
 ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
@@ -108,8 +116,10 @@ def update_dossier(
     modifs = budgets.convertir(
         corps.model_dump(exclude_unset=True), budgets.taux_du_dossier(registre, code)
     )
+    libres = modifs.pop("libres", None)
+    bascule = autonomie.regler(conn, registre, compte, code, libres) if libres else frozenset()
     dossier = hierarchie.patch_dossier(conn, compte, code, modifs)
-    return {**dossier, "propagation": reference.propager(conn, registre, code)}
+    return {**dossier, "propagation": reference.propager(conn, registre, code, bascule=bascule)}
 
 
 @router.post("/dossiers/{code}/projets", status_code=201)

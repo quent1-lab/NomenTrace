@@ -212,7 +212,12 @@ def _creer_entite(conn: sqlite3.Connection, entite: dict, lot: int) -> bool:
     cle = (entite["liste"], entite["code"])
     if db.fetch_one(conn, "SELECT 1 FROM valeur_liste WHERE liste = ? AND code = ?", cle):
         return False
-    if entite["liste"] in propagation.LISTES_IMPOSEES and propagation.etat(conn).get("actif"):
+    verrou = propagation.etat(conn)
+    if (
+        entite["liste"] in propagation.LISTES_IMPOSEES
+        and verrou.get("actif")
+        and not verrou.get("listes_libres")
+    ):
         raise LigneRefusee(
             f"la liste « {entite['liste']} » est imposée par le dossier : la valeur"
             f" « {entite['code']} » se crée dans ses paramètres communs."

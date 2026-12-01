@@ -17,6 +17,7 @@ export async function chargerSession() {
   corps.toggle("peut-ensembles", aPermission("ensembles"));
   corps.toggle("peut-attributs", aPermission("attributs"));
   corps.toggle("reglages-imposes", Boolean(reglagesImposes()));
+  corps.toggle("blocs-imposes", familleImposee("blocs"));
   corps.toggle("est-reference", Boolean(dossierReference()));
   return courante;
 }
@@ -33,6 +34,17 @@ export function nomEquipe() {
 // Nom du dossier qui impose ses réglages à ce projet, ou null (projet hors dossier).
 export function reglagesImposes() {
   return courante?.imposes ?? null;
+}
+
+// Famille de réglages que le dossier laisse libre à ce projet (ACH-11) : « blocs »,
+// « listes », « attributs » ou « etablissement ».
+export function familleLibre(famille) {
+  return (courante?.libres ?? []).includes(famille);
+}
+
+// Famille imposée par le dossier : projet rangé, famille non laissée libre.
+export function familleImposee(famille) {
+  return Boolean(reglagesImposes()) && !familleLibre(famille);
 }
 
 // Le projet choisit-il son nom ? Oui hors dossier ou quand le dossier n'en donne pas.

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from backend import db
-from backend.erreurs import ErreurMetier
+from backend.erreurs import Conflit, ErreurMetier
 from backend.services import journal, sauvegardes
 
 journal_log = logging.getLogger(__name__)
@@ -76,6 +76,21 @@ TABLES: tuple[Table, ...] = (
     Table("logo", ("id",), ("type_mime", "contenu", "largeur", "hauteur", "modifie_le")),
 )
 
+# Familles de réglages qu'un dossier peut laisser libres (ACH-11), et leurs tables. Une
+# famille libre n'est ni copiée ni retirée par la synchronisation, sauf la copie initiale des
+# lignes absentes quand le projet entre dans le dossier.
+FAMILLES: dict[str, tuple[str, ...]] = {
+    "blocs": ("bloc",),
+    "listes": ("valeur_liste",),
+    "attributs": ("attribut", "attribut_valeur"),
+    "etablissement": ("parametre", "logo"),
+}
+
+
+def _tables(famille: str) -> tuple[Table, ...]:
+    return tuple(table for table in TABLES if table.nom in FAMILLES[famille])
+
+
 # Où une valeur de liste imposée est utilisée (une valeur utilisée n'est jamais supprimée).
 USAGES_LISTE: dict[str, str] = {
     "mode_appro": "SELECT 1 FROM composant WHERE mode_appro = ? LIMIT 1",
@@ -90,9 +105,21 @@ class Rapport:
     """Ce qu'une synchronisation a fait, et ce qu'elle n'a pas pu faire."""
 
     modifiees: int = 0
+    ajoutees: int = 0  # compris dans modifiees : lignes copiées, absentes du projet
     supprimees: int = 0
     desactivees: int = 0
     signalements: list[str] = field(default_factory=list)
+
+    def destructifs(self) -> int:
+        """Changements qui touchent une ligne déjà présente dans le projet."""
+        return self.modifiees - self.ajoutees + self.supprimees + self.desactivees
+
+    def ajouter(self, autre: Rapport) -> None:
+        self.modifiees += autre.modifiees
+        self.ajoutees += autre.ajoutees
+        self.supprimees += autre.supprimees
+        self.desactivees += autre.desactivees
+        self.signalements.extend(autre.signalements)
 
     def resume(self) -> dict:
         return {
@@ -118,16 +145,26 @@ def _canonique(valeur: Any) -> Any:
 
 
 def empreinte(
-    conn: sqlite3.Connection, schema: str, nom_projet: str | None, schema_org: str | None = None
+    conn: sqlite3.Connection,
+    schema: str,
+    nom_projet: str | None,
+    schema_org: str | None = None,
+    libres: frozenset[str] = frozenset(),
 ) -> str:
     """Empreinte du contenu imposé : référence du dossier (attachée sous `schema`), nom du
-    projet et, s'il y en a une, liste des fournisseurs de l'organisme (sous `schema_org`)."""
+    projet et, s'il y en a une, liste des fournisseurs de l'organisme (sous `schema_org`).
+    Les familles libres en sont exclues ; leur liste en fait partie."""
     from backend.services import fournisseurs_communs
 
     contenu: dict[str, Any] = {"nom_projet": nom_projet}
+    if libres:
+        contenu["libres"] = sorted(libres)
     if schema_org is not None:
         contenu["fournisseur"] = fournisseurs_communs.contenu(conn, schema_org)
+    exclues = {nom for famille in libres for nom in FAMILLES[famille]}
     for table in TABLES:
+        if table.nom in exclues:
+            continue
         lignes = _lignes(conn, schema, table)
         contenu[table.nom] = [
             [_canonique(ligne[c]) for c in (*table.cle, *table.colonnes)]
@@ -137,14 +174,20 @@ def empreinte(
     return hashlib.sha256(texte.encode()).hexdigest()
 
 
-def empreinte_base(chemin: Path, nom_projet: str | None, organisme: Path | None = None) -> str:
+def empreinte_base(
+    chemin: Path,
+    nom_projet: str | None,
+    organisme: Path | None = None,
+    libres: frozenset[str] = frozenset(),
+) -> str:
+    """Empreinte voulue pour les projets d'un dossier : seule fonction appelée pour la calculer."""
     conn = db.connect(chemin, creer=False)
     try:
         if organisme is None:
-            return empreinte(conn, "main", nom_projet)
+            return empreinte(conn, "main", nom_projet, libres=libres)
         conn.execute("ATTACH DATABASE ? AS org", (f"{organisme.resolve().as_uri()}?mode=ro",))
         try:
-            return empreinte(conn, "main", nom_projet, "org")
+            return empreinte(conn, "main", nom_projet, "org", libres)
         finally:
             conn.execute("DETACH DATABASE org")
     finally:
@@ -262,7 +305,10 @@ def _accorder(
     rapport.modifiees += 1
 
 
-def _synchroniser_table(conn: sqlite3.Connection, table: Table, rapport: Rapport) -> None:
+def _synchroniser_table(
+    conn: sqlite3.Connection, table: Table, rapport: Rapport, completer: bool = False
+) -> None:
+    """Accorde la table du projet à la référence ; `completer` : n'ajoute que les absentes."""
     voulues = _lignes(conn, "ref", table)
     actuelles = _lignes(conn, "main", table)
     for cle, ligne in voulues.items():
@@ -272,8 +318,11 @@ def _synchroniser_table(conn: sqlite3.Connection, table: Table, rapport: Rapport
                 conn, table.nom, ":".join(map(str, cle)), "creation", None, "copiée du dossier"
             )
             rapport.modifiees += 1
-        else:
+            rapport.ajoutees += 1
+        elif not completer:
             _accorder(conn, table, cle, ligne, actuelles[cle], rapport)
+    if completer:
+        return
     # Valeurs d'attribut avant leurs attributs : un attribut n'est jamais supprimé.
     for cle, ligne in actuelles.items():
         if cle not in voulues:
@@ -301,6 +350,63 @@ def _sous_verrou_leve(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE main.reglages_imposes SET propagation = 1 WHERE id = 1")
 
 
+def _synchroniser_famille(
+    conn: sqlite3.Connection,
+    famille: str,
+    courant: dict,
+    entree: bool,
+    libres: frozenset[str],
+    bascule: frozenset[str],
+    rapport: Rapport,
+) -> None:
+    """Une famille : complétée si libre, accordée si imposée, retour à « imposé » contrôlé."""
+    if famille in libres:
+        if entree:
+            for table in _tables(famille):
+                _synchroniser_table(conn, table, rapport, completer=True)
+        return
+    retour = bool(courant.get(f"{famille}_libres")) and not entree
+    if retour and famille not in bascule:
+        raise Conflit(
+            f"Les réglages « {famille} » sont libres dans ce projet : ils ne redeviennent"
+            " imposés que depuis la page du dossier."
+        )
+    partiel = Rapport()
+    for table in _tables(famille):
+        _synchroniser_table(conn, table, partiel)
+    if retour and partiel.destructifs():
+        raise Conflit(
+            f"Les réglages « {famille} » de ce projet diffèrent du dossier"
+            f" ({partiel.destructifs()} ligne(s) changeraient) : ils restent libres."
+        )
+    rapport.ajouter(partiel)
+
+
+def simuler_retour(projet: Path, reference: Path, familles: frozenset[str]) -> dict[str, int]:
+    """Lignes existantes du projet qu'un retour à « imposé » changerait, par famille.
+
+    Accord fait dans une transaction annulée : rien n'est écrit.
+    """
+    conn = db.connect(projet, creer=False)
+    resultat: dict[str, int] = {}
+    try:
+        conn.execute("ATTACH DATABASE ? AS ref", (f"{reference.resolve().as_uri()}?mode=ro",))
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            _sous_verrou_leve(conn)
+            for famille in sorted(familles):
+                partiel = Rapport()
+                for table in _tables(famille):
+                    _synchroniser_table(conn, table, partiel)
+                resultat[famille] = partiel.destructifs()
+        finally:
+            conn.execute("ROLLBACK")
+        conn.execute("DETACH DATABASE ref")
+    finally:
+        conn.close()
+    return resultat
+
+
 def synchroniser(
     projet: Path,
     reference: Path,
@@ -308,16 +414,23 @@ def synchroniser(
     nom_projet: str | None,
     sauvegardes_projet: Path | None = None,
     organisme: Path | None = None,
+    libres: frozenset[str] = frozenset(),
+    bascule: frozenset[str] = frozenset(),
 ) -> Rapport:
     """Accorde les tables imposées d'un projet à la référence de son dossier, et sa liste de
     fournisseurs à celle de son organisme s'il y en a une, puis pose le verrou.
+
+    Une famille de `libres` n'est pas accordée : le projet qui entre dans le dossier en
+    reçoit seulement les lignes absentes. Une famille libre dans le projet ne redevient
+    imposée que si elle figure dans `bascule` (route de la page du dossier), et seulement si
+    l'accord ne touche aucune ligne existante ; sinon Conflit, rien n'est écrit.
 
     Sans effet si le projet est déjà à jour (même empreinte). Une sauvegarde du projet est
     prise avant tout changement.
     """
     from backend.services import fournisseurs_communs
 
-    voulue = empreinte_base(reference, nom_projet, organisme)
+    voulue = empreinte_base(reference, nom_projet, organisme, libres)
     conn = db.connect(projet, f"paramètres communs · {dossier}", creer=False)
     try:
         courant = etat(conn)
@@ -327,8 +440,10 @@ def synchroniser(
             and courant.get("actif")
             and courant.get("dossier") == dossier
             and courant.get("nom_impose") == nom_impose
+            and all(bool(courant.get(f"{f}_libres")) == (f in libres) for f in FAMILLES)
         ):
             return Rapport()
+        entree = not courant.get("actif") or courant.get("dossier") != dossier
         if sauvegardes_projet is not None:
             sauvegardes.create_sauvegarde(projet, sauvegardes_projet)
         conn.execute("ATTACH DATABASE ? AS ref", (f"{reference.resolve().as_uri()}?mode=ro",))
@@ -337,15 +452,16 @@ def synchroniser(
         rapport = Rapport()
         with db.transaction(conn):
             _sous_verrou_leve(conn)
-            for table in TABLES:
-                _synchroniser_table(conn, table, rapport)
+            for famille in FAMILLES:
+                _synchroniser_famille(conn, famille, courant, entree, libres, bascule, rapport)
             _nom_projet(conn, nom_projet, rapport)
             if organisme is not None:
                 fournisseurs_communs.synchroniser(conn, rapport)
             conn.execute(
                 "UPDATE main.reglages_imposes SET actif = 1, propagation = 0, dossier = ?,"
-                " empreinte = ?, nom_impose = ? WHERE id = 1",
-                (dossier, voulue, nom_impose),
+                " empreinte = ?, nom_impose = ?, blocs_libres = ?, listes_libres = ?,"
+                " attributs_libres = ?, etablissement_libres = ? WHERE id = 1",
+                (dossier, voulue, nom_impose, *(int(f in libres) for f in FAMILLES)),
             )
         conn.execute("DETACH DATABASE ref")
         if organisme is not None:
@@ -364,8 +480,9 @@ def lever_verrou(projet: Path) -> None:
     try:
         with db.transaction(conn):
             conn.execute(
-                "UPDATE reglages_imposes SET actif = 0, dossier = NULL, empreinte = NULL"
-                " WHERE id = 1"
+                "UPDATE reglages_imposes SET actif = 0, dossier = NULL, empreinte = NULL,"
+                " blocs_libres = 0, listes_libres = 0, attributs_libres = 0,"
+                " etablissement_libres = 0 WHERE id = 1"
             )
     finally:
         conn.close()

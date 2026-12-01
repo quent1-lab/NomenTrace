@@ -3770,12 +3770,20 @@ body:not(.peut-ensembles) .si-ensembles {
 body.est-reference .menu__lien:not([data-route="/parametres"]),
 body.est-reference .recherche-globale,
 body.est-reference .etat-export,
-body.reglages-imposes .si-libre {
+body.reglages-imposes .si-libre,
+body.blocs-imposes .si-libre-blocs {
   display: none;
 }
 
 body.est-reference .titre-page .bouton {
   display: none;
+}
+
+/* Champ fixé par le dossier dans un formulaire par ailleurs modifiable (ACH-11). */
+input.champ[readonly] {
+  background: var(--couleur-fond);
+  color: var(--couleur-texte-doux);
+  cursor: default;
 }
 
 fieldset.verrou {

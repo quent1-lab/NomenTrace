@@ -667,6 +667,8 @@ class DossierModif(Modele):
     budget_ht: float | None = Field(default=None, ge=0)
     budget_ttc: float | None = Field(default=None, ge=0)
     partage_composants: bool | None = None
+    # Autonomie des projets (ACH-11) : famille → libre (True) ou imposée (False).
+    libres: dict[Literal["blocs", "listes", "attributs", "etablissement"], bool] | None = None
 
 
 class ProjetCreation(Modele):

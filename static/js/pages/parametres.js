@@ -12,7 +12,7 @@ import { afficherOngletHistorique } from "./parametres_historique.js";
 import { afficherOngletIa } from "./parametres_ia.js";
 import { afficherListes } from "./parametres_listes.js";
 import { afficherOngletUtilisateurs } from "./parametres_utilisateurs.js";
-import { aPermission, budgetLibre, dossierReference, estAdmin, modeLocal, nomLibre, reglagesImposes, saisieBudget, typeReference } from "../session.js";
+import { aPermission, budgetLibre, dossierReference, estAdmin, familleImposee, familleLibre, modeLocal, nomLibre, reglagesImposes, saisieBudget, typeReference } from "../session.js";
 
 // [code, titre, affichage, visible ?] : les onglets de réglage sont réservés à l'administrateur,
 // sauf Attributs, ouvert aussi aux contributeurs qui ont la permission.
@@ -287,9 +287,45 @@ async function afficherOngletProjet(cible) {
   // établissement, logo. Le cadre désactivé couvre aussi ce qui s'affiche ensuite (logo).
   // Le nom et le budget restent au projet quand le dossier ne les fixe pas.
   if (!reglagesImposes()) return cible.replaceChildren(grille);
+  if (familleLibre("etablissement")) {
+    // Établissement libre (ACH-11) : TVA, coordonnées, logo, champs obligatoires au projet ;
+    // le préfixe reste figé, le nom et le budget suivent leur propre règle.
+    for (const nom of ["prefixe_id", "nom_projet", "budget_ht"]) {
+      const champ = formulaire.elements.namedItem(nom);
+      if (champ) {
+        champ.readOnly = true;
+        champ.title = "Fixé par le dossier";
+      }
+    }
+    return cible.replaceChildren(...[nomLibre() || budgetLibre() ? sectionLibre(parametres, cible) : null, grille].filter(Boolean));
+  }
   cible.replaceChildren(
     ...[nomLibre() || budgetLibre() ? sectionLibre(parametres, cible) : null, el("fieldset", { class: "verrou", disabled: true }, grille)].filter(Boolean),
   );
+}
+
+// Paramètres communs : les familles laissées libres ne sont recopiées qu'aux projets neufs.
+function bandeauReference() {
+  const noms = { blocs: "blocs", listes: "listes de valeurs", attributs: "attributs", etablissement: "établissement" };
+  const libres = Object.keys(noms).filter((f) => familleLibre(f)).map((f) => noms[f]);
+  const base = `Paramètres communs du dossier « ${dossierReference()} » : chaque modification est recopiée dans tous ses projets.`;
+  if (!libres.length) return base;
+  return `${base} Sauf ${libres.join(", ")} : libres dans chaque projet, ils ne servent que de modèle aux projets créés ensuite.`;
+}
+
+// Ce que le dossier et son organisme fixent à ce projet ; les familles libres n'y sont pas.
+function bandeauImposes() {
+  const fixes = [
+    familleImposee("blocs") ? "Blocs" : null,
+    familleImposee("listes") ? "listes imposées" : null,
+    familleImposee("attributs") ? "attributs" : null,
+    "fournisseurs",
+    familleImposee("etablissement") ? "établissement, logo, TVA, taille des documents" : null,
+    nomLibre() ? null : "nom",
+    budgetLibre() ? null : "budget",
+  ].filter(Boolean);
+  const texte = fixes.join(", ");
+  return `${texte.charAt(0).toUpperCase()}${texte.slice(1)} sont fixés par le dossier « ${reglagesImposes()} » et son organisme.`;
 }
 
 // Projet rangé dont le dossier ne fixe pas le nom ou le budget : le projet règle les siens.
@@ -591,11 +627,11 @@ export async function afficherParametres(conteneur, parametres) {
     el("a", { class: "bouton bouton--discret si-admin", href: lienRoute("/nettoyage"), title: "Composants mal remplis, suppressions, journal" }, "Nettoyage de la base"),
   );
   const bandeau = reglagesImposes()
-    ? message(`Blocs, listes imposées, attributs, fournisseurs, établissement, logo, TVA, taille des documents${nomLibre() ? "" : ", nom"}${budgetLibre() ? "" : ", budget"} sont fixés par le dossier « ${reglagesImposes()} » et son organisme.`)
+    ? message(bandeauImposes())
     : typeReference() === "organisme"
     ? message(`Liste des fournisseurs de l'organisme « ${dossierReference()} » : chaque modification est recopiée dans tous ses projets.`)
     : dossierReference()
-      ? message(`Paramètres communs du dossier « ${dossierReference()} » : chaque modification est recopiée dans tous ses projets.`)
+      ? message(bandeauReference())
       : null;
   conteneur.replaceChildren(...[titre, bandeau, barre, corps].filter(Boolean));
   // Sur téléphone, les onglets défilent sur une ligne : l'onglet ouvert reste en vue.

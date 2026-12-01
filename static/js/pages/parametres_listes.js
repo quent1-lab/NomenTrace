@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { afficherErreur, el, masquerErreur } from "../ui.js";
 import { chargerListes, toutesLesListes } from "../valeurs.js";
 import { cadenas } from "./ensembles_commun.js";
-import { dossierReference, reglagesImposes } from "../session.js";
+import { dossierReference, familleImposee, reglagesImposes } from "../session.js";
 
 const LISTES = {
   mode_appro: {
@@ -122,7 +122,7 @@ const IMPOSEES = ["mode_appro", "criticite", "type_mouvement", "type_frais"];
 
 function sectionListe(liste, valeurs) {
   if (dossierReference() && !IMPOSEES.includes(liste)) return null;
-  if (reglagesImposes() && IMPOSEES.includes(liste)) {
+  if (familleImposee("listes") && IMPOSEES.includes(liste)) {
     const section = sectionListeModifiable(liste, valeurs);
     const verrou = el("fieldset", { class: "verrou", disabled: true }, ...[...section.childNodes]);
     section.replaceChildren(verrou, el("p", { class: "texte-doux texte-petit" }, `Imposée par le dossier « ${reglagesImposes()} ».`));

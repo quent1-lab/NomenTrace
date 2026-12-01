@@ -275,3 +275,29 @@ def test_creation_tout_ou_rien(
     assert lire(app, PROJET, "SELECT COUNT(*) FROM document") == [(0,)]
     dossier = app.state.registre.projets[PROJET].documents / "composants"
     assert not dossier.exists() or not any(p.is_file() for p in dossier.rglob("*"))
+
+
+# --- Réglages libres dans le dossier (ACH-11) ----------------------------------------------------
+
+
+def test_reprise_sans_bloc_ni_attribut_inconnus(app: FastAPI, client: TestClient) -> None:
+    partager(client)
+    libres = {"libres": {"blocs": True, "attributs": True}}
+    assert client.patch("/api/dossiers/epreuve", json=libres).status_code == 200
+    assert client.post("/p/beta/api/blocs", json={"code": "LOC", "nom": "Local"}).status_code == 201
+    for projet, type_ in ((PROJET, "nombre"), ("beta", "texte")):
+        cree = client.post(f"/p/{projet}/api/attributs", json={"libelle": "Masse", "type": type_})
+        assert cree.status_code == 201, cree.text
+    corps = {
+        **CODEUR,
+        "bloc_code": "LOC",
+        "ref_fabricant": "LOC-1",
+        "attributs": {"masse": "léger"},
+    }
+    reponse = client.post("/p/beta/api/composants", json=corps)
+    assert reponse.status_code == 201, reponse.text
+    reprise = client.get(f"{URL}/reprise", params={"source": "beta", "id": reponse.json()["id"]})
+    assert reprise.status_code == 200, reprise.text
+    # Bloc absent du projet : laissé vide ; attribut de même code mais d'un autre type : écarté.
+    assert reprise.json()["composant"]["bloc_code"] is None
+    assert reprise.json()["attributs"] == {}

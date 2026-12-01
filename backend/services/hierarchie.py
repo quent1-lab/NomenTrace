@@ -71,12 +71,15 @@ def get_organisme(conn: sqlite3.Connection, code: str) -> dict:
 def get_dossier(conn: sqlite3.Connection, code: str) -> dict:
     ligne = db.fetch_one(
         conn,
-        "SELECT code, organisme, nom, nom_projet, partage_composants, budget_ht FROM dossier"
+        "SELECT code, organisme, nom, nom_projet, partage_composants, budget_ht, blocs_libres,"
+        " listes_libres, attributs_libres, etablissement_libres FROM dossier"
         " WHERE code = ? AND archive = 0",
         (code,),
     )
     if ligne is None:
         raise Introuvable(f"Dossier « {code} » introuvable.")
+    familles = ("blocs", "listes", "attributs", "etablissement")
+    ligne["libres"] = {f: bool(ligne.pop(f"{f}_libres")) for f in familles}
     return ligne
 
 

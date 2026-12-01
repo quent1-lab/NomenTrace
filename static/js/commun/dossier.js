@@ -284,6 +284,49 @@ function panneauDossier(dossier, rafraichir) {
   return el("section", { class: "panneau" }, el("h2", {}, "Dossier"), formulaire, suppression);
 }
 
+// Autonomie des projets (ACH-11) : chaque famille de réglages imposée par le dossier ou
+// libre dans chaque projet. Le serveur refuse le retour à « imposé » quand un projet a ses
+// propres réglages, que l'alignement modifierait.
+const FAMILLES = [
+  ["blocs", "Blocs"],
+  ["listes", "Listes de valeurs", "Mode d'appro, criticité, types de mouvement et de frais."],
+  ["attributs", "Attributs"],
+  ["etablissement", "Établissement", "TVA, coordonnées, logo, champs obligatoires, taille des documents."],
+];
+const AIDE_AUTONOMIE =
+  "Imposé : réglé dans les paramètres communs et recopié dans chaque projet. Libre : chaque projet garde sa copie et la modifie lui-même. Revenir à « imposé » n'est possible que si aucun projet n'a modifié la sienne.";
+
+function panneauAutonomie(dossier, rafraichir) {
+  const libres = dossier.libres ?? {};
+  if (!dossier.gestion) {
+    return el(
+      "section",
+      { class: "panneau" },
+      el("h2", {}, "Autonomie des projets"),
+      el("ul", { class: "liste-simple" }, FAMILLES.map(([famille, libelle]) => el("li", { class: "ligne-compacte" }, el("span", {}, libelle), el("span", { class: "texte-doux" }, libres[famille] ? "Libre" : "Imposé")))),
+      el("p", { class: "texte-doux texte-petit" }, "Réglé par l'organisme."),
+    );
+  }
+  const options = [["impose", "Imposé par le dossier"], ["libre", "Libre dans chaque projet"]];
+  const formulaire = formulairePanneau(
+    FAMILLES.map(([famille, libelle, aide]) => [libelle, champChoix(famille, options, libres[famille] ? "libre" : "impose"), aide ? { aide } : {}]),
+    "Enregistrer",
+    async (champs) => {
+      const voulu = {};
+      for (const [famille] of FAMILLES) {
+        const libre = champs[famille].value === "libre";
+        if (libre !== Boolean(libres[famille])) voulu[famille] = libre;
+      }
+      if (!Object.keys(voulu).length) return;
+      await api.patchDossier(dossier.code, { libres: voulu });
+      await rafraichir();
+    },
+  );
+  formulaire.querySelector(".bouton--discret").remove();
+  suivreModifications(formulaire);
+  return el("section", { class: "panneau" }, el("h2", {}, "Autonomie des projets"), el("p", { class: "texte-doux texte-petit" }, AIDE_AUTONOMIE), formulaire);
+}
+
 // Enveloppe du dossier, ce que ses projets en ont déjà reçu et ce qui reste à répartir.
 function panneauBudget(dossier) {
   const ttc = dossier.saisie_budget === "TTC";
@@ -357,7 +400,7 @@ export async function afficherDossier(code, { contenu, fil }) {
         sectionProjets(dossier, rafraichir),
         panneauCommunes(code),
       ),
-      el("aside", { class: "commun__cote" }, panneauBudget(dossier), panneauResponsables(dossier, rafraichir), panneauDossier(dossier, rafraichir)),
+      el("aside", { class: "commun__cote" }, panneauBudget(dossier), panneauResponsables(dossier, rafraichir), panneauDossier(dossier, rafraichir), panneauAutonomie(dossier, rafraichir)),
     ),
   );
 }

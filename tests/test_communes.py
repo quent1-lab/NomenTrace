@@ -886,3 +886,23 @@ def test_reception_commune_emplacement_par_ligne(
         p for p in client.get(f"{URL}/{passee}").json()["projets"] if p["projet"] == "beta"
     )
     assert lignes_beta["lignes"][0]["emplacement_connu"] == "Bac 7"
+
+
+# --- Listes libres dans le dossier (ACH-11) ------------------------------------------------------
+
+
+def test_type_de_frais_absent_d_un_projet_refuse_avant_ecriture(
+    app: FastAPI, client: TestClient, exemple: str
+) -> None:
+    assert (
+        client.patch("/api/dossiers/epreuve", json={"libres": {"listes": True}}).status_code == 200
+    )
+    # Nouveau type au dossier : les projets, libres, ne le reçoivent pas.
+    cree = client.post("/p/ref-epreuve/api/listes/type_frais", json={"libelle": "Emballage"})
+    assert cree.status_code == 201, cree.text
+    code = cree.json()["code"]
+    avant = (copie(app, PROJET, exemple), copie(app, "beta", exemple))
+    reponse = client.post(f"{URL}/{exemple}/frais", json={"type_frais": code, "montant_ht": 5})
+    assert reponse.status_code == 409, reponse.text
+    assert "type de frais" in reponse.json()["erreur"]
+    assert (copie(app, PROJET, exemple), copie(app, "beta", exemple)) == avant

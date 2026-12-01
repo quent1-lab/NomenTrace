@@ -395,6 +395,7 @@ def synchroniser(emp: Emplacements, numero: str, auteur: str | None = None) -> d
             )
             return {"ecrites": [], "manquants": manquants, "perimee": False}
         lignes = {p: lignes_du_projet(emp.projets[p], n) for p, n in participants.items()}
+        _verifier_types_frais(emp, participants, lire_frais(ref, numero))
         parts = repartir(
             lignes,
             lire_frais(ref, numero),
@@ -430,6 +431,35 @@ def synchroniser(emp: Emplacements, numero: str, auteur: str | None = None) -> d
     finally:
         ref.close()
     return {"ecrites": ecrites, "manquants": [], "perimee": False}
+
+
+def _verifier_types_frais(emp: Emplacements, participants: dict, frais: list[dict]) -> None:
+    """Avant toute écriture : chaque projet participant connaît les types de frais.
+
+    Avec des listes libres (ACH-11), un projet peut ne pas avoir un type choisi au dossier ;
+    la copie échouerait sur le déclencheur de valeur absente, au milieu de la synchronisation.
+    """
+    voulus = {f["type_frais"] for f in frais}
+    if not voulus:
+        return
+    for projet in participants:
+        conn = db.connect(emp.projets[projet], creer=False)
+        try:
+            connus = {
+                ligne[0]
+                for ligne in conn.execute(
+                    "SELECT code FROM valeur_liste WHERE liste = 'type_frais'"
+                ).fetchall()
+            }
+        finally:
+            conn.close()
+        manquants = sorted(voulus - connus)
+        if manquants:
+            raise Conflit(
+                f"Le projet « {projet} » n'a pas le type de frais {', '.join(manquants)} dans"
+                " ses listes (listes libres dans ce dossier) : l'y ajouter avant de"
+                " synchroniser la commande commune."
+            )
 
 
 def _version(ref: sqlite3.Connection, numero: str) -> int:

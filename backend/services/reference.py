@@ -99,8 +99,25 @@ def _liste_organisme(conn: sqlite3.Connection, registre: Registre, dossier: str)
     return emp.base if emp else None
 
 
+def libres_du_dossier(conn: sqlite3.Connection, dossier: str) -> frozenset[str]:
+    """Familles de réglages que le dossier laisse libres à ses projets (ACH-11)."""
+    ligne = db.fetch_one(
+        conn,
+        "SELECT blocs_libres, listes_libres, attributs_libres, etablissement_libres"
+        " FROM dossier WHERE code = ?",
+        (dossier,),
+    )
+    if ligne is None:
+        return frozenset()
+    return frozenset(f for f in propagation.FAMILLES if ligne[f"{f}_libres"])
+
+
 def accorder(
-    conn: sqlite3.Connection, registre: Registre, code: str, dossier: str
+    conn: sqlite3.Connection,
+    registre: Registre,
+    code: str,
+    dossier: str,
+    bascule: frozenset[str] = frozenset(),
 ) -> propagation.Rapport:
     """Accorde un projet à la référence de son dossier et à la liste de son organisme."""
     ref = _emplacement(registre, code_reference(dossier))
@@ -112,6 +129,8 @@ def accorder(
         _nom_projet(conn, dossier),
         emp.sauvegardes,
         _liste_organisme(conn, registre, dossier),
+        libres_du_dossier(conn, dossier),
+        bascule,
     )
 
 
@@ -191,7 +210,11 @@ def dossiers_de_l_organisme(conn: sqlite3.Connection, organisme: str) -> list[st
 
 
 def propager(
-    conn: sqlite3.Connection, registre: Registre, dossier: str, exclu: str | None = None
+    conn: sqlite3.Connection,
+    registre: Registre,
+    dossier: str,
+    exclu: str | None = None,
+    bascule: frozenset[str] = frozenset(),
 ) -> dict[str, dict]:
     """Accorde chaque projet du dossier ; un échec n'arrête pas les autres, il est rapporté."""
     resultats: dict[str, dict] = {}
@@ -199,7 +222,7 @@ def propager(
         if code == exclu:
             continue
         try:
-            resultats[code] = accorder(conn, registre, code, dossier).resume()
+            resultats[code] = accorder(conn, registre, code, dossier, bascule).resume()
         except (sqlite3.Error, OSError, ErreurMetier) as erreur:
             journal_log.error("Projet %s non accordé au dossier %s : %s", code, dossier, erreur)
             resultats[code] = {"erreur": str(erreur)}
@@ -221,7 +244,10 @@ def etat_des_projets(conn: sqlite3.Connection, registre: Registre, dossier: str)
     if ref is None:
         return {}
     voulue = propagation.empreinte_base(
-        ref.base, _nom_projet(conn, dossier), _liste_organisme(conn, registre, dossier)
+        ref.base,
+        _nom_projet(conn, dossier),
+        _liste_organisme(conn, registre, dossier),
+        libres_du_dossier(conn, dossier),
     )
     resultat = {}
     for code in projets_du_dossier(conn, dossier):
@@ -325,6 +351,7 @@ def situation(conn: sqlite3.Connection, conn_projet: sqlite3.Connection, code: s
         "organisme": None,
         "nom_libre": True,
         "budget_libre": True,
+        "libres": [],
     }
     if ligne is None:
         return {**vide, "type_reference": None}
@@ -345,6 +372,10 @@ def situation(conn: sqlite3.Connection, conn_projet: sqlite3.Connection, code: s
         "budget_libre": not (impose and verrou.get("budget_impose")),
         "reference": ligne["nom"] if ligne["reference"] else None,
         "imposes": ligne["nom"] if impose else None,
+        # Projet : familles libres chez lui ; référence : familles que le dossier laisse libres.
+        "libres": sorted(libres_du_dossier(conn, ligne["dossier"]))
+        if ligne["reference"]
+        else [f for f in propagation.FAMILLES if impose and verrou.get(f"{f}_libres")],
         "dossier": ligne["dossier"],
         "type_reference": "dossier" if ligne["reference"] else None,
     }

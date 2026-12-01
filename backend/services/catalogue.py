@@ -196,7 +196,9 @@ def get_reprise(
 ) -> dict:
     """Ce qu'une reprise recopie d'un composant d'un autre projet du dossier.
 
-    Fournisseur et caractéristiques inconnus du projet sont laissés de côté.
+    Fournisseur, bloc et caractéristiques inconnus du projet sont laissés de côté : avec des
+    réglages libres (ACH-11), deux projets d'un dossier n'ont pas les mêmes. Une
+    caractéristique n'est reprise que si le projet a un attribut de même code et de même type.
     """
     emp = _source(conn_comptes, registre, projet, source)
     lignes = _lire(emp.base, "SELECT * FROM composant WHERE id = ? AND archive = 0", (identifiant,))
@@ -211,12 +213,19 @@ def get_reprise(
     )
     if connu is None:
         repris["fournisseur_nom"] = None
-    actifs = {a["code"] for a in attributs.list_attributs(conn, actifs_seulement=True)}
+    bloc = db.fetch_one(
+        conn, "SELECT 1 FROM bloc WHERE code = ? AND archive = 0", (origine["bloc_code"],)
+    )
+    if bloc is None:
+        repris["bloc_code"] = None
+    types = {a["code"]: a["type"] for a in attributs.list_attributs(conn, actifs_seulement=True)}
     lecture = db.connect(emp.base, creer=False)
     try:
         valeurs = attributs.get_valeurs(lecture, identifiant)
+        types_source = {a["code"]: a["type"] for a in attributs.list_attributs(lecture)}
     finally:
         lecture.close()
+    actifs = {code for code, type_ in types.items() if types_source.get(code) == type_}
     fiches = _lire(
         emp.base,
         "SELECT nom_origine, taille FROM document WHERE composant_id = ? AND archive = 0"
