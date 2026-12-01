@@ -310,6 +310,89 @@ OUTILS: tuple[Outil, ...] = (
         "POST",
         "/api/demandes-devis",
     ),
+    # --- Planning ---
+    Outil(
+        "get_planning",
+        "Planning du projet en arbre (pôles, lots, tâches, sous-tâches) avec dates,"
+        " avancement pondéré par la durée, retard, tâche qui commence trop tôt, pièces"
+        " attendues, réceptions prévues, périodes, jalons et membres ; `jour` (AAAA-MM-JJ)"
+        " recalcule à une autre date.",
+        "GET",
+        "/api/planning",
+    ),
+    Outil(
+        "get_tache",
+        "Tâche du planning telle que saisie : dates, avancement, responsable, intervenants,"
+        " tâches précédentes, pièces attendues.",
+        "GET",
+        "/api/planning/taches/{identifiant}",
+    ),
+    Outil(
+        "create_tache",
+        "Crée une tâche dans un lot (lot_id) ou une sous-tâche (parent_id) ; responsable et"
+        " intervenants sont des membres (MEM-…).",
+        "POST",
+        "/api/planning/taches",
+    ),
+    Outil(
+        "update_tache",
+        "Modifie une tâche : dates, avancement (0 à 100), responsable, intervenants, tâches"
+        " précédentes (« commence après »), pièces attendues. Dates et avancement d'une tâche"
+        " à sous-tâches sont calculés : modifier ses sous-tâches.",
+        "PATCH",
+        "/api/planning/taches/{identifiant}",
+    ),
+    Outil(
+        "archive_tache",
+        "Archive une tâche : elle sort du planning et des calculs.",
+        "POST",
+        "/api/planning/taches/{identifiant}/archiver",
+    ),
+    Outil(
+        "unarchive_tache",
+        "Désarchive une tâche.",
+        "POST",
+        "/api/planning/taches/{identifiant}/desarchiver",
+    ),
+    Outil(
+        "get_decalage_suivantes",
+        "Aperçu du décalage des tâches qui suivent une tâche, en chaîne, pour qu'aucune ne"
+        " commence avant la fin de ses précédentes ; n'écrit rien.",
+        "GET",
+        "/api/planning/taches/{identifiant}/decalage",
+    ),
+    Outil(
+        "apply_decalage_suivantes",
+        "Applique ce décalage des tâches suivantes, tout ou rien.",
+        "POST",
+        "/api/planning/taches/{identifiant}/decalage",
+    ),
+    Outil(
+        "create_element_planning",
+        "Crée un membre, un pôle, un lot, une période ou un jalon du planning (`chemin` :"
+        " membres, poles, lots, periodes, jalons).",
+        "POST",
+        "/api/planning/{chemin}",
+    ),
+    Outil(
+        "update_element_planning",
+        "Modifie un membre, un pôle, un lot, une période ou un jalon du planning.",
+        "PATCH",
+        "/api/planning/{chemin}/{identifiant}",
+    ),
+    Outil(
+        "archive_element_planning",
+        "Archive un membre, un pôle, un lot, une période ou un jalon (un pôle ou un lot vide"
+        " seulement).",
+        "POST",
+        "/api/planning/{chemin}/{identifiant}/archiver",
+    ),
+    Outil(
+        "unarchive_element_planning",
+        "Désarchive un membre, un pôle, un lot, une période ou un jalon.",
+        "POST",
+        "/api/planning/{chemin}/{identifiant}/desarchiver",
+    ),
 )
 
 PAR_NOM: dict[str, Outil] = {outil.nom: outil for outil in OUTILS}

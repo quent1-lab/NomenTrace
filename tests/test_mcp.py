@@ -307,6 +307,39 @@ def test_montage_par_l_assistant(app: FastAPI, admin: TestClient) -> None:  # no
     ) == [("Sortie montage", 2), ("Retour montage", 1)]
 
 
+def test_planning_par_l_assistant(app: FastAPI, admin: TestClient) -> None:  # noqa: F811
+    ouvrir(admin, "admin")
+    client = assistant(app, jeton(admin))
+    pole = outil(client, "create_element_planning", {"chemin": "poles", "nom": "Mécanique"})
+    assert pole["isError"] is False, pole
+    lot = outil(
+        client,
+        "create_element_planning",
+        {"chemin": "lots", "nom": "Châssis", "pole_id": pole["structuredContent"]["id"]},
+    )
+    corps = {
+        "nom": "Usinage",
+        "lot_id": lot["structuredContent"]["id"],
+        "debut": "2026-11-12",
+        "fin": "2026-12-18",
+    }
+    tache = outil(client, "create_tache", corps)
+    assert tache["isError"] is False, tache
+    identifiant = tache["structuredContent"]["id"]
+    assert (
+        outil(client, "update_tache", {"identifiant": identifiant, "avancement": 40})["isError"]
+        is False
+    )
+    planning = json.loads(
+        outil(client, "get_planning", {"jour": "2026-12-01"})["content"][0]["text"]
+    )
+    assert planning["poles"][0]["lots"][0]["taches"][0]["avancement"] == 40
+    assert outil(client, "archive_tache", {"identifiant": identifiant})["isError"] is False
+    assert lire(
+        app, "SELECT utilisateur FROM journal WHERE table_cible = 'tache' AND champ = 'archive'"
+    ) == [("admin (IA)",)]
+
+
 def test_outils_sans_suppression_ni_administration() -> None:
     for o in mcp_outils.OUTILS:
         assert o.methode != "DELETE", o.nom
