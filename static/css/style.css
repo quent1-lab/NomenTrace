@@ -4935,6 +4935,12 @@ body.peut-ecrire .table--composants .colonne-fixe {
   z-index: 3;
 }
 
+/* Menu d'export : au-dessus de l'en-tête collant du Gantt. */
+.planning-export {
+  z-index: 10;
+  min-width: 280px;
+}
+
 .planning-vide {
   padding: var(--espace-4);
 }

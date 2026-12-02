@@ -627,6 +627,19 @@ en retard, qui commencent trop tôt ou qui attendent des pièces. « Masquer les
 cache les tâches à 100 %. « Tout afficher » remet tous les filtres à zéro. Le dépliage, le
 zoom et les filtres sont gardés dans l'adresse de la page.
 
+### Exporter en image
+
+Le bouton « Exporter » enregistre la vue affichée en image : mêmes lignes, même dépliage,
+même zoom et mêmes filtres qu'à l'écran. On choisit le format, PNG pour un message ou une
+présentation, SVG pour une image nette à toute taille qu'on peut retoucher, puis la taille :
+« A4 paysage » ou « A3 paysage » cadrent la largeur sur la page imprimée (le PNG est alors
+tiré à 300 points par pouce), « Écran » garde la largeur de la fenêtre. La hauteur suit le
+nombre de lignes : un planning long donne une image plus haute que la page. L'image porte en
+tête le nom du projet, la date du jour, l'avancement, la plage de dates, le dépliage et les
+filtres actifs, et la légende au pied. Les noms trop longs y sont coupés avec des points de
+suspension. L'image est dessinée dans le navigateur, sans passer par le serveur ; le fichier
+se nomme `planning-<projet>-<date>-<taille>`.
+
 ### La fiche d'une tâche
 
 Un clic sur une barre ou sur un nom ouvre la fiche, dans le

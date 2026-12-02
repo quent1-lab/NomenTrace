@@ -7,8 +7,9 @@
 import { api } from "../api.js";
 import { formatDate } from "../format.js";
 import { lienRoute, remplacerRoute } from "../router.js";
-import { aPermission, peutEcrire } from "../session.js";
+import { aPermission, nomEquipe, nomProjet, peutEcrire } from "../session.js";
 import { afficherErreur, couleurCss, el, masquerErreur } from "../ui.js";
+import { TAILLES, construireSvg, gabarit, telecharger } from "./planning_export.js";
 import { ouvrirFicheTache, ouvrirNouvelleTache, ouvrirOrganisation, ouvrirElement } from "./planning_fiche.js";
 
 const JOUR_MS = 86400000;
@@ -423,6 +424,31 @@ function ligneTemps(ligne) {
   return div;
 }
 
+// Graduations de l'en-tête : semaines, ou mois coupés au bord de la vue.
+function decoupage() {
+  const { d0, n, X, clip, ppj } = etat.e;
+  const liste = [];
+  if (etat.zoom === "semaine") {
+    for (let j = d0; j < d0 + n; j += 7) liste.push({ x: X(j), w: 7 * ppj, texte: `Sem. du ${court(versIso(j))}` });
+    return liste;
+  }
+  const d = new Date(d0 * JOUR_MS);
+  let a = d.getUTCFullYear();
+  let m = d.getUTCMonth();
+  for (;;) {
+    const debut = Date.UTC(a, m, 1) / JOUR_MS;
+    if (debut >= d0 + n) break;
+    const c = clip(X(debut), X(Date.UTC(a, m + 1, 1) / JOUR_MS));
+    if (c) liste.push({ ...c, texte: c.w < 28 ? "" : etat.zoom === "projet" || c.w < 90 ? MOIS_COURTS[m] : `${MOIS[m]} ${a}` });
+    m += 1;
+    if (m > 11) {
+      m = 0;
+      a += 1;
+    }
+  }
+  return liste;
+}
+
 function entete() {
   const bandes = el("div", { class: "planning-entete__bandes" });
   etat.donnees.periodes.forEach((p, i) => {
@@ -433,33 +459,10 @@ function entete() {
     bandes.append(b);
   });
   const graduations = el("div", { class: "planning-entete__graduations" });
-  const { d0, n, X, clip } = etat.e;
-  if (etat.zoom === "semaine") {
-    for (let j = d0; j < d0 + n; j += 7) {
-      const g = el("div", { class: "planning-entete__graduation" }, `Sem. du ${court(versIso(j))}`);
-      Object.assign(g.style, { left: `${X(j)}px`, width: `${7 * etat.e.ppj}px` });
-      graduations.append(g);
-    }
-  } else {
-    const d = new Date(d0 * JOUR_MS);
-    let a = d.getUTCFullYear();
-    let m = d.getUTCMonth();
-    for (;;) {
-      const debut = Date.UTC(a, m, 1) / JOUR_MS;
-      if (debut >= d0 + n) break;
-      const c = clip(X(debut), X(Date.UTC(a, m + 1, 1) / JOUR_MS));
-      if (c) {
-        const texte = c.w < 28 ? "" : etat.zoom === "projet" || c.w < 90 ? MOIS_COURTS[m] : `${MOIS[m]} ${a}`;
-        const g = el("div", { class: "planning-entete__graduation" }, texte);
-        Object.assign(g.style, { left: `${c.x}px`, width: `${c.w}px` });
-        graduations.append(g);
-      }
-      m += 1;
-      if (m > 11) {
-        m = 0;
-        a += 1;
-      }
-    }
+  for (const gr of decoupage()) {
+    const g = el("div", { class: "planning-entete__graduation" }, gr.texte);
+    Object.assign(g.style, { left: `${gr.x}px`, width: `${gr.w}px` });
+    graduations.append(g);
   }
   const tempsEntete = el("div", { class: "planning-entete__temps" }, bandes, graduations);
   tempsEntete.style.width = `${etat.e.largeur}px`;
@@ -644,6 +647,84 @@ async function recharger() {
   }
 }
 
+// --- Export en image ----------------------------------------------------------------------------
+
+const choixExport = { format: "png", taille: "a4" };
+
+function nomFichier(projet) {
+  const base = (projet || "projet").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `planning-${base || "projet"}-${etat.donnees.date_du_jour}-${choixExport.taille}`;
+}
+
+function sousTitre() {
+  const f = etat.filtres;
+  const fin = versIso(etat.e.d0 + etat.e.n - 1);
+  const periode = etat.zoom === "periode" ? etat.donnees.periodes.find((p) => p.id === etat.periode) : null;
+  const zoom = periode ? `Période ${periode.nom}` : `Zoom ${ZOOMS.find(([c]) => c === etat.zoom)[1].toLowerCase()}`;
+  const filtres = [
+    f.pole ? `pôle ${etat.donnees.poles.find((p) => p.id === f.pole)?.nom ?? ""}` : "",
+    f.personne ? `personne ${etat.index.membres.get(f.personne)?.nom ?? ""}` : "",
+    f.surveiller ? "à surveiller" : "",
+    f.sansTerminees ? "terminées masquées" : "",
+  ].filter(Boolean);
+  const av = etat.donnees.avancement?.avancement;
+  return [
+    `Au ${formatDate(etat.donnees.date_du_jour)}`,
+    av === null || av === undefined ? "" : `avancement du projet ${pct(av)}`,
+    `${zoom}, du ${formatDate(versIso(etat.e.d0))} au ${formatDate(fin)}`,
+    MODES.find(([c]) => c === etat.mode)[1],
+    filtres.length ? `Filtres : ${filtres.join(", ")}` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+// Redessine la vue affichée à la largeur de la taille choisie, sans toucher à l'écran.
+async function exporter() {
+  const ecran = etat.e;
+  const { arbre, temps } = gabarit(choixExport.taille, ecran.largeur);
+  try {
+    etat.e = echelle(temps);
+    const projet = [nomProjet(), nomEquipe()].filter(Boolean).join(" · ");
+    const dessin = construireSvg({
+      lignes: construireLignes(),
+      e: etat.e,
+      graduations: decoupage(),
+      donnees: etat.donnees,
+      index: etat.index,
+      arbre,
+      mm: TAILLES[choixExport.taille].mm,
+      titre: projet ? `Planning · ${projet}` : "Planning",
+      sousTitre: sousTitre(),
+      jr,
+      pct,
+      initiales,
+    });
+    const nom = nomFichier(projet);
+    await telecharger(dessin, choixExport.format, choixExport.taille, nom);
+    masquerErreur();
+  } catch (erreur) {
+    afficherErreur(erreur);
+  } finally {
+    etat.e = ecran;
+  }
+}
+
+function menuExport() {
+  const liste = el("div", { class: "menu-plus__liste planning-export" });
+  const menu = el("details", { class: "menu-plus" }, el("summary", { class: "bouton bouton--discret", title: "Image de la vue affichée" }, "Exporter"), liste);
+  const remplir = () => {
+    liste.replaceChildren(
+      el("span", { class: "texte-petit texte-doux" }, "Format"),
+      el("div", { class: "segmente", role: "group", "aria-label": "Format" }, [["png", "PNG"], ["svg", "SVG"]].map(([code, texte]) => bouton(texte, choixExport.format === code, () => { choixExport.format = code; remplir(); }))),
+      el("span", { class: "texte-petit texte-doux" }, "Taille"),
+      el("div", { class: "segmente", role: "group", "aria-label": "Taille" }, Object.entries(TAILLES).map(([code, t]) => bouton(t.libelle, choixExport.taille === code, () => { choixExport.taille = code; remplir(); }))),
+      el("span", { class: "texte-petit texte-doux" }, "La vue affichée : zoom, dépliage et filtres."),
+      el("button", { type: "button", class: "bouton", onclick: async () => { menu.open = false; await exporter(); } }, "Télécharger"),
+    );
+  };
+  remplir();
+  return menu;
+}
+
 function titre() {
   return el(
     "div",
@@ -652,6 +733,7 @@ function titre() {
     el(
       "div",
       { class: "planning-titre__actions" },
+      menuExport(),
       el("button", { type: "button", class: "bouton bouton--discret si-planning", onclick: () => ouvrirOrganisation(contexteFiche()) }, "Organiser"),
       el("button", { type: "button", class: "bouton bouton--discret si-planning", onclick: () => ouvrirElement("jalons", null, contexteFiche()) }, "Nouveau jalon"),
       el("button", { type: "button", class: "bouton si-planning", onclick: () => ouvrirNouvelleTache(contexteFiche()) }, "Nouvelle tâche"),

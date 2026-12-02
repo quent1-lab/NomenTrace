@@ -28,6 +28,11 @@ export function utilisateur() {
   return courante?.utilisateur ?? null;
 }
 
+// Nom du projet de la page (paramètre du projet), vide pour qui n'y a pas de rôle.
+export function nomProjet() {
+  return courante?.nom_projet ?? null;
+}
+
 // Nom d'équipe du projet de la page, affiché après le nom du projet (« Épreuve · Alpha »).
 export function nomEquipe() {
   return courante?.nom_equipe ?? null;

@@ -56,7 +56,7 @@ python-multipart ; Chart.js est livré dans `static/vendor/`.
 | `backend/migrations/` | Le schéma, en fichiers SQL numérotés |
 | `backend/migrations_comptes/` | Le schéma de la base commune (comptes, registre des projets) |
 | `static/js/` | Modules partagés (API, format, routeur, édition, panneau, récapitulatif « Ajouté au stock » de `recap_stock.js` partagé par les réceptions, bandeau des fiches archivées de `archivage.js`…) |
-| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, et `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser ») |
+| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser », et `planning_export.js` qui redessine la vue affichée en SVG, puis en PNG par un canevas, pour l'export en image) |
 | `static/css/style.css` | Toute la feuille de style, écrite à la main |
 | `tests/` | Tests pytest et jeu d'essai fictif |
 | `lancer.bat` | Lancement Windows en double-clic |
