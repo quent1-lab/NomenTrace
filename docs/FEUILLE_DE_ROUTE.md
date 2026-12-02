@@ -90,7 +90,8 @@ commencent avant la fin de leurs précédentes, les pièces attendues, les réce
 des commandes et les jalons ; une tâche se décale avec ses suivantes, et au téléphone une
 liste « Mes tâches » remplace le Gantt. Une permission « planning » ouvre la structure à un
 contributeur, qui sans elle règle seulement ses propres tâches, et l'assistant IA lit et
-écrit le planning par douze outils. Le détail est dans [UTILISATION.md](UTILISATION.md) et
+écrit le planning par douze outils. La vue affichée s'exporte en image PNG ou SVG, en A4 ou
+A3 paysage ou à la largeur de l'écran. Le détail est dans [UTILISATION.md](UTILISATION.md) et
 les formules dans [MODELE.md](MODELE.md). Les jalons au sens de photographies de l'état du
 projet, et les branches d'un planning, restent à venir (voir « Plus tard »).
 
