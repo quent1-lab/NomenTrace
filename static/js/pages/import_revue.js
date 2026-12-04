@@ -280,9 +280,28 @@ function section(id, titre, aide, contenu) {
   return el("section", { class: "panneau", id }, el("h2", {}, titre), aide ? el("p", { class: "texte-doux texte-petit" }, aide) : null, contenu);
 }
 
+// Un classeur sans ID dont la plupart des lignes retrouvent sûrement un composant existant est
+// sans doute un fichier déjà déposé, redéposé corrigé : fusionner doublerait les besoins.
+function alerteReimport(par) {
+  const sansId = par("NOUVEAU", "DOUBLON");
+  const reconnues = par("DOUBLON").filter((l) => {
+    const c = l.donnees.candidats?.[0];
+    return c?.type === "composant" && c.fusion && (c.niveau <= 2 || c.score >= 0.95);
+  });
+  if (sansId.length < 3 || reconnues.length * 2 < sansId.length) return null;
+  return el(
+    "div",
+    { class: "message message-attention" },
+    el("strong", {}, `Ce fichier ressemble à un import déjà fait : ${reconnues.length} lignes sur ${sansId.length} correspondent sûrement à des composants existants. `),
+    "Fusionner ajoute leur quantité au besoin existant, ce qui le double si c'est le même classeur redéposé. Pour corriger des composants déjà importés, abandonnez ce dépôt, exportez la liste depuis Composants et corrigez-la en gardant la colonne ID.",
+  );
+}
+
 function sections() {
   const par = (...categories) => etat.depot.lignes.filter((l) => categories.includes(l.categorie));
   const resultat = [];
+  const reimport = alerteReimport(par);
+  if (reimport) resultat.push(reimport);
   const entites = par("NOUVELLE_ENTITE");
   if (entites.length) {
     resultat.push(section("NOUVELLE_ENTITE", `Nouvelles entités (${entites.length})`,
