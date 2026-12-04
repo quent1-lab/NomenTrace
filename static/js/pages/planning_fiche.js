@@ -281,7 +281,8 @@ export async function ouvrirFicheTache(identifiant, ctx) {
     el("button", { type: "button", class: "bouton bouton--discret", onclick: () => fermerPanneau() }, "Fermer"),
     peutEcrire() && (planning || concerne) ? el("button", { type: "submit", class: "bouton" }, "Enregistrer") : null,
   );
-  formulaire.append(enchainement, sectionSousTaches(ctx, tache, calcul), actions);
+  // append écrit « null » en texte : sans conflit, pas de bandeau de décalage.
+  formulaire.append(...[enchainement, sectionSousTaches(ctx, tache, calcul), actions].filter(Boolean));
   ouvrirPanneau(tache.nom, el("div", {}, formulaire, await sectionHistorique(identifiant, ctx)));
   // Le bouton « Enregistrer » est dans le formulaire ; le reste de la fiche est en dessous.
 }

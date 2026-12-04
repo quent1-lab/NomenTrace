@@ -77,11 +77,13 @@ export function afficherCompte(compte) {
       window.location.assign("/connexion.html");
     }
   };
-  zone.replaceChildren(
+  // replaceChildren écrit « null » en texte : seuls les éléments présents lui sont passés.
+  const elements = [
     el("span", { class: "entete__nom" }, compte.nom),
     compte.admin_serveur ? el("span", { class: "entete__role" }, "administrateur du serveur") : null,
     el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: sortir }, "Se déconnecter"),
-  );
+  ];
+  zone.replaceChildren(...elements.filter(Boolean));
 }
 
 // Formulaire du panneau latéral : champs, puis envoi ; `envoyer` reçoit les valeurs lues.

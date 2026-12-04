@@ -140,7 +140,7 @@ async function rendreLogo(zone) {
           infos.present ? el("button", { type: "button", class: "bouton bouton--discret", onclick: retirer }, "Retirer") : null,
           el("button", { type: "button", class: "bouton", onclick: () => fichier.click() }, infos.present ? "Remplacer…" : "Choisir une image…"),
         )
-      : null,
+      : "",
     el("p", { class: "texte-doux texte-petit" }, "Image PNG ou JPEG, 2 Mo au plus, placée en haut à droite du PDF et du classeur Excel."),
   );
 }

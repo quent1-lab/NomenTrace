@@ -438,8 +438,8 @@ function afficherEnsembleArchive(conteneur, parametres, e) {
       desarchiver: () => api.desarchiveEnsemble(e.code),
       apres: () => afficherDetailEnsemble(conteneur, parametres, e.code),
     }),
-    e.parent_code ? el("p", {}, "Ensemble parent : ", el("a", { href: lienRoute(`/ensembles/${e.parent_code}`) }, e.parent_code)) : null,
-    e.description ? el("p", {}, e.description) : null,
+    e.parent_code ? el("p", {}, "Ensemble parent : ", el("a", { href: lienRoute(`/ensembles/${e.parent_code}`) }, e.parent_code)) : "",
+    e.description ? el("p", {}, e.description) : "",
   );
 }
 

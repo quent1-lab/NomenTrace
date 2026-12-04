@@ -536,7 +536,7 @@ function rendreTelephone(conteneur) {
     ...groupes.filter(([, liste]) => liste.length).map(([titre, liste]) =>
       el("section", { class: "planning-mobile__groupe" }, el("h2", { class: titre === "En retard" ? "texte-alerte" : "" }, titre), liste.sort((a, b) => a.fin.localeCompare(b.fin)).map(carteTache)),
     ),
-    groupes.every(([, liste]) => !liste.length) ? el("p", { class: "texte-doux" }, "Aucune tâche en cours.") : null,
+    groupes.every(([, liste]) => !liste.length) ? el("p", { class: "texte-doux" }, "Aucune tâche en cours.") : "",
     el("p", { class: "texte-doux texte-petit planning-mobile__note" }, "Le Gantt complet s’ouvre sur ordinateur."),
   );
 }
