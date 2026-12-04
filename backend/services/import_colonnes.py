@@ -54,6 +54,9 @@ OBLIGATOIRES: dict[str, str] = {
 
 NOM_FEUILLE = "Composants"
 NOM_FEUILLE_META = "_nomentrace"
+# Ligne de total en bas d'un export de la liste (« 12 composant(s) affiché(s) ») : l'import
+# la reconnaît et l'ignore.
+LIBELLE_TOTAL = "composant(s) affiché(s)"
 NOM_FEUILLE_LISTES = "_listes"
 
 

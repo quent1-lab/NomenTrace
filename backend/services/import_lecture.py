@@ -22,6 +22,7 @@ from backend.services.import_colonnes import (
     COLONNE_ENSEMBLE,
     COLONNE_QTE_ENSEMBLE,
     COLONNES,
+    LIBELLE_TOTAL,
     NOM_FEUILLE,
     NOM_FEUILLE_META,
     OBLIGATOIRES,
@@ -125,8 +126,16 @@ def read_classeur(contenu: bytes, alias_attributs: dict[str, str] | None = None)
     resultat = []
     for numero, ligne in enumerate(lignes, start=2):
         brut = {champ: ligne[i] if i < len(ligne) else None for champ, i in positions.items()}
+        if _ligne_de_total(brut):
+            continue
         resultat.append((numero, brut))
     return Classeur(meta, set(positions), resultat, entetes)
+
+
+def _ligne_de_total(brut: dict[str, Any]) -> bool:
+    """Ligne de total d'un export de la liste, et non un composant."""
+    texte = str(brut.get("id") or "").strip()
+    return texte.endswith(LIBELLE_TOTAL) and texte.split(" ", 1)[0].isdigit()
 
 
 def _cle(texte: str) -> str:

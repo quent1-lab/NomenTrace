@@ -5214,3 +5214,10 @@ body.peut-ecrire .table--composants .colonne-fixe {
     flex-basis: 100%;
   }
 }
+
+/* Relecture d'un import : la date d'une modification récente n'est pas barrée avec la valeur. */
+.valeur-actuelle .note-recente {
+  display: inline-block; /* seul un bloc en ligne échappe au trait du parent */
+  width: 100%;
+  text-decoration: none;
+}

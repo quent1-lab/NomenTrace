@@ -15,6 +15,7 @@ from backend.arrondi import round_value
 from backend.erreurs import ErreurMetier
 from backend.services import attributs, composants, tableur
 from backend.services.composants import FiltresComposants
+from backend.services.import_colonnes import LIBELLE_TOTAL, NOM_FEUILLE_META
 
 FORMAT_ENTIER: str = "#,##0"
 FORMAT_MONTANT: str = '#,##0.00 "€"'
@@ -146,7 +147,7 @@ def _ligne_totaux(feuille: Worksheet, colonnes: list[str], lignes: list[dict]) -
     """Ligne de totaux comme à l'écran : nombre de composants, total HT sous sa colonne."""
     total = round_value("total_ht", sum(c["total_ht"] or 0.0 for c in lignes))
     valeurs: list[object] = [None] * len(colonnes)
-    valeurs[0] = f"{len(lignes)} composant(s) affiché(s)"
+    valeurs[0] = f"{len(lignes)} {LIBELLE_TOTAL}"
     if "total_ht" in colonnes:
         rang = colonnes.index("total_ht")
         valeurs[rang] = total
@@ -187,6 +188,11 @@ def build_export_composants(
     for rang, cle in enumerate(colonnes, start=1):
         largeur = 40 if cle in ("designation", "fonction", "lien_produit") else 14
         feuille.column_dimensions[get_column_letter(rang)].width = largeur
+    # Date de l'export, relue à l'import : un champ modifié depuis n'est pas écrasé d'office.
+    meta = classeur.create_sheet(NOM_FEUILLE_META)
+    meta.append(["type", "export"])
+    meta.append(["genere_le", datetime.now().isoformat(timespec="seconds")])
+    meta.sheet_state = "hidden"
     tableur.neutraliser_formules(classeur)
     tampon = io.BytesIO()
     classeur.save(tampon)

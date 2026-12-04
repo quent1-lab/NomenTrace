@@ -62,6 +62,7 @@ class Fichier:
     ctx: import_lecture.Contexte
     ensemble: str | None
     entetes: dict[str, str] = field(default_factory=dict)  # champ -> en-tête du fichier
+    genere_le: str | None = None  # date de l'export ou du modèle, d'après sa feuille cachée
 
     @property
     def champs_attributs(self) -> list[str]:
@@ -205,6 +206,39 @@ def _differences(lue: import_lecture.LigneLue, fichier: Fichier, composant: dict
     return differences
 
 
+def _date_generation(meta: dict[str, str]) -> str | None:
+    """Horodatage ISO de l'export ou du modèle ; None s'il manque ou est illisible."""
+    valeur = meta.get("genere_le") or ""
+    try:
+        return datetime.fromisoformat(valeur).isoformat(timespec="seconds")
+    except ValueError:
+        return None
+
+
+def _modifies_depuis(
+    conn: sqlite3.Connection, identifiant: str, differences: dict, depuis: str
+) -> None:
+    """Marque les champs changés dans Nomentrace après l'export : le fichier en a une copie
+    ancienne, et l'accepter défairait cette modification."""
+    lignes = db.fetch_all(
+        conn,
+        "SELECT table_cible, cle_cible, champ, MAX(horodatage) AS quand FROM journal"
+        " WHERE horodatage > ? AND ((table_cible = 'composant' AND cle_cible = ?)"
+        " OR (table_cible = 'composant_attribut'"
+        " AND substr(cle_cible, 1, length(?) + 1) = ? || ':'))"
+        " GROUP BY table_cible, cle_cible, champ",
+        (depuis, identifiant, identifiant, identifiant),
+    )
+    for ligne in lignes:
+        champ = (
+            ligne["champ"]
+            if ligne["table_cible"] == "composant"
+            else attributs.champ(ligne["cle_cible"].split(":", 1)[1])
+        )
+        if champ in differences:
+            differences[champ]["modifie_le"] = ligne["quand"]
+
+
 def _seulement_affectation(lue: import_lecture.LigneLue, fichier: Fichier) -> bool:
     """Ligne d'un modèle d'ensemble réduite à l'ID et à la quantité de l'ensemble."""
     return all(lue.valeurs.get(c) is None for c in fichier.champs_composant)
@@ -282,6 +316,18 @@ def _analyse_avec_id(
     if composant["archive"]:
         lue.avertissements.append(f"{identifiant} est archivé.")
     _entites(conn, etat, fichier, lue)
+    if differences and fichier.genere_le:
+        _modifies_depuis(conn, identifiant, differences, fichier.genere_le)
+        recents = [
+            ENTETES.get(c) or fichier.entetes.get(c, c)
+            for c, d in differences.items()
+            if "modifie_le" in d
+        ]
+        if recents:
+            lue.avertissements.append(
+                f"modifié dans Nomentrace depuis la création de ce fichier : {', '.join(recents)}."
+                " La valeur du fichier est ancienne : ces champs ne sont pas cochés."
+            )
     categorie = "MODIFIE" if differences else "IDENTIQUE"
     donnees = {**base, "designation": composant["designation"], "differences": differences}
     _inserer(conn, fichier, lue.numero, categorie, identifiant, donnees)
@@ -431,6 +477,7 @@ def _analyse_fichier(
         ctx,
         ensemble,
         classeur.entetes if classeur else {},
+        _date_generation(classeur.meta) if classeur else None,
     )
     if classeur is None:
         _inserer(conn, fichier, 0, "INVALIDE", None, {"brut": {}, "raisons": avertissements})

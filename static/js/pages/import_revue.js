@@ -3,7 +3,7 @@
 
 import { api } from "../api.js";
 import { PREFIXE, attribut, chargerAttributs, formatAttribut, titreAttribut } from "../attributs.js";
-import { formatMontant, formatNombre, formatPourcent, libelle } from "../format.js";
+import { formatDate, formatMontant, formatNombre, formatPourcent, libelle } from "../format.js";
 import { lienRoute, naviguer } from "../router.js";
 import { afficherAvertissements, afficherErreur, el, idComposantSaisie, masquerErreur } from "../ui.js";
 import { resumeCategories } from "./imports.js";
@@ -75,7 +75,8 @@ const lienComposant = (id) => idComposantSaisie(id);
 
 function decisionParDefaut(ligne) {
   const d = ligne.donnees;
-  if (ligne.categorie === "MODIFIE") return { champs: Object.keys(d.differences) };
+  // Un champ changé dans Nomentrace depuis l'export : la valeur du fichier est ancienne.
+  if (ligne.categorie === "MODIFIE") return { champs: Object.keys(d.differences).filter((c) => !d.differences[c].modifie_le) };
   if (ligne.categorie === "NOUVEAU" || ligne.categorie === "DOUBLON") {
     if (d.action_defaut !== "fusionner") return { action: "creer" };
     const meilleur = d.candidats.find((c) => c.fusion);
@@ -120,7 +121,8 @@ function carteModifie(ligne) {
       el("tbody", {}, cases.map(({ champ, diff, coche }) => el("tr", {},
         el("td", {}, coche),
         el("td", {}, nomChamp(champ)),
-        el("td", { class: "valeur-actuelle texte-long" }, valeur(champ, diff.actuel)),
+        el("td", { class: "valeur-actuelle texte-long" }, valeur(champ, diff.actuel),
+          diff.modifie_le ? el("div", { class: "texte-petit texte-surveiller note-recente" }, `modifiée le ${formatDate(diff.modifie_le.slice(0, 10))}, après le fichier`) : ""),
         el("td", { class: "valeur-proposee texte-long" }, valeur(champ, diff.propose)),
       ))),
     ),
