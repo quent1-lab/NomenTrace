@@ -3766,6 +3766,44 @@ body:not(.peut-planning) .si-planning {
   grid-column: 1;
 }
 
+/* Réglages du dossier repliés : le titre et un résumé, le formulaire à l'ouverture. */
+.panneau-repliable > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--espace-1) var(--espace-2);
+  list-style: none;
+  cursor: pointer;
+}
+
+.panneau-repliable > summary::-webkit-details-marker {
+  display: none;
+}
+
+.panneau-repliable > summary h2 {
+  margin: 0;
+}
+
+.panneau-repliable > summary::after {
+  content: "▸";
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--couleur-texte-doux);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.panneau-repliable[open] > summary::after {
+  content: "▾";
+}
+
+.panneau-repliable > summary > span {
+  grid-column: 1 / -1;
+}
+
+.panneau-repliable[open] > summary {
+  margin-bottom: var(--espace-3);
+}
+
 /* Réglages imposés par le dossier : la référence n'a que ses paramètres, un projet rangé ne
    montre pas les commandes des réglages imposés (le serveur les refuse de toute façon). */
 body.est-reference .menu__lien:not([data-route="/parametres"]),

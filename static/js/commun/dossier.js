@@ -246,6 +246,21 @@ function etatPartage(dossier) {
   );
 }
 
+// Réglages occasionnels du dossier : repliés par défaut pour que la page tienne à l'écran, avec
+// une ligne qui résume l'état. Un panneau ouvert le reste après un enregistrement.
+const panneauxOuverts = new Set();
+
+function panneauRepliable(cle, titre, resume, ...contenu) {
+  const details = el(
+    "details",
+    { class: "panneau panneau-repliable", open: panneauxOuverts.has(cle) },
+    el("summary", {}, el("h2", {}, titre), el("span", { class: "texte-doux texte-petit" }, resume)),
+    ...contenu,
+  );
+  details.addEventListener("toggle", () => (details.open ? panneauxOuverts.add(cle) : panneauxOuverts.delete(cle)));
+  return details;
+}
+
 function panneauDossier(dossier, rafraichir) {
   if (!dossier.gestion) return etatPartage(dossier);
   const nom = champTexte("nom", dossier.nom, { maxlength: "80" });
@@ -281,7 +296,9 @@ function panneauDossier(dossier, rafraichir) {
         window.location.assign(`/o/${dossier.organisme.code}/`);
       })
     : null;
-  return el("section", { class: "panneau" }, el("h2", {}, "Dossier"), formulaire, suppression);
+  const enveloppeFixee = dossier[cle] != null ? `Enveloppe ${formatMontant(dossier[cle])} ${suffixe}` : "Pas d'enveloppe";
+  const resume = `${enveloppeFixee} · composants ${dossier.partage_composants ? "mis en commun" : "non partagés"}`;
+  return panneauRepliable("dossier", "Dossier", resume, formulaire, suppression);
 }
 
 // Autonomie des projets (ACH-11) : chaque famille de réglages imposée par le dossier ou
@@ -324,7 +341,9 @@ function panneauAutonomie(dossier, rafraichir) {
   );
   formulaire.querySelector(".bouton--discret").remove();
   suivreModifications(formulaire);
-  return el("section", { class: "panneau" }, el("h2", {}, "Autonomie des projets"), el("p", { class: "texte-doux texte-petit" }, AIDE_AUTONOMIE), formulaire);
+  const familles = FAMILLES.filter(([famille]) => libres[famille]).map(([, libelle]) => libelle.toLowerCase());
+  const resume = familles.length ? `Libre dans chaque projet : ${familles.join(", ")}` : "Tout est imposé par le dossier";
+  return panneauRepliable("autonomie", "Autonomie des projets", resume, el("p", { class: "texte-doux texte-petit" }, AIDE_AUTONOMIE), formulaire);
 }
 
 // Enveloppe du dossier, ce que ses projets en ont déjà reçu et ce qui reste à répartir.
