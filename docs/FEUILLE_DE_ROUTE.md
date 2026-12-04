@@ -95,6 +95,11 @@ A3 paysage ou à la largeur de l'écran. Le détail est dans [UTILISATION.md](UT
 les formules dans [MODELE.md](MODELE.md). Les jalons au sens de photographies de l'état du
 projet, et les branches d'un planning, restent à venir (voir « Plus tard »).
 
+Le statut d'appro se calcule depuis les devis, les commandes, les réceptions et le stock ; un
+choix manuel garde la main. Le planning se replie en barres de synthèse et se parcourt à la
+souris, une commande commune se règle depuis la page Achats d'un projet, et l'import protège
+contre un classeur redéposé deux fois ou un export trop ancien.
+
 ## Plus tard
 
 Ces évolutions sont retenues, sans ordre ni date arrêtés.
