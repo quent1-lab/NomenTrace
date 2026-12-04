@@ -5193,3 +5193,24 @@ body.peut-ecrire .table--composants .colonne-fixe {
   top: 0;
   left: 0;
 }
+
+/* Commande commune vue d'un projet : lien et bouton de l'acheteur sans coupure. */
+.bandeau-commune {
+  align-items: center;
+}
+
+.bandeau-commune > a,
+.bandeau-commune > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 800px) {
+  .bandeau-commune {
+    flex-wrap: wrap;
+  }
+
+  .bandeau-commune > span {
+    flex-basis: 100%;
+  }
+}

@@ -31,7 +31,8 @@ export function surEcriture(rappel) {
   ecouteursEcriture.add(rappel);
 }
 
-async function requete(methode, chemin, corps) {
+// `nu` : route du dossier appelée depuis une page de projet, sans le préfixe /p/<code>.
+async function requete(methode, chemin, corps, { nu = false } = {}) {
   const options = { method: methode, headers: {} };
   if (corps !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -39,7 +40,7 @@ async function requete(methode, chemin, corps) {
   }
   let reponse;
   try {
-    reponse = await fetch(adresse(chemin), options);
+    reponse = await fetch(nu ? chemin : adresse(chemin), options);
   } catch {
     throw new ErreurApi("Le serveur Nomentrace ne répond pas : vérifier qu'il est lancé.", 0);
   }
@@ -212,6 +213,9 @@ export const api = {
   getFournisseursCommune: (dossier) => requete("GET", `/api/dossiers/${dossier}/communes/fournisseurs`),
   getCommune: (dossier, numero) => requete("GET", `/api/dossiers/${dossier}/communes/${numero}`),
   patchCommune: (dossier, numero, modifs) => requete("PATCH", `/api/dossiers/${dossier}/communes/${numero}`, modifs),
+  // Depuis la page Achats d'un projet : l'acheteur commun règle statut et dates sans changer de page.
+  getCommuneDuDossier: (dossier, numero) => requete("GET", `/api/dossiers/${dossier}/communes/${numero}`, undefined, { nu: true }),
+  patchCommuneDuDossier: (dossier, numero, modifs) => requete("PATCH", `/api/dossiers/${dossier}/communes/${numero}`, modifs, { nu: true }),
   archiveCommune: (dossier, numero) => requete("DELETE", `/api/dossiers/${dossier}/communes/${numero}`),
   getCandidatsCommune: (dossier, numero) => requete("GET", `/api/dossiers/${dossier}/communes/${numero}/candidats`),
   addLignesCommune: (dossier, numero, lignes) => requete("POST", `/api/dossiers/${dossier}/communes/${numero}/lignes`, { lignes }),

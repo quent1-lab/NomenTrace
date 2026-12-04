@@ -5,7 +5,8 @@ import { bandeauArchive } from "../archivage.js";
 import { sectionDocuments } from "../documents.js";
 import { editerCellule } from "../edition.js";
 import { aujourdhui, formatDate, formatLots, uniteLots, formatMontant, formatNombre, formatPourcent, libelle, lireNombre } from "../format.js";
-import { champComposant, lireComposant } from "../formulaire.js";
+import { champChoix, champComposant, ligneChamp, lireComposant, lireFormulaire, suivreModifications } from "../formulaire.js";
+import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { lienRoute, naviguer } from "../router.js";
 import { aPermission, codeDossier, nomAuteur, voitDossier } from "../session.js";
 import { afficherAvertissements, afficherErreur, afficherInformation, el, enregistrerFichier, idComposantSaisie, lienExterne, lienProduit, masquerAvertissements, masquerErreur } from "../ui.js";
@@ -24,12 +25,72 @@ function bandeauCommune(c) {
   // Une chaîne vide et non null : replaceChildren afficherait « null » en toutes lettres.
   if (!c.commune) return "";
   const dossier = codeDossier();
+  const acheteur = Boolean(etat.communeAcheteur);
+  const texte = acheteur
+    ? "Commande commune du dossier : elle concerne aussi d'autres projets. Statut, dates et réception de vos lignes se règlent ici ; les lignes, les frais et les documents, sur la page de la commande commune."
+    : "Commande commune du dossier, gérée par ses responsables achats. Ici, seule la réception de vos lignes est possible.";
   return el(
     "div",
-    { class: "bandeau-avertissement bandeau-avertissement--info" },
-    el("span", {}, "Commande commune du dossier, gérée par ses responsables achats. Ici, seule la réception de vos lignes est possible."),
+    { class: "bandeau-avertissement bandeau-avertissement--info bandeau-commune" },
+    el("span", {}, texte),
     dossier && voitDossier() ? el("a", { href: `/d/${dossier}/#/communes/${c.commune}` }, ` Ouvrir ${c.commune}`) : null,
+    acheteur ? el("button", { type: "button", class: "bouton bouton--petit", onclick: modifierCommune }, "Statut et dates") : null,
   );
+}
+
+// Statut et dates de la commune, écrits dans la référence du dossier et recopiés dans chaque
+// projet : la modification vaut pour tous les projets de la commande.
+const STATUTS_COMMUNE = STATUTS_COMMANDE.filter((s) => !["Livre partiel", "Livre"].includes(s));
+const DATES_COMMUNE = [
+  ["date_demande", "Demande"],
+  ["date_reception_devis", "Réception du devis"],
+  ["date_commande", "Commande"],
+  ["livraison_annoncee", "Livraison annoncée"],
+];
+
+function modifierCommune() {
+  const c = etat.communeAcheteur;
+  const description = { statut: "choix", ...Object.fromEntries(DATES_COMMUNE.map(([nom]) => [nom, "texte"])) };
+  const formulaire = el(
+    "form",
+    { class: "formulaire", novalidate: true },
+    el("p", { class: "texte-doux texte-petit" }, `Vaut pour tous les projets de ${c.numero}.`),
+    ligneChamp("Statut", champChoix("statut", STATUTS_COMMUNE.map((s) => [s, libelle(s)]), STATUTS_COMMUNE.includes(c.statut) ? c.statut : "Commande"), { aide: "Livré et Livré partiel suivent les réceptions." }),
+    DATES_COMMUNE.map(([nom, texte]) => ligneChamp(texte, el("input", { class: "champ", type: "date", name: nom, value: c[nom] ?? "" }))),
+    el("div", { class: "actions-formulaire" },
+      el("button", { type: "button", class: "bouton bouton--discret", onclick: () => fermerPanneau() }, "Annuler"),
+      el("button", { type: "submit", class: "bouton" }, "Enregistrer"),
+    ),
+  );
+  formulaire.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const lu = lireFormulaire(formulaire, description, {});
+    if (lu.erreur) return afficherErreur(lu.erreur);
+    const modifs = Object.fromEntries(Object.entries(lu.valeurs).filter(([k, v]) => v !== c[k]));
+    try {
+      if (Object.keys(modifs).length) await api.patchCommuneDuDossier(codeDossier(), c.numero, modifs);
+      masquerErreur();
+      fermerPanneau({ silencieux: true });
+      await recharger();
+    } catch (erreur) {
+      afficherErreur(erreur);
+    }
+  });
+  suivreModifications(formulaire);
+  ouvrirPanneau(`${c.numero} : statut et dates`, formulaire);
+}
+
+// L'acheteur commun (responsable achats, gestion ou achats et stock de l'organisme) reçoit la
+// commune du dossier ; les autres, ou un dossier invisible, rien.
+async function lireCommuneAcheteur(commande) {
+  if (!commande.commune || !codeDossier() || !voitDossier()) return null;
+  try {
+    const commune = await api.getCommuneDuDossier(codeDossier(), commande.commune);
+    return commune.acheteur ? commune : null;
+  } catch (erreur) {
+    if (erreur.statut === 403 || erreur.statut === 404) return null;
+    throw erreur;
+  }
 }
 
 const SEUIL_ECART_PCT = 10;
@@ -592,7 +653,8 @@ async function recharger() {
     api.getDocumentsCommande(etat.numero),
     api.getCandidatsCommande(etat.numero),
   ]);
-  Object.assign(etat, { commande, lignes, frais, composants, documents, candidats });
+  const communeAcheteur = await lireCommuneAcheteur(commande);
+  Object.assign(etat, { commande, lignes, frais, composants, documents, candidats, communeAcheteur });
   rendre();
 }
 
