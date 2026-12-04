@@ -92,6 +92,14 @@ function sectionGuideIA(blocs) {
       el("li", {}, "Déposer le classeur qu'il rend dans « Déposer des fichiers de l'équipe » : rien n'est écrit avant que vous ayez relu et accepté les propositions."),
     ),
     el("p", { class: "texte-doux texte-petit" }, "La consigne reprend les blocs, les listes, les fournisseurs et les caractéristiques actuels du projet : copiez-la à nouveau s'ils ont changé. Vérifiez la liste des lignes que l'IA dit avoir ignorées ou regroupées."),
+    el(
+      "p",
+      { class: "message message-attention guide-ia__reimport" },
+      el("strong", {}, "Corriger des composants déjà importés : "),
+      "ne redéposez pas le classeur rempli par l'IA. Exportez la liste depuis ",
+      el("a", { href: lienRoute("/composants") }, "Composants"),
+      " (bouton Exporter), corrigez ce classeur en gardant la colonne ID, puis déposez-le : l'import ne propose alors que les changements. Sans ID, chaque ligne est prise pour un nouveau composant ou un doublon.",
+    ),
     zoneConsigne,
   );
 }

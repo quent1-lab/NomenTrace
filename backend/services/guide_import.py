@@ -22,6 +22,12 @@ FOURNISSEURS_MAX = 80
 # Le fichier d'une équipe ne dit presque jamais le bloc de chaque composant : l'IA analyse
 # d'abord, propose sa répartition et pose ses questions, puis attend la réponse.
 AVANT = """Avant de remplir quoi que ce soit, analyse mon fichier et réponds-moi d'abord :
+0. Si tu as déjà rempli un modèle Nomentrace dans cette conversation, ou si mon fichier a
+   une colonne ID remplie, demande-moi d'abord si ce classeur a déjà été déposé dans
+   Nomentrace. S'il l'a été, ne refais pas de modèle vierge : pour corriger des composants
+   déjà importés, il faut partir de l'export de la liste des composants de Nomentrace (il
+   porte les identifiants) et le corriger en gardant la colonne ID ; redéposer un modèle
+   vierge sans ID crée des doublons.
 a. Les colonnes de mon fichier que tu as reconnues, et vers quelle colonne du modèle chacune
    va ; celles que tu ne sais pas où mettre.
 b. Les blocs : mon fichier ne les nomme sans doute pas comme Nomentrace. Propose un bloc de
@@ -41,12 +47,15 @@ REGLES = """Règles :
    quantités, en le signalant.
 2. Remplis seulement la feuille « Composants », sous les en-têtes existants, sans les
    modifier ni en ajouter. Laisse la colonne ID vide : Nomentrace attribue les identifiants.
+   Si tu corriges un export de Nomentrace, garde chaque ID tel quel.
    Ne touche pas aux autres feuilles.
 3. Obligatoires : Bloc, Fonction, Désignation, Mode appro, Qté besoin (nombre entier).
 4. Pour Bloc, Mode appro, Statut choix, Statut appro, Criticité, Fournisseur et les
    caractéristiques à liste : reprends exactement une valeur ci-dessous. Si aucune ne
    convient, laisse la cellule vide et signale la ligne, sauf pour Fournisseur où un
-   nouveau nom est accepté.
+   nouveau nom est accepté. Statut appro : laisse vide, Nomentrace le calcule d'après les
+   devis, les commandes et le stock ; n'y mets une valeur de la liste que si mon fichier
+   dit qu'un composant est hors périmètre, abandonné ou dans un cas semblable.
 5. N'invente rien : une information absente de mon fichier reste vide.
 6. Lien produit : l'adresse web seule (https://…). Réf fabricant : la référence seule,
    jamais une adresse web ni une phrase. Fonction : à quoi sert le composant ;
@@ -70,7 +79,12 @@ def _listes_texte(conn: sqlite3.Connection) -> str:
     toutes = listes.list_listes(conn)
     sections = []
     for liste, colonne in LISTES_MODELE.items():
-        valeurs = [v["libelle"] for v in toutes.get(liste, []) if v["actif"]]
+        # Statuts d'appro système : calculés, jamais à saisir.
+        valeurs = [
+            v["libelle"]
+            for v in toutes.get(liste, [])
+            if v["actif"] and not (liste == "statut_appro" and v["systeme"])
+        ]
         sections.append(f"- {colonne} : {' | '.join(valeurs) or '(vide)'}")
     return "\n".join(sections)
 

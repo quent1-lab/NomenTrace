@@ -85,3 +85,15 @@ def test_consigne_reprend_le_vocabulaire_du_projet(client_essai: TestClient) -> 
     assert "Attends mes réponses" in consigne and "N'invente aucun code de bloc" in consigne
     # Le dépôt est public : la consigne ne nomme aucun outil.
     assert "Claude" not in consigne and "ChatGPT" not in consigne
+
+
+def test_consigne_previent_le_reimport_et_tait_les_statuts_calcules(
+    client_essai: TestClient,
+) -> None:
+    consigne = client_essai.get("/api/modeles/consigne-ia").json()["consigne"]
+    # Avant toute analyse : un classeur déjà déposé se corrige depuis l'export, ID gardés.
+    assert consigne.index("déjà été déposé") < consigne.index("a. Les colonnes")
+    assert "garde chaque ID tel quel" in consigne
+    statuts = next(ligne for ligne in consigne.splitlines() if ligne.startswith("- Statut appro"))
+    assert "Non lancé" not in statuts and "Reçu" not in statuts
+    assert "Hors périmètre" in statuts
