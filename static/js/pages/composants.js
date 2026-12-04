@@ -387,14 +387,29 @@ function entete() {
 
 function ligne(c) {
   const tr = el("tr", { "data-id": c.id, class: [c.id === etat.ficheOuverte ? "ligne--selection" : "", etat.selection.has(c.id) ? "ligne--cochee" : ""].join(" "), onclick: () => ouvrirFicheComposant(c.id) });
-  const coche = el("input", { type: "checkbox", checked: etat.selection.has(c.id), "aria-label": `Sélectionner ${c.id}` });
+  const coche = el("input", { type: "checkbox", checked: etat.selection.has(c.id), "aria-label": `Sélectionner ${c.id}`, title: "Maj + clic : coche ou décoche toute la plage depuis la case précédente" });
+  let plage = false;
+  coche.addEventListener("click", (e) => {
+    plage = e.shiftKey;
+  });
   coche.addEventListener("change", () => {
+    const debut = plage ? etat.composants.findIndex((x) => x.id === etat.derniereCoche) : -1;
+    etat.derniereCoche = c.id;
+    if (debut >= 0) {
+      cocherPlage(debut, etat.composants.findIndex((x) => x.id === c.id), coche.checked);
+      return;
+    }
     if (coche.checked) etat.selection.add(c.id);
     else etat.selection.delete(c.id);
     tr.classList.toggle("ligne--cochee", coche.checked);
     rendreSelection();
   });
-  tr.append(el("td", { class: "colonne-case si-ecriture", onclick: (e) => e.stopPropagation() }, coche));
+  // Maj + clic ne doit pas sélectionner le texte du tableau entre les deux cases.
+  const caseLigne = el("td", { class: "colonne-case si-ecriture", onclick: (e) => e.stopPropagation() }, coche);
+  caseLigne.addEventListener("mousedown", (e) => {
+    if (e.shiftKey) e.preventDefault();
+  });
+  tr.append(caseLigne);
   // Cellules modifiables seulement dans les blocs de l'utilisateur.
   const modifiable = ecritBloc(c.bloc_code);
   for (const col of colonnes()) {
@@ -412,6 +427,15 @@ function ligne(c) {
     tr.append(td);
   }
   return tr;
+}
+
+// Maj + clic : toutes les lignes affichées entre les deux cases prennent l'état de la dernière.
+function cocherPlage(a, b, cocher) {
+  for (const x of etat.composants.slice(Math.min(a, b), Math.max(a, b) + 1)) {
+    if (cocher) etat.selection.add(x.id);
+    else etat.selection.delete(x.id);
+  }
+  rendreCorps();
 }
 
 function rendreLigne(id) {
@@ -606,6 +630,7 @@ export async function afficherComposants(conteneur, parametres) {
     ensembles,
     createurs,
     selection: new Set(),
+    derniereCoche: null,
     barreSelection: el("div", { class: "barre-selection si-ecriture", hidden: true }),
     rangs: rangsBlocs(blocs),
     composants: [],
