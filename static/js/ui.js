@@ -39,26 +39,50 @@ export function masquerErreur() {
 
 // Avertissements non bloquants renvoyés par le serveur (réception excédentaire, stock négatif…).
 const bandeauAvertissement = document.getElementById("bandeau-avertissement");
-document.getElementById("bandeau-avertissement-fermer").addEventListener("click", () => {
-  bandeauAvertissement.hidden = true;
-});
+document.getElementById("bandeau-avertissement-fermer").addEventListener("click", masquerAvertissements);
+
+// Un message d'information (vert) s'efface seul, le temps de le lire ; un avertissement (orange)
+// ou une erreur (rouge) reste jusqu'à ce qu'on le ferme. Le survol ou le focus suspend l'effacement.
+let minuterieInfo = null;
+let delaiInfo = 0;
+
+function arreterMinuterie() {
+  clearTimeout(minuterieInfo);
+  minuterieInfo = null;
+}
+
+function lancerMinuterie() {
+  arreterMinuterie();
+  if (bandeauAvertissement.classList.contains("bandeau-avertissement--info") && !bandeauAvertissement.hidden) {
+    minuterieInfo = setTimeout(masquerAvertissements, delaiInfo);
+  }
+}
+
+bandeauAvertissement.addEventListener("mouseenter", arreterMinuterie);
+bandeauAvertissement.addEventListener("focusin", arreterMinuterie);
+bandeauAvertissement.addEventListener("mouseleave", lancerMinuterie);
+bandeauAvertissement.addEventListener("focusout", lancerMinuterie);
 
 export function masquerAvertissements() {
+  arreterMinuterie();
   bandeauAvertissement.hidden = true;
 }
 
 export function afficherAvertissements(messages) {
   if (!messages?.length) return;
+  arreterMinuterie();
   document.getElementById("bandeau-avertissement-liste").replaceChildren(...messages.map((m) => el("li", {}, m)));
   bandeauAvertissement.classList.remove("bandeau-avertissement--info");
   bandeauAvertissement.hidden = false;
 }
 
-// Message de fin d'une opération menée en arrière-plan, quand son écran a été quitté.
+// Message de réussite ou d'information, effacé après 5 s, plus longtemps pour un texte long.
 export function afficherInformation(message) {
   document.getElementById("bandeau-avertissement-liste").replaceChildren(el("li", {}, message));
   bandeauAvertissement.classList.add("bandeau-avertissement--info");
   bandeauAvertissement.hidden = false;
+  delaiInfo = Math.max(5000, String(message).length * 70);
+  lancerMinuterie();
 }
 
 function tailleLisible(octets) {

@@ -2,7 +2,7 @@
 // rien n'est écrit avant « Appliquer ».
 
 import { api } from "../api.js";
-import { afficherErreur, afficherAvertissements, el, masquerErreur } from "../ui.js";
+import { afficherErreur, afficherInformation, el, masquerErreur } from "../ui.js";
 import { LIBELLES_FOURNISSEUR, lienFournisseur, vueContact } from "./fournisseurs_commun.js";
 
 const CHAMPS_CREATION = ["categorie", "contact", "numero_compte", "site_web", "pays", "type", "delai_moyen_j", "commentaire"];
@@ -176,7 +176,7 @@ export function afficherComparaison(cible, resultat, nomFichier, surTermine) {
     try {
       const bilan = await api.appliquerComparaison(corps);
       masquerErreur();
-      afficherAvertissements([`Liste appliquée : ${bilan.crees} fournisseur(s) créé(s), ${bilan.completes} complété(s).`]);
+      afficherInformation(`Liste appliquée : ${bilan.crees} fournisseur(s) créé(s), ${bilan.completes} complété(s).`);
       await surTermine();
     } catch (erreur) {
       afficherErreur(erreur);
