@@ -38,7 +38,9 @@ Les fiches et les formulaires s'ouvrent dans un panneau à droite, fermé par la
 par Échap. Dans les tableaux, une colonne soulignée se modifie sur place : un clic sur la
 cellule, la saisie, puis Entrée ou un clic ailleurs pour enregistrer, Échap pour annuler.
 Une erreur (valeur refusée, conflit) s'affiche dans un bandeau rouge sous l'en-tête, avec
-un message en français ; rien n'est enregistré dans ce cas. Dans un formulaire de
+un message en français ; rien n'est enregistré dans ce cas. Un message de réussite, en vert,
+s'efface seul après quelques secondes ; un avertissement ou une erreur, en orange ou en
+rouge, reste jusqu'à ce qu'on le ferme. Dans un formulaire de
 modification, le bouton « Enregistrer » reste grisé tant qu'aucune valeur n'a changé, et le
 redevient si l'on revient aux valeurs de départ.
 
@@ -235,6 +237,19 @@ nombre, et « Auteur inconnu » pour les composants d'avant les comptes. L'auteu
 la ligne de création du journal : un import compte pour la personne qui l'a appliqué, et le
 nom est celui qui s'affichait au moment de la création. La colonne « Créé par » se coche dans
 le bouton « Colonnes » ; elle est masquée par défaut et figure dans l'export par défaut.
+
+Le statut d'appro n'a pas à être tenu à la main. Il suit les devis, les commandes, les
+réceptions et le stock : « Non lancé », « Devis demandé », « Devis reçu » (puis « À
+commander » quand le devis est validé), « Commandé », « Reçu partiel », « Reçu », et « Couvert
+par le stock » quand rien n'est à acheter. Un composant qui n'est pas en mode Achat affiche
+son mode d'appro. Dans la cellule de la liste comme dans la fiche, le choix « Automatique »
+(suivi du statut calculé du moment) est la valeur par défaut. Une autre valeur de la liste,
+comme « Hors périmètre » ou « Abandonné », est un choix manuel qui prime sur le calcul ;
+revenir à « Automatique » le rend. Les règles exactes sont dans
+[MODELE.md](MODELE.md#définitions-de-calcul-communes).
+
+Dans la colonne des cases, un clic sur une case puis un Maj + clic sur une autre coche ou
+décoche toutes les lignes affichées entre les deux, comme la dernière case l'a fait.
 
 Le bouton « Exporter » produit un classeur Excel de la liste exactement telle qu'elle est
 affichée : mêmes filtres, même tri, mêmes colonnes, avec le total.
@@ -600,11 +615,16 @@ titre de l'écran rappelle l'avancement du projet entier.
 ### Lire le Gantt
 
 Chaque tâche est une barre nommée, remplie de la couleur de son pôle
-jusqu'à son avancement. Une ligne de pôle ou de lot repliée n'a pas de barre propre : elle
-montre ses enfants en barres nommées, sur autant de voies qu'il en faut quand leurs dates se
-chevauchent. Dépliée, elle montre ses enfants sur leurs propres lignes. Une ligne d'en-tête
+jusqu'à son avancement. Une ligne de pôle ou de lot repliée porte une seule barre de
+synthèse, du début de sa première tâche à la fin de sa dernière, remplie selon l'avancement
+pondéré par la durée ; un clic sur cette barre déplie la ligne. Dépliée, la ligne n'a plus de
+barre et ses enfants apparaissent sur leurs propres lignes. Les pôles alternent deux fonds
+pour se distinguer. Une ligne d'en-tête
 « Réceptions prévues » porte une boîte à la date de chaque commande attendue, et « Jalons du
-projet » un losange par jalon ; une ligne marque la date du jour. Trois boutons règlent le
+projet » un losange par jalon ; une ligne marque la date du jour. Glisser la souris sur le Gantt, hors d'une barre, déplace la vue dans le temps ; la molette
+horizontale, ou la molette avec Maj, fait de même. Le bouton « Recentrer » apparaît alors et
+ramène la vue à celle du zoom. Changer de zoom ou de période repart de la vue d'origine, et le
+décalage n'est pas mémorisé. Trois boutons règlent le
 dépliage : « Pôles », « Pôles et lots » (le réglage par défaut) et « Jusqu'aux tâches ».
 Quatre zooms règlent l'échelle de temps : « Semaine », « Mois », « Période » (une des
 périodes du projet, choisie à côté ; le zoom reste fermé tant qu'aucune n'existe) et
@@ -735,6 +755,21 @@ Imports, guide la conversion en quatre temps.
    avant la revue : c'est là qu'on corrige ce que l'IA a mal compris, en refusant une ligne
    ou une valeur à créer.
 
+Si le classeur a déjà été déposé, on ne le redépose pas pour corriger des composants :
+l'encadré le rappelle en orange. Le modèle vierge n'a pas d'identifiants, et chaque ligne
+serait prise pour un nouveau composant ou un doublon, dont la fusion ajoute sa quantité au
+besoin existant. Pour corriger, on exporte la liste depuis Composants (bouton « Exporter »), on
+la corrige en gardant la colonne ID, puis on la dépose : l'import ne propose alors que les
+changements. La consigne le dit à l'IA, qui demande d'abord si le classeur a déjà été déposé et
+garde les ID d'un export. Elle lui demande aussi de laisser vide le statut d'appro, que
+Nomentrace calcule, sauf pour un composant hors périmètre ou abandonné.
+
+À la relecture, un classeur sans ID d'au moins trois lignes, dont la moitié au moins retrouve
+sûrement un composant existant (même référence fabricant ou libellé quasi identique), affiche
+en tête de page l'alerte « Ce fichier ressemble à un import déjà fait », avec le nombre de
+lignes concernées et la marche à suivre ci-dessus. Il suffit d'abandonner le dépôt pour ne
+rien écrire.
+
 La consigne dépend du projet : la recopier après avoir ajouté un bloc, une valeur de liste
 ou une caractéristique. Mieux vaut convertir un premier extrait d'une vingtaine de lignes,
 le relire dans l'écran de revue, puis le fichier entier.
@@ -844,7 +879,12 @@ le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles et
 des identifiants, choisi à la création. Les fournisseurs viennent de l'organisme (voir plus
 bas).
 
-Le panneau « Autonomie des projets », sur la page du dossier, laisse la gestion de
+Sur la page du dossier, les panneaux « Dossier » et « Autonomie des projets » sont repliés
+par défaut pour que la page tienne à l'écran ; leur titre porte une ligne de résumé (l'enveloppe
+et le partage des composants pour le premier, les familles laissées libres pour le second).
+Un clic sur le titre déplie le panneau, qui reste ouvert après un enregistrement.
+
+Le panneau « Autonomie des projets » laisse la gestion de
 l'organisme choisir, pour quatre familles, si elle reste imposée ou devient libre dans
 chaque projet : les blocs, les listes de valeurs (modes d'approvisionnement, criticités,
 types de mouvement et de frais), les attributs, et l'établissement (TVA, coordonnées, logo,
@@ -937,6 +977,15 @@ lignes plus sa part des frais : avec 300 € de lignes pour un projet, 100 € p
 20 € de port, un réel de 410 € donne 302,62 € et 107,38 €. Une ligne sans prix compte pour
 zéro dans l'estimé et la page la signale. Le statut « Livré » se déduit des réceptions et ne
 se choisit pas.
+
+Un responsable achats du dossier n'a pas à quitter la page Achats d'un projet pour régler la
+commande commune : en haut de sa commande « Commune CC-003 », un bandeau rappelle qu'elle
+concerne aussi d'autres projets et propose « Statut et dates ». Le panneau règle le statut
+(sauf Livré et Livré partiel, qui suivent les réceptions) et les dates de demande, de
+réception du devis, de commande et de livraison annoncée ; la modification vaut pour tous les
+projets de la commande. Les lignes, les frais et les documents se règlent sur la page de la
+commande commune. Les autres membres du projet voient le bandeau sans le bouton et ne peuvent
+que réceptionner leurs lignes.
 
 Une commande commune passée se reçoit des deux côtés. Sur sa page, « Réceptionner » montre
 les lignes de tous les projets ; chacune entre dans le stock de son projet. Dans un projet,

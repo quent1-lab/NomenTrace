@@ -406,7 +406,10 @@ règles le structurent.
 
 Tous les appels réseau passent par `static/js/api.js` ; aucun `fetch` ailleurs. Une erreur
 de l'API y devient une exception `ErreurApi` dont le message est celui du serveur, affiché
-dans le bandeau d'erreur par `ui.afficherErreur()`.
+dans le bandeau d'erreur par `ui.afficherErreur()`. Par défaut, le chemin d'une requête reçoit
+le préfixe `/p/<code>` du projet affiché ; l'option `nu` de `requete` l'envoie tel quel, pour
+une route du dossier appelée depuis une page de projet (`getCommuneDuDossier` et
+`patchCommuneDuDossier`, utilisées par la page d'une commande commune vue d'un projet).
 
 Le routage se fait par le hash de l'adresse (`#/composants?bloc=ALI`), dans
 `router.js`. `app.js` associe chaque chemin à la fonction d'affichage d'une page de

@@ -106,7 +106,7 @@ l'export.
 
 | Vue | Contenu |
 |---|---|
-| `v_composant` | Chaque composant non archivé avec ses quantités calculées, prix HT/TTC, totaux, avancement. |
+| `v_composant` | Chaque composant non archivé avec ses quantités calculées, prix HT/TTC, totaux, avancement et statut d'appro calculé (`statut_appro`, avec la saisie dans `statut_appro_saisi` ; migration 037). |
 | `v_ligne_engagee` | Lignes non annulées des commandes engagées. |
 | `v_bloc` | Par bloc : nombre de composants, à chiffrer, coût HT/TTC, engagé, écart au budget cible, avancement. |
 | `v_ensemble` | Par ensemble : composants distincts, pièces, coût, avancement d'appro et de montage, sur ses affectations seules (indicateurs « propres »). |
@@ -154,7 +154,10 @@ désactivables, code figé.
 
 ```
 mode_appro        Achat
-statut_appro      Non lance (valeur par défaut)
+statut_appro      Non lance (défaut, = automatique) | Devis demande | Devis recu |
+                  A commander | Commande | Recu partiel | Recu | Couvert stock
+                  (calculés par v_composant depuis la migration 037 ; toute autre valeur
+                  est un choix manuel qui prime)
 criticite         Bloquant
 type_mouvement    Reception achat (Entree) | Sortie montage (Sortie) |
                   Retour montage (Entree) | Inventaire (sens libre) |
@@ -219,6 +222,32 @@ Avancement d'un composant, évalué dans cet ordre :
 'Commande'     si qte_commandee > 0
 'A commander'  sinon
 ```
+
+Statut d'appro d'un composant (migration 037). La colonne `composant.statut_appro` garde la
+saisie ; `v_composant` rend dans `statut_appro` le statut affiché, et dans
+`statut_appro_saisi` la saisie. Les huit valeurs système de la liste (`Non lance`,
+`Devis demande`, `Devis recu`, `A commander`, `Commande`, `Recu partiel`, `Recu`,
+`Couvert stock`) sont calculées : saisies, elles valent « automatique » et le serveur les
+enregistre comme `Non lance`. Toute autre valeur de la liste (hors périmètre, abandonné, ou
+une valeur propre au projet) est un choix manuel. Le statut affiché s'évalue dans cet ordre :
+
+```
+la saisie                    si elle n'est pas l'une des huit valeurs calculées
+mode_appro                   si mode_appro <> 'Achat'
+'Couvert stock'              si qte_a_acheter = 0
+'Recu'                       si qte_recue >= qte_a_acheter
+'Recu partiel'               si qte_recue > 0
+'Commande'                   si qte_commandee > 0
+'A commander'                si une commande non archivée au stade 'Devis valide'
+                             porte une ligne non annulée du composant
+'Devis recu'                 de même au stade 'Devis recu'
+'Devis demande'              de même au stade 'Devis demande'
+'Non lance'                  sinon
+```
+
+Pour les étapes de devis, la plus avancée de toutes les lignes non annulées du composant
+compte. Les quantités commandée et reçue sont celles de `v_composant`. L'avancement
+ci-dessus ne change pas : il reste calculé à part et ne tient pas compte du statut d'appro.
 
 Commandes :
 
