@@ -4695,7 +4695,8 @@ body.peut-ecrire .table--composants .colonne-fixe {
   padding-left: var(--espace-3);
 }
 
-.planning-ligne--terminee {
+/* Le contenu s'estompe, pas le fond : la bande du pôle reste continue. */
+.planning-ligne--terminee > * {
   opacity: 0.5;
 }
 
@@ -4872,6 +4873,30 @@ body.peut-ecrire .table--composants .colonne-fixe {
   position: relative;
   box-sizing: border-box;
   border-bottom: 1px solid var(--couleur-neutre-fond);
+}
+
+/* Un pôle sur deux sur fond teinté, arbre et Gantt ensemble : on suit un pôle d'un bout à
+   l'autre. Teinte transparente pour laisser voir les périodes et le trait du jour. */
+.planning-ligne--bande,
+.planning-temps__ligne--bande {
+  background: rgb(43 74 110 / 6%);
+}
+
+.planning-ligne--pole.planning-ligne--bande {
+  background: rgb(43 74 110 / 11%);
+}
+
+.planning-temps {
+  cursor: grab;
+}
+
+.planning-temps--glisse {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.planning-temps .planning-barre {
+  cursor: pointer;
 }
 
 .planning-barre {

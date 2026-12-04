@@ -155,7 +155,8 @@ function ligneArbre(m, ligne, y) {
   const g = noeud("g", { opacity: ligne.noeud && ligne.niveau >= 2 && (ligne.noeud.avancement ?? 0) >= 100 ? 0.5 : null });
   const xa = MARGE;
   const larg = m.arbre;
-  if (ligne.type === "pole") g.append(noeud("rect", { x: xa, y, width: larg, height: ligne.hauteur, fill: "#f7f9fb" }));
+  if (ligne.bande) g.append(noeud("rect", { x: xa, y, width: larg, height: ligne.hauteur, fill: "#2b4a6e", "fill-opacity": ligne.type === "pole" ? 0.11 : 0.06 }));
+  else if (ligne.type === "pole") g.append(noeud("rect", { x: xa, y, width: larg, height: ligne.hauteur, fill: "#f7f9fb" }));
   const milieu = y + ligne.hauteur / 2;
   const gras = ["pole", "lot", "tete"].includes(ligne.type);
   const petit = ligne.type === "sous";
@@ -198,6 +199,7 @@ function ligneArbre(m, ligne, y) {
 
 function ligneTemps(m, defs, ligne, x0, y) {
   const g = noeud("g");
+  if (ligne.bande) g.append(noeud("rect", { x: x0, y, width: m.e.largeur, height: ligne.hauteur, fill: "#2b4a6e", "fill-opacity": 0.06 }));
   ligne.segments.forEach((s) => g.append(barre(defs, s, x0, y)));
   for (const r of ligne.livraisons) {
     const x = m.e.X(m.jr(r.date_prevue));

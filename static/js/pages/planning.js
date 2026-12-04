@@ -1,7 +1,8 @@
 // Planning du projet (#/planning) : arbre Pôle › Lot › Tâche › Sous-tâche à gauche, Gantt à
-// droite. Une ligne de pôle ou de lot repliée montre ses enfants en barres nommées, remplies
-// selon leur avancement, sur autant de voies qu'il faut quand elles se chevauchent ; dépliée,
-// elle n'a pas de barre. Retard, conflit « commence trop tôt », pièces attendues et réceptions
+// droite. Une ligne repliée montre une seule barre de synthèse, du début de sa première tâche
+// à la fin de sa dernière, remplie selon l'avancement pondéré par la durée ; dépliée, elle
+// n'a pas de barre. Les pôles alternent deux fonds ; la vue se déplace dans le temps en
+// glissant la souris sur le Gantt ou à la molette (Maj + molette, ou défilement horizontal). Retard, conflit « commence trop tôt », pièces attendues et réceptions
 // prévues viennent du serveur, calculés à la date du jour. Au téléphone : « Mes tâches ».
 
 import { api } from "../api.js";
@@ -14,7 +15,6 @@ import { ouvrirFicheTache, ouvrirNouvelleTache, ouvrirOrganisation, ouvrirElemen
 
 const JOUR_MS = 86400000;
 const LARGEUR_ARBRE = 392;
-const HAUTEUR_VOIE = 26;
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const ZOOMS = [["semaine", "Semaine"], ["mois", "Mois"], ["periode", "Période"], ["projet", "Projet entier"]];
@@ -104,6 +104,11 @@ function enfantsVisibles(noeud) {
 // --- Échelle de temps ---------------------------------------------------------------------------
 
 function vue() {
+  const v = vueZoom();
+  return { ...v, d0: v.d0 + etat.decalage };
+}
+
+function vueZoom() {
   const aujourdhui = jr(etat.donnees.date_du_jour);
   if (etat.zoom === "semaine") {
     const lundi = aujourdhui - ((new Date(aujourdhui * JOUR_MS).getUTCDay() + 6) % 7) - 7;
@@ -136,18 +141,28 @@ function echelle(largeur) {
 
 // --- Construction des lignes --------------------------------------------------------------------
 
-function voies(elements) {
-  const fins = [];
-  return [...elements]
-    .sort((a, b) => a.debut.localeCompare(b.debut))
-    .map((e) => {
-      let v = fins.findIndex((f) => f < e.debut);
-      if (v < 0) {
-        v = fins.length;
-        fins.push(e.fin);
-      } else fins[v] = e.fin;
-      return { e, voie: v };
-    });
+// Feuilles visibles (tâches sans sous-tâche, sous-tâches) sous un nœud, filtres appliqués.
+function feuillesVisibles(noeud) {
+  const enfants = enfantsVisibles(noeud);
+  if (!enfants.length) return noeud.lots || noeud.taches ? [] : [noeud];
+  return enfants.flatMap(feuillesVisibles);
+}
+
+// Barre de synthèse d'une ligne repliée : du début de la première feuille visible à la fin de
+// la dernière, avancement pondéré par la durée (même formule que les vues du serveur).
+function synthese(noeud) {
+  const datees = feuillesVisibles(noeud).filter((f) => f.debut && f.fin);
+  if (!datees.length) return null;
+  let duree = 0;
+  let faite = 0;
+  for (const f of datees) {
+    const d = jr(f.fin) - jr(f.debut) + 1;
+    duree += d;
+    faite += (d * (f.avancement ?? 0)) / 100;
+  }
+  const debut = datees.map((f) => f.debut).sort()[0];
+  const fin = datees.map((f) => f.fin).sort().at(-1);
+  return { id: noeud.id, nom: noeud.nom, debut, fin, avancement: duree ? (faite / duree) * 100 : 0, synthese: true };
 }
 
 function segment(e, couleur, sousTache, haut, hauteur, avecPct) {
@@ -184,7 +199,7 @@ function construireLignes() {
   if (jalonsProjet.some((j) => etat.e.clip(etat.e.X(jr(j.date)) - 6, etat.e.X(jr(j.date)) + 6))) {
     lignes.push({ type: "tete", nom: "Jalons du projet", hauteur: 30, segments: [], livraisons: [], jalons: jalonsProjet });
   }
-  poles.forEach((pole) => ajouter(lignes, pole, 0, pole.couleur));
+  poles.forEach((pole, rang) => ajouter(lignes, pole, 0, pole.couleur, rang % 2 === 1));
   return lignes;
 }
 
@@ -195,19 +210,18 @@ function ouvert(noeud, niveau) {
   return false;
 }
 
-function ajouter(lignes, noeud, niveau, couleur) {
+function ajouter(lignes, noeud, niveau, couleur, bande) {
   const enfants = enfantsVisibles(noeud);
   const aEnfants = enfants.length > 0;
   const estOuvert = aEnfants && ouvert(noeud, niveau);
   let segments = [];
   let hauteur = 30;
   if (aEnfants && !estOuvert && niveau <= 1) {
-    const vs = voies(enfants.filter((e) => e.debut));
-    const nb = vs.length ? Math.max(...vs.map((v) => v.voie)) + 1 : 1;
-    hauteur = Math.max(30, 6 + nb * HAUTEUR_VOIE);
-    segments = vs.map((v) => segment(v.e, couleur, false, 4 + v.voie * HAUTEUR_VOIE, 22, true)).filter(Boolean);
+    const total = synthese(noeud);
+    const s = total ? segment(total, couleur, false, 4, 22, true) : null;
+    segments = s ? [s] : [];
   } else if (!aEnfants || niveau >= 2) {
-    const s = segment(noeud, couleur, niveau === 3, 4, 22, false);
+    const s = segment(noeud, couleur, niveau === 3, 4, 22, aEnfants);
     segments = s ? [s] : [];
   }
   const livraisons = estOuvert ? [] : livraisonsDe(idsTaches(noeud).filter((id) => etat.index.taches.has(id)));
@@ -221,6 +235,7 @@ function ajouter(lignes, noeud, niveau, couleur) {
     noeud,
     niveau,
     couleur,
+    bande,
     nom: noeud.nom,
     hauteur,
     aEnfants: aEnfants && niveau <= 2,
@@ -229,7 +244,7 @@ function ajouter(lignes, noeud, niveau, couleur) {
     livraisons,
     jalons: niveau === 0 ? etat.donnees.jalons.filter((j) => j.pole_id === noeud.id) : [],
   });
-  if (estOuvert) enfants.forEach((e) => ajouter(lignes, e, niveau + 1, couleur));
+  if (estOuvert) enfants.forEach((e) => ajouter(lignes, e, niveau + 1, couleur, bande));
 }
 
 // --- Rendu du Gantt ---------------------------------------------------------------------------
@@ -244,6 +259,9 @@ function barreOutils() {
     "div",
     { class: "planning-outils" },
     el("div", { class: "segmente", role: "group", "aria-label": "Zoom" }, ZOOMS.map(([code, texte]) => bouton(texte, etat.zoom === code, () => changer({ zoom: code }), { disabled: code === "periode" && !periodes.length }))),
+    etat.decalage
+      ? el("button", { type: "button", class: "bouton bouton--petit bouton--discret", title: "Revenir à la vue d’origine du zoom", onclick: () => decaler(-etat.decalage) }, "Recentrer")
+      : null,
     etat.zoom === "periode" && periodes.length
       ? el("div", { class: "segmente", role: "group", "aria-label": "Période" }, periodes.map((p) => bouton(p.nom, etat.periode === p.id, () => changer({ periode: p.id }))))
       : null,
@@ -347,6 +365,7 @@ function ligneArbre(ligne) {
   const responsable = t?.responsable_id ? etat.index.membres.get(t.responsable_id) : null;
   const classes = ["planning-ligne", `planning-ligne--${ligne.type}`];
   if (t && ligne.niveau >= 2 && (t.avancement ?? 0) >= 100) classes.push("planning-ligne--terminee");
+  if (ligne.bande) classes.push("planning-ligne--bande");
   const div = el(
     "div",
     { class: classes.join(" ") },
@@ -393,12 +412,13 @@ function barre(s) {
       enveloppe.append(bulle);
     }
   });
-  enveloppe.addEventListener("click", () => ouvrirFicheTache(t.id, contexteFiche()));
+  // Barre de synthèse d'un pôle ou d'un lot replié : un clic le déplie.
+  enveloppe.addEventListener("click", () => (t.synthese ? basculer(t.id, false) : ouvrirFicheTache(t.id, contexteFiche())));
   return enveloppe;
 }
 
 function ligneTemps(ligne) {
-  const div = el("div", { class: "planning-temps__ligne" });
+  const div = el("div", { class: `planning-temps__ligne${ligne.bande ? " planning-temps__ligne--bande" : ""}` });
   div.style.height = `${ligne.hauteur}px`;
   ligne.segments.forEach((s) => div.append(barre(s)));
   for (const r of ligne.livraisons) {
@@ -496,12 +516,63 @@ function rendreGantt() {
   const arbre = el("div", { class: "planning-arbre" }, lignes.map(ligneArbre));
   const temps = el("div", { class: "planning-temps" }, fondTemps(), lignes.map(ligneTemps));
   temps.style.width = `${largeur}px`;
+  glisserDansLeTemps(temps);
   const vide = !etat.donnees.poles.length
     ? el("p", { class: "texte-doux planning-vide" }, "Le planning est vide. ", aPermission("planning") ? el("button", { type: "button", class: "bouton-lien", onclick: () => ouvrirOrganisation(contexteFiche()) }, "Organiser les pôles et les lots") : "Un administrateur ou la permission planning l’organise.")
     : !lignes.some((l) => l.noeud)
       ? el("p", { class: "texte-doux planning-vide" }, "Aucune tâche ne répond aux filtres.")
       : null;
   zone.replaceChildren(...[entete(), el("div", { class: "planning-corps" }, arbre, temps), vide].filter(Boolean));
+}
+
+// --- Déplacement dans le temps ----------------------------------------------------------------
+
+// Glisser la souris sur le Gantt (hors d'une barre) ou faire défiler à l'horizontale décale
+// la vue d'autant de jours ; « Aujourd'hui » la recentre. Le décalage n'est pas mémorisé.
+function decaler(jours) {
+  const arrondi = Math.round(jours);
+  if (!arrondi) return 0;
+  etat.decalage += arrondi;
+  rendreGantt();
+  etat.zoneOutils.replaceChildren(barreOutils());
+  return arrondi;
+}
+
+function glisserDansLeTemps(temps) {
+  temps.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.target.closest(".planning-barre, .planning-reception, .planning-losange")) return;
+    e.preventDefault();
+    let origine = e.clientX;
+    let image = null;
+    temps.classList.add("planning-temps--glisse");
+    const bouger = (m) => {
+      if (image) return;
+      image = requestAnimationFrame(() => {
+        image = null;
+        const jours = decaler((origine - m.clientX) / etat.e.ppj);
+        origine -= jours * etat.e.ppj;
+      });
+    };
+    const lacher = () => {
+      window.removeEventListener("pointermove", bouger);
+      window.removeEventListener("pointerup", lacher);
+      document.querySelector(".planning-temps")?.classList.remove("planning-temps--glisse");
+    };
+    window.addEventListener("pointermove", bouger);
+    window.addEventListener("pointerup", lacher);
+  });
+  temps.addEventListener(
+    "wheel",
+    (e) => {
+      const dx = e.shiftKey ? e.deltaY || e.deltaX : e.deltaX;
+      if (!dx || (Math.abs(e.deltaX) < Math.abs(e.deltaY) && !e.shiftKey)) return;
+      e.preventDefault();
+      etat.molette = (etat.molette ?? 0) + dx / etat.e.ppj;
+      const jours = decaler(etat.molette);
+      etat.molette -= jours;
+    },
+    { passive: false },
+  );
 }
 
 // --- Téléphone : Mes tâches ---------------------------------------------------------------------
@@ -603,6 +674,8 @@ function memoriser() {
 }
 
 function changer(modifs) {
+  // Un autre zoom ou une autre période repart de sa vue d'origine.
+  if ("zoom" in modifs || "periode" in modifs) etat.decalage = 0;
   Object.assign(etat, modifs);
   memoriser();
   rendre();
@@ -753,6 +826,7 @@ export async function afficherPlanning(conteneur, parametres) {
     zoom: parametres.get("zoom") || "periode",
     periode: parametres.get("periode") || "",
     mode: parametres.get("mode") || "lots",
+    decalage: 0,
     bascule: new Map(),
     filtres: {
       pole: parametres.get("pole") || "",
@@ -771,7 +845,7 @@ export async function afficherPlanning(conteneur, parametres) {
   surRedimension = () => {
     clearTimeout(minuterie);
     minuterie = setTimeout(() => {
-      if (etat?.conteneur.isConnected && location.hash.startsWith("#/planning")) rendre();
+      if (etat?.donnees && etat.conteneur.isConnected && location.hash.startsWith("#/planning")) rendre();
     }, 150);
   };
   window.addEventListener("resize", surRedimension);
