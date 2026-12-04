@@ -770,6 +770,13 @@ en tête de page l'alerte « Ce fichier ressemble à un import déjà fait », a
 lignes concernées et la marche à suivre ci-dessus. Il suffit d'abandonner le dépôt pour ne
 rien écrire.
 
+Un export de la liste et un modèle de bloc ou d'ensemble portent leur date de création, dans
+une feuille cachée. Si l'on redépose un fichier ancien, un champ modifié dans Nomentrace
+depuis cette date n'est pas coché d'office : la valeur du fichier est l'ancienne, et
+l'accepter déferait la modification. La carte du composant le signale, et la valeur actuelle
+porte la date de sa modification. On peut tout de même cocher le champ. La ligne de total en
+bas d'un export est ignorée.
+
 La consigne dépend du projet : la recopier après avoir ajouté un bloc, une valeur de liste
 ou une caractéristique. Mieux vaut convertir un premier extrait d'une vingtaine de lignes,
 le relire dans l'écran de revue, puis le fichier entier.
