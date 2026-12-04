@@ -16,7 +16,7 @@ from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from backend import db
-from backend.services import attributs, listes, parametres
+from backend.services import attributs, composants, listes, parametres
 from backend.services.import_colonnes import (
     ALIAS_ENTETES,
     COLONNE_ENSEMBLE,
@@ -191,6 +191,13 @@ def _reference(champ: str, texte: str, ctx: Contexte) -> tuple[Any, str | None, 
         nouveau = code_ensemble(texte)
         return nouveau, None, {"type": "ensemble", "code": nouveau, "nom": texte}
     code = ctx.listes.get(champ, {}).get(_cle(texte))
+    # Un statut calculé, ou le mode d'appro qu'affiche un composant hors achat (fichier repris
+    # d'un export), vaut « automatique » : jamais une nouvelle valeur de liste.
+    if champ == "statut_appro" and (
+        code in composants.STATUTS_APPRO_CALCULES
+        or (code is None and _cle(texte) in ctx.listes.get("mode_appro", {}))
+    ):
+        return composants.STATUT_APPRO_AUTOMATIQUE, None, None
     if code:
         return code, None, None
     nouveau = listes.code_depuis_libelle(texte)

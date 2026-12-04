@@ -7,7 +7,7 @@ import { PREFIXE, attribut, attributsActifs, champAttribut, formatAttribut, titr
 import { formatNombre, libelle, lireNombre } from "../format.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { afficherErreur, afficherInformation, el, masquerErreur } from "../ui.js";
-import { BASES_PRIX, valeursListe } from "../valeurs.js";
+import { BASES_PRIX, choixStatutAppro, valeursListe } from "../valeurs.js";
 
 const INCHANGE = "";
 const EFFACER = "__effacer__";
@@ -157,7 +157,7 @@ function piedLot({ formulaire, lireCorps, envoyer, texteAppliquer, texteFait, no
 export function ouvrirModificationLot({ ids, fournisseurs, surApplique }) {
   const champs = {
     mode_appro: choix("mode_appro", valeursListe("mode_appro"), false),
-    statut_appro: choix("statut_appro", valeursListe("statut_appro"), false),
+    statut_appro: choix("statut_appro", choixStatutAppro(), false),
     statut_choix: choix("statut_choix", valeursListe("statut_choix"), true),
     criticite: choix("criticite", valeursListe("criticite"), true),
     fournisseur_nom: choix("fournisseur_nom", fournisseurs.map((f) => [f.nom, f.nom]), true),

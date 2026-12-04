@@ -559,7 +559,7 @@ def test_contributeur_cree_seulement_dans_ses_blocs(contributeur: TestClient) ->
 def test_modification_en_masse_limitee_aux_blocs(contributeur: TestClient) -> None:
     corps = {
         "ids": ["ESSAI-IHM-001", "ESSAI-ALI-003"],
-        "modifications": {"statut_appro": "Devis demande"},
+        "modifications": {"statut_appro": "Hors perimetre"},
         "simuler": False,
     }
     recap = contributeur.post("/api/composants/lot/modification", json=corps).json()
@@ -568,16 +568,16 @@ def test_modification_en_masse_limitee_aux_blocs(contributeur: TestClient) -> No
     assert [r["id"] for r in recap["refuses"]] == ["ESSAI-ALI-003"]
     assert "ALI" in recap["refuses"][0]["raison"]
     fiche = contributeur.get("/api/composants/ESSAI-IHM-001").json()["composant"]
-    assert fiche["statut_appro"] == "Non lance"
+    assert fiche["statut_appro_saisi"] == "Non lance"
 
     corps["ids"] = ["ESSAI-IHM-001"]
     assert contributeur.post("/api/composants/lot/modification", json=corps).json()["applique"]
     fiche = contributeur.get("/api/composants/ESSAI-IHM-001").json()["composant"]
-    assert fiche["statut_appro"] == "Devis demande"
+    assert fiche["statut_appro"] == "Hors perimetre"
 
 
 def test_lecteur_ne_modifie_pas_en_masse(lecteur: TestClient) -> None:
-    corps = {"ids": ["ESSAI-IHM-001"], "modifications": {"statut_appro": "Devis demande"}}
+    corps = {"ids": ["ESSAI-IHM-001"], "modifications": {"statut_appro": "Hors perimetre"}}
     assert lecteur.post("/api/composants/lot/modification", json=corps).status_code == 403
 
 

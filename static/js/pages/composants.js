@@ -9,7 +9,7 @@ import { fermerPanneau } from "../panneau.js";
 import { remplacerRoute } from "../router.js";
 import { aPermission, ecritBloc, peutEcrire } from "../session.js";
 import { afficherErreur, classeBloc, el, enregistrerFichier, lienProduit, masquerErreur, rangsBlocs } from "../ui.js";
-import { valeursListe } from "../valeurs.js";
+import { choixStatutAppro, statutApproSaisi, valeursListe } from "../valeurs.js";
 import { ouvrirCreation } from "./composants_creation.js";
 import { ouvrirFiche } from "./composants_fiche.js";
 import { ouvrirAffectationLot, ouvrirModificationLot } from "./composants_lot.js";
@@ -67,9 +67,9 @@ const COLONNES = [
   { cle: "pu_releve", titre: "PU relevé", classe: "nombre", rendu: cellulePuReleve, edition: { champ: "pu_releve", type: "prix" } },
   { cle: "pu_ht", titre: "PU HT", tri: "pu_ht", classe: "nombre", rendu: (c) => formatMontant(c.pu_ht) },
   { cle: "total_ht", titre: "Total HT", tri: "total_ht", classe: "nombre fort", rendu: (c) => formatMontant(c.total_ht) },
-  { cle: "statut_choix", titre: "Statut choix", tri: "statut_choix", rendu: (c) => libelle(c.statut_choix) || "—", edition: { champ: "statut_choix", type: "choix", vide: true, options: (courante) => valeursListe("statut_choix", { valeurCourante: courante }) } },
-  { cle: "statut_appro", titre: "Statut appro", tri: "statut_appro", rendu: (c) => libelle(c.statut_appro), edition: { champ: "statut_appro", type: "choix", vide: false, options: (courante) => valeursListe("statut_appro", { valeurCourante: courante }) } },
-  { cle: "criticite", titre: "Criticité", tri: "criticite", rendu: (c) => libelle(c.criticite) || "—", edition: { champ: "criticite", type: "choix", vide: true, options: (courante) => valeursListe("criticite", { valeurCourante: courante }) } },
+  { cle: "statut_choix", titre: "Statut choix", tri: "statut_choix", rendu: (c) => libelle(c.statut_choix) || "—", edition: { champ: "statut_choix", type: "choix", vide: true, options: (c) => valeursListe("statut_choix", { valeurCourante: c.statut_choix }) } },
+  { cle: "statut_appro", titre: "Statut appro", tri: "statut_appro", rendu: (c) => libelle(c.statut_appro), edition: { champ: "statut_appro", type: "choix", vide: false, saisie: statutApproSaisi, options: (c) => choixStatutAppro(c) } },
+  { cle: "criticite", titre: "Criticité", tri: "criticite", rendu: (c) => libelle(c.criticite) || "—", edition: { champ: "criticite", type: "choix", vide: true, options: (c) => valeursListe("criticite", { valeurCourante: c.criticite }) } },
   { cle: "avancement", titre: "Avancement", tri: "avancement", rendu: (c) => el("span", { class: `avancement avancement--${c.avancement.replace(/\s/g, "-").toLowerCase()}` }, libelle(c.avancement)) },
 ];
 

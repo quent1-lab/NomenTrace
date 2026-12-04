@@ -80,16 +80,20 @@ function construireEditeur(definition, composant) {
       },
     };
   }
-  const select = selectOptions(definition.options(composant[champ]), composant[champ], definition.vide);
+  // `saisie` : valeur saisie quand la cellule en affiche une autre (statut d'appro calculé).
+  const courante = definition.saisie ? definition.saisie(composant) : composant[champ];
+  const select = selectOptions(definition.options(composant), courante, definition.vide);
   return {
     racine: select,
     focus: select,
     lire: () => ({ modifs: { [champ]: select.value === "" ? null : select.value } }),
+    saisie: courante,
   };
 }
 
-function modifsUtiles(modifs, composant) {
-  return Object.fromEntries(Object.entries(modifs).filter(([cle, v]) => v !== composant[cle]));
+function modifsUtiles(modifs, composant, editeur) {
+  const actuelle = (cle) => ("saisie" in editeur ? editeur.saisie : composant[cle]);
+  return Object.fromEntries(Object.entries(modifs).filter(([cle, v]) => v !== actuelle(cle)));
 }
 
 /**
@@ -122,7 +126,7 @@ export function editerCellule(td, definition, composant, { enregistrer, terminer
       terminer(false);
       return;
     }
-    const modifs = modifsUtiles(lu.modifs, composant);
+    const modifs = modifsUtiles(lu.modifs, composant, editeur);
     if (Object.keys(modifs).length === 0) {
       restaurer();
       terminer(false);

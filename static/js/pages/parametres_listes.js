@@ -11,7 +11,7 @@ const LISTES = {
     titre: "Modes d'approvisionnement",
     aide: "Comment un composant est obtenu. Seul « Achat » entre dans le coût estimé et les commandes.",
   },
-  statut_appro: { titre: "Statuts d'appro", aide: "Suivi manuel de l'approvisionnement d'un composant." },
+  statut_appro: { titre: "Statuts d'appro", aide: "Les statuts marqués système se calculent depuis les devis, les commandes, les réceptions et le stock ; un composant hors achat affiche son mode d'appro. Les autres sont des choix manuels, qui priment sur le calcul." },
   statut_choix: { titre: "Statuts de choix", aide: "Degré de certitude sur le choix technique." },
   criticite: { titre: "Criticités", aide: "« Bloquant » alimente l'alerte des bloquants non commandés." },
   type_mouvement: {

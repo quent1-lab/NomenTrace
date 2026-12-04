@@ -300,6 +300,29 @@ def next_id(conn: sqlite3.Connection, bloc_code: str) -> str:
 
 CHAMPS_LISTES: tuple[str, ...] = ("mode_appro", "statut_appro", "statut_choix", "criticite")
 
+# Statuts d'appro calculés par v_composant (migration 037) : saisis, ils valent « automatique »
+# et sont enregistrés comme « Non lance ». Toute autre valeur de la liste est un choix manuel.
+STATUTS_APPRO_CALCULES: frozenset[str] = frozenset(
+    {
+        "Non lance",
+        "Devis demande",
+        "Devis recu",
+        "A commander",
+        "Commande",
+        "Recu partiel",
+        "Recu",
+        "Couvert stock",
+    }
+)
+STATUT_APPRO_AUTOMATIQUE = "Non lance"
+
+
+def normaliser_statut_appro(valeurs: dict[str, Any]) -> dict[str, Any]:
+    """Un statut d'appro calculé saisi devient « automatique » ; les autres restent tels quels."""
+    if valeurs.get("statut_appro") in STATUTS_APPRO_CALCULES:
+        return {**valeurs, "statut_appro": STATUT_APPRO_AUTOMATIQUE}
+    return valeurs
+
 
 def check_listes_saisies(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> None:
     """Chaque valeur de liste saisie doit exister et être active."""
@@ -331,6 +354,7 @@ def insert_composant(
 ) -> str:
     """Insère un composant avec un identifiant généré. À appeler dans une transaction."""
     ensure_bloc_ouvert(conn, valeurs["bloc_code"])
+    valeurs = normaliser_statut_appro(valeurs)
     saisie.verifier(valeurs)
     check_listes_saisies(conn, valeurs)
     fournisseurs.ensure_fournisseur(conn, valeurs.get("fournisseur_nom"))
@@ -468,6 +492,7 @@ def modifier_composant(
     Renvoie vrai si quelque chose a changé. Sert à la fiche et à la modification en masse.
     """
     identifiant = actuel["id"]
+    modifications = normaliser_statut_appro(modifications)
     # Une valeur désactivée déjà portée par le composant reste acceptée telle quelle.
     check_listes_saisies(
         conn, {k: v for k, v in modifications.items() if k in CHAMPS_LISTES and v != actuel[k]}

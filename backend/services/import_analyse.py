@@ -101,6 +101,9 @@ def _charger_etat(conn: sqlite3.Connection) -> EtatDepot:
 def identiques(champ: str, actuel: Any, propose: Any) -> bool:
     if actuel is None or propose is None:
         return actuel is None and propose is None
+    if champ == "statut_appro":
+        actuel = composants.normaliser_statut_appro({champ: actuel})[champ]
+        propose = composants.normaliser_statut_appro({champ: propose})[champ]
     if champ == "pu_releve":
         return abs(float(actuel) - float(propose)) < TOLERANCE_MONTANT
     if champ == "taux_tva":

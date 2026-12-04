@@ -13,7 +13,7 @@ import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { lienRoute, naviguer } from "../router.js";
 import { aPermission, ecritBloc, estAdmin } from "../session.js";
 import { afficherErreur, el, largeur, lienExterne, masquerErreur } from "../ui.js";
-import { BASES_PRIX, valeursListe } from "../valeurs.js";
+import { BASES_PRIX, choixStatutAppro, statutApproSaisi, valeursListe } from "../valeurs.js";
 import { champFournisseur, lienFournisseur, statutsFournisseurs } from "./fournisseurs_commun.js";
 
 const DESCRIPTION_MODIF = {
@@ -345,7 +345,7 @@ function formulaireModif(c, valeursAttributs, fournisseurs, { surEnregistre, sur
     ligneChamp("Base du prix", base),
     ligneChamp("Taux de TVA (%)", champNombre("taux_tva", c.taux_tva * 100, 1)),
     ligneChamp("Statut choix", champChoix("statut_choix", valeursListe("statut_choix", { valeurCourante: c.statut_choix }), c.statut_choix, { vide: "—" })),
-    ligneChamp("Statut appro", champChoix("statut_appro", valeursListe("statut_appro", { valeurCourante: c.statut_appro }), c.statut_appro)),
+    ligneChamp("Statut appro", champChoix("statut_appro", choixStatutAppro(c), statutApproSaisi(c)), { aide: "Automatique : suit les devis, les commandes, les réceptions et le stock. Une autre valeur prime sur le calcul." }),
     ligneChamp("Criticité", champChoix("criticite", valeursListe("criticite", { valeurCourante: c.criticite }), c.criticite, { vide: "—" })),
     ligneChamp("Origine exigence", champTexte("origine_exigence", c.origine_exigence)),
     ligneChamp("Note technique", champZone("note_technique", c.note_technique)),
@@ -372,7 +372,8 @@ function formulaireModif(c, valeursAttributs, fournisseurs, { surEnregistre, sur
     }
     try {
       lu.valeurs.fournisseur_nom = await choixFournisseur.resoudre();
-      const modifs = Object.fromEntries(Object.entries(lu.valeurs).filter(([cle, v]) => v !== c[cle]));
+      const saisis = { ...c, statut_appro: statutApproSaisi(c) };
+      const modifs = Object.fromEntries(Object.entries(lu.valeurs).filter(([cle, v]) => v !== saisis[cle]));
       if (Object.keys(attributs).length) modifs.attributs = attributs;
       if (Object.keys(modifs).length === 0) return surAnnule();
       // Date lue à l'ouverture : si quelqu'un a modifié le composant depuis, le serveur refuse.

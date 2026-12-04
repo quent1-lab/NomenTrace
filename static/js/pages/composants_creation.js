@@ -16,7 +16,7 @@ import { champFournisseur } from "./fournisseurs_commun.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { ecritBloc } from "../session.js";
 import { afficherErreur, el, idComposantSaisie, masquerErreur } from "../ui.js";
-import { BASES_PRIX, valeursListe } from "../valeurs.js";
+import { BASES_PRIX, STATUT_APPRO_AUTOMATIQUE, choixStatutAppro, valeursListe } from "../valeurs.js";
 
 const DESCRIPTION = {
   bloc_code: "choix",
@@ -376,7 +376,7 @@ export async function ouvrirCreation(options) {
       : null,
     el("fieldset", {}, el("legend", {}, "Suivi"),
       ligneChamp("Statut choix", champChoix("statut_choix", valeursListe("statut_choix"), m.statut_choix ?? null, { vide: "—" })),
-      ligneChamp("Statut appro", champChoix("statut_appro", valeursListe("statut_appro"), "Non lance")),
+      ligneChamp("Statut appro", champChoix("statut_appro", choixStatutAppro(), STATUT_APPRO_AUTOMATIQUE)),
       ligneChamp("Criticité", champChoix("criticite", valeursListe("criticite"), m.criticite ?? null, { vide: "—" })),
       ligneChamp("Origine exigence", champTexte("origine_exigence", m.origine_exigence)),
       ligneChamp("Note technique", champZone("note_technique", m.note_technique)),

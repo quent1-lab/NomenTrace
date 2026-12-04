@@ -169,7 +169,10 @@ OUTILS: tuple[Outil, ...] = (
     Outil(
         "update_composant",
         "Modifie les champs fournis d'un composant. Passer `modifie_le`"
-        " lu juste avant pour refuser d'écraser une modification concurrente.",
+        " lu juste avant pour refuser d'écraser une modification concurrente."
+        " Le statut d'appro se calcule (devis, commandes, réceptions, stock) : ne le"
+        " saisir que pour une valeur manuelle (hors périmètre, abandonné…), « Non lance »"
+        " pour revenir au calcul.",
         "PATCH",
         "/api/composants/{identifiant}",
     ),

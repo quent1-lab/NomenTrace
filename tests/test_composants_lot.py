@@ -47,7 +47,8 @@ def test_filtre_et_colonne_cree_par(client_essai: TestClient) -> None:
 
 
 def test_apercu_ne_modifie_rien(client_essai: TestClient) -> None:
-    recap = _modifier(client_essai, TROIS, modifications={"statut_appro": "Devis demande"}).json()
+    avant = _fiche(client_essai, "ESSAI-ALI-003")["statut_appro"]
+    recap = _modifier(client_essai, TROIS, modifications={"statut_appro": "Hors perimetre"}).json()
 
     assert recap["changent"] == TROIS
     assert recap["a_jour"] == [] and recap["refuses"] == []
@@ -56,23 +57,23 @@ def test_apercu_ne_modifie_rien(client_essai: TestClient) -> None:
     assert recap["detail"][0] == {
         "id": "ESSAI-ALI-003",
         "champ": "statut_appro",
-        "avant": "Non lance",
-        "apres": "Devis demande",
+        "avant": avant,
+        "apres": "Hors perimetre",
     }
-    assert _fiche(client_essai, "ESSAI-ALI-003")["statut_appro"] == "Non lance"
+    assert _fiche(client_essai, "ESSAI-ALI-003")["statut_appro"] == avant
 
 
 def test_appliquer_ecrit_et_journalise(client_essai: TestClient) -> None:
-    client_essai.patch("/api/composants/ESSAI-ALI-004", json={"statut_appro": "Devis demande"})
+    client_essai.patch("/api/composants/ESSAI-ALI-004", json={"statut_appro": "Hors perimetre"})
 
     recap = _modifier(
-        client_essai, TROIS, simuler=False, modifications={"statut_appro": "Devis demande"}
+        client_essai, TROIS, simuler=False, modifications={"statut_appro": "Hors perimetre"}
     ).json()
 
     assert recap["applique"] is True
     assert recap["changent"] == ["ESSAI-ALI-003", "ESSAI-ALI-005"]
     assert recap["a_jour"] == ["ESSAI-ALI-004"]
-    assert {_fiche(client_essai, i)["statut_appro"] for i in TROIS} == {"Devis demande"}
+    assert {_fiche(client_essai, i)["statut_appro"] for i in TROIS} == {"Hors perimetre"}
     journal = client_essai.get(
         "/api/journal", params={"table_cible": "composant", "cle_cible": "ESSAI-ALI-005"}
     ).json()
