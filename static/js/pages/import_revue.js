@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { PREFIXE, attribut, chargerAttributs, formatAttribut, titreAttribut } from "../attributs.js";
 import { formatDate, formatMontant, formatNombre, formatPourcent, libelle } from "../format.js";
 import { lienRoute, naviguer } from "../router.js";
-import { afficherAvertissements, afficherErreur, el, idComposantSaisie, masquerErreur } from "../ui.js";
+import { afficherAvertissements, afficherErreur, afficherInformation, el, idComposantSaisie, masquerErreur } from "../ui.js";
 import { resumeCategories } from "./imports.js";
 
 const CHAMPS = {
@@ -334,8 +334,10 @@ async function appliquer() {
   try {
     const resultat = await api.appliquerImport(etat.numero, etat.decisions);
     masquerErreur();
-    const bilan = [`${resultat.appliquees} proposition(s) appliquée(s)${resultat.crees.length ? `, dont ${resultat.crees.length} composant(s) créé(s) : ${resultat.crees.join(", ")}` : ""}.`];
-    afficherAvertissements([...bilan, ...resultat.refus.map((r) => `Refusée : ${r}`)]);
+    const bilan = `${resultat.appliquees} proposition(s) appliquée(s)${resultat.crees.length ? `, dont ${resultat.crees.length} composant(s) créé(s) : ${resultat.crees.join(", ")}` : ""}.`;
+    // Réussite en vert ; l'orange ne sert que s'il reste des propositions refusées.
+    if (resultat.refus.length) afficherAvertissements([bilan, ...resultat.refus.map((r) => `Refusée : ${r}`)]);
+    else afficherInformation(bilan);
     await charger();
   } catch (erreur) {
     afficherErreur(erreur);
