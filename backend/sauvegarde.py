@@ -4,8 +4,8 @@
     python -m backend.sauvegarde restaurer FICHIER.zip [--sans-documents] [--projet CODE]
 
 `archive` écrit l'archive complète du serveur : base commune (comptes et registre des
-projets), puis base et documents, corbeille comprise, de chaque projet inscrit. C'est ce
-que la sauvegarde nocturne chiffre et envoie hors du serveur
+projets), puis base, documents (corbeille comprise) et instantanés de jalon de chaque projet
+inscrit. C'est ce que la sauvegarde nocturne chiffre et envoie hors du serveur
 (deploiement/sauvegarde_distante.sh). `restaurer` remet une telle archive en place,
 application arrêtée ; une archive d'un seul projet (format d'avant la phase 15a-2) va au
 projet de l'instance, ou à celui de `--projet`. Les deux commandes s'exécutent avec les
