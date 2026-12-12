@@ -15,6 +15,13 @@ jalon. La copie se fait par l'API de sauvegarde de sqlite3 dans un fichier tempo
 Le jalon de la base vivante reçoit l'horodatage réel de la prise, la version du schéma et la
 synthèse (v_pilotage et v_planning de la copie, pleine précision, en JSON). Une fois pris, la
 date du jalon ne change plus (`planning.patch`) et la demande ne s'annule plus.
+
+Consultation (`ouvrir`) : l'adresse `/p/<code>/j/<id>/api/…` sert les routes de lecture sur
+l'instantané, ouvert en `immutable=1` (`db.connect_lecture`). Un instantané d'un schéma plus
+ancien que le code n'est jamais modifié : il est recopié puis migré par les mêmes migrations
+que la base vivante dans `jalons/cache/<id>_<schéma>.db` (fichier temporaire renommé, une
+migration à la fois par jalon), date de référence remise au jour de la prise ; la copie se
+régénère à volonté.
 """
 
 import json
@@ -28,9 +35,9 @@ from datetime import date, datetime
 from pathlib import Path
 
 from backend import db
-from backend.erreurs import Conflit, Introuvable
+from backend.erreurs import Conflit, ErreurMetier, Introuvable
 from backend.services import budgets, journal, sauvegardes
-from backend.services.projets import EmplacementsProjet
+from backend.services.projets import EmplacementsInstantane, EmplacementsProjet
 
 journal_log = logging.getLogger(__name__)
 
@@ -39,6 +46,9 @@ AUTEUR_AUTOMATIQUE = "Nomentrace (prise automatique)"
 # Une prise à la fois dans le processus : la demande d'un administrateur et le contrôle du
 # jour ne copient pas deux fois le même jalon.
 _verrou = threading.Lock()
+# Copie de travail migrée : une seule migration à la fois par fichier produit.
+_verrous_copie: dict[Path, threading.Lock] = {}
+_verrou_registre = threading.Lock()
 
 
 def chemin_instantane(emp: EmplacementsProjet, jalon_id: str) -> Path:
@@ -226,3 +236,77 @@ def prendre_dus(
         if propre:
             conn.close()
     return pris
+
+
+# --- Consultation en lecture seule ----------------------------------------------------------
+
+
+def ouvrir(emp: EmplacementsProjet, jalon_id: str) -> EmplacementsInstantane:
+    """Emplacements de l'instantané d'un jalon, prêt à lire au schéma du code.
+
+    Introuvable si le jalon n'a pas d'instantané pris ; 409 si l'instantané vient d'une version
+    plus récente de Nomentrace.
+    """
+    fichier = chemin_instantane(emp, jalon_id)
+    conn = db.connect(emp.base, creer=False)
+    try:
+        jalon = _jalon(conn, jalon_id)
+    finally:
+        conn.close()
+    if jalon["instantane_le"] is None or not fichier.exists():
+        raise Introuvable(f"Le jalon « {jalon_id} » n'a pas d'instantané.")
+    base = _a_jour(fichier, jalon["instantane_le"][:10])
+    return EmplacementsInstantane(emp.code, base, emp.echange, jalon_id, emp.jalons)
+
+
+def _a_jour(fichier: Path, jour: str) -> Path:
+    """L'instantané lui-même s'il est au schéma du code, sinon sa copie de travail migrée."""
+    lecture = db.connect_lecture(fichier)
+    try:
+        version = db.get_version_schema(lecture)
+    finally:
+        lecture.close()
+    derniere = max((numero for numero, _ in db.list_migrations()), default=0)
+    if version > derniere:
+        raise ErreurMetier(
+            f"Cet instantané a été pris au schéma {version}, plus récent que cette version de"
+            f" Nomentrace (schéma {derniere}) : il se lira après la mise à jour.",
+            409,
+        )
+    if version == derniere:
+        return fichier
+    copie = fichier.parent / "cache" / f"{fichier.stem}_{derniere:03d}.db"
+    with _verrou_registre:
+        verrou = _verrous_copie.setdefault(copie, threading.Lock())
+    with verrou:
+        if not copie.exists():
+            _migrer(fichier, copie, jour)
+    return copie
+
+
+def _migrer(fichier: Path, copie: Path, jour: str) -> None:
+    """Recopie l'instantané, le migre et le range en lecture seule ; l'original reste intact."""
+    copie.parent.mkdir(parents=True, exist_ok=True)
+    temporaire = copie.with_name(f".{copie.name}.tmp")
+    temporaire.unlink(missing_ok=True)
+    source = db.connect_lecture(fichier)
+    cible = sqlite3.connect(temporaire, isolation_level=None)
+    try:
+        source.backup(cible)
+        source.close()
+        cible.execute("PRAGMA foreign_keys = ON")
+        db.apply_migrations(cible)
+        # Une base antérieure à la migration 041 reçoit sa date de référence à cette occasion.
+        cible.execute("UPDATE date_reference SET jour = ? WHERE id = 1", (jour,))
+        cible.execute("PRAGMA journal_mode = DELETE")
+    except sqlite3.Error:
+        cible.close()
+        temporaire.unlink(missing_ok=True)
+        journal_log.exception("Migration de l'instantané %s en échec", fichier)
+        raise
+    finally:
+        source.close()
+    cible.close()
+    os.replace(temporaire, copie)
+    os.chmod(copie, stat.S_IREAD)
+    journal_log.info("Copie de travail de l'instantané %s migrée : %s", fichier.name, copie)

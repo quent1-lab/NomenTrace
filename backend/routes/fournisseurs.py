@@ -20,7 +20,7 @@ ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 def read_fournisseurs(
     request: Request, emp: Emplacements, conn: Conn, comptes: ConnComptes, base: bool = False
 ) -> list[dict]:
-    if base:
+    if base and not emp.lecture_seule:
         # Organisme libre : noms de la base absents de la liste du projet.
         noms = fournisseurs_proposes.noms_de_la_base(
             conn, comptes, request.app.state.registre, emp.code

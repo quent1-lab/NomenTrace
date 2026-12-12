@@ -22,13 +22,56 @@ class Connexion(sqlite3.Connection):
     utilisateur: str | None = None
 
 
+# Instantanés de jalon (services/instantanes.py) : `jalons/<id>.db` à côté de la base du
+# projet, copies de travail migrées dans `jalons/cache/<id>_<schéma>.db`. Une telle base ne
+# s'ouvre jamais qu'en lecture.
+DOSSIER_INSTANTANES = "jalons"
+_MOTIF_INSTANTANE = re.compile(r"^JAL-\d+(_\d{3})?\.db$")
+
+
+def est_instantane(chemin: Path) -> bool:
+    """La base est un instantané de jalon ou sa copie de travail migrée."""
+    dossier = chemin.parent
+    rangee = dossier.name == DOSSIER_INSTANTANES or (
+        dossier.name == "cache" and dossier.parent.name == DOSSIER_INSTANTANES
+    )
+    return rangee and _MOTIF_INSTANTANE.match(chemin.name) is not None
+
+
+def connect_lecture(chemin: Path, utilisateur: str | None = None) -> Connexion:
+    """Ouvre un instantané : fichier immuable, aucune écriture possible.
+
+    `immutable=1` : SQLite ne pose aucun verrou et ne crée ni -wal ni -journal, ce qui convient
+    à un fichier que plus rien ne modifie. `query_only` refuse en plus toute écriture, même
+    dans une table temporaire.
+    """
+    if not chemin.exists():
+        raise FileNotFoundError(chemin)
+    conn = sqlite3.connect(
+        f"{chemin.resolve().as_uri()}?immutable=1",
+        isolation_level=None,
+        check_same_thread=False,
+        factory=Connexion,
+        uri=True,
+    )
+    conn.row_factory = sqlite3.Row
+    conn.utilisateur = utilisateur
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA query_only = ON")
+    return conn
+
+
 def connect(chemin: Path, utilisateur: str | None = None, *, creer: bool = True) -> Connexion:
     """Ouvre une connexion en mode autocommit, clés étrangères actives et journal WAL.
 
     Les transactions sont ouvertes explicitement avec `transaction()`. Une écriture
     concurrente attend jusqu'à 5 s que la base se libère avant d'échouer. Sans `creer`, la
     base doit exister : une requête n'ouvre jamais une base vide à la place d'un projet.
+    Un instantané de jalon est toujours ouvert en lecture seule (`connect_lecture`), quel que
+    soit le service qui l'ouvre.
     """
+    if est_instantane(chemin):
+        return connect_lecture(chemin, utilisateur)
     if creer:
         chemin.parent.mkdir(parents=True, exist_ok=True)
         cible = str(chemin)

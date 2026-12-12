@@ -10,6 +10,10 @@ l'instance, ce qui garde valables les onglets ouverts et le contrôle de santé.
 
 Les pages communes, `/` (accueil), `/d/<code>/` (dossier) et `/o/<code>/` (organisme), sont
 une seule page, `accueil.html`, qui lit son adresse ; leur existence est vérifiée par l'API.
+
+L'instantané d'un jalon se lit sous `/p/<code>/j/<jalon>/api/…` (PLA-02) : le préfixe entier
+est retiré, le jalon posé dans `request.state.instantane`. Seules les lectures (GET, HEAD) y
+passent, refusées ici avant toute autre couche ; l'assistant IA (`/api/mcp`) y est introuvable.
 """
 
 import json
@@ -22,6 +26,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 MOTIF_CODE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 
 PREFIXE = "/p/"
+# Instantané d'un jalon : /p/<code>/j/<jalon>/api/…
+PREFIXE_INSTANTANE = "j/"
+MOTIF_JALON = re.compile(r"JAL-\d{1,9}")
+METHODES_LECTURE: frozenset[str] = frozenset({"GET", "HEAD"})
 PREFIXES_COMMUNS: tuple[str, ...] = ("/d/", "/o/")
 PAGE_ACCUEIL = "/accueil.html"
 
@@ -65,7 +73,27 @@ class AiguillageProjet:
         if not barre:
             await _redirection(send, f"{PREFIXE}{code}/")
             return
+        if reste.startswith(PREFIXE_INSTANTANE):
+            await self._instantane(scope, receive, send, code, reste)
+            return
         await self.app(_avec_projet(scope, "/" + reste, code), receive, send)
+
+    async def _instantane(
+        self, scope: Scope, receive: Receive, send: Send, code: str, reste: str
+    ) -> None:
+        """Lecture d'un instantané : l'API seule, sans l'assistant IA, en GET seulement."""
+        jalon, _, suite = reste[len(PREFIXE_INSTANTANE) :].partition("/")
+        mcp = suite == "api/mcp" or suite.startswith("api/mcp/")
+        if not MOTIF_JALON.fullmatch(jalon) or not suite.startswith("api/") or mcp:
+            await _introuvable(send, "Adresse introuvable dans un instantané.")
+            return
+        if scope["method"] not in METHODES_LECTURE:
+            await _refus(send, "Un instantané se consulte en lecture seule.")
+            return
+        prefixe = f"{PREFIXE}{code}/{PREFIXE_INSTANTANE}{jalon}"
+        nouvelle = _avec_projet(scope, "/" + suite, code, prefixe)
+        nouvelle["state"]["instantane"] = jalon
+        await self.app(nouvelle, receive, send)
 
     async def _page_commune(self, scope: Scope, receive: Receive, send: Send, chemin: str) -> None:
         """Accueil, dossier ou organisme : la même page, servie pour un code bien formé."""
@@ -80,12 +108,12 @@ class AiguillageProjet:
         await self.app(_avec_projet(scope, PAGE_ACCUEIL, self.defaut), receive, send)
 
 
-def _avec_projet(scope: Scope, chemin: str, code: str) -> Scope:
+def _avec_projet(scope: Scope, chemin: str, code: str, retire: str | None = None) -> Scope:
     """Copie de la portée avec le chemin sans préfixe et le projet dans l'état de la requête."""
     nouvelle = dict(scope)
     if chemin != scope["path"]:
         nouvelle["path"] = chemin
-        prefixe = f"{PREFIXE}{code}".encode()
+        prefixe = (retire or f"{PREFIXE}{code}").encode()
         brut: bytes = scope.get("raw_path") or b""
         nouvelle["raw_path"] = brut[len(prefixe) :] if brut.startswith(prefixe) else chemin.encode()
     etat = dict(scope.get("state") or {})
@@ -106,11 +134,19 @@ async def _redirection(send: Send, adresse: str) -> None:
 
 
 async def _introuvable(send: Send, message: str = "Projet introuvable.") -> None:
+    await _erreur(send, 404, message)
+
+
+async def _refus(send: Send, message: str) -> None:
+    await _erreur(send, 403, message)
+
+
+async def _erreur(send: Send, statut: int, message: str) -> None:
     corps = json.dumps({"erreur": message}, ensure_ascii=False).encode()
     await send(
         {
             "type": "http.response.start",
-            "status": 404,
+            "status": statut,
             "headers": [
                 (b"content-type", b"application/json; charset=utf-8"),
                 (b"content-length", str(len(corps)).encode()),

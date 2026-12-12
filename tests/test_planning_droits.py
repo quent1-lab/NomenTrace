@@ -11,7 +11,7 @@ from tests.test_comptes import (  # noqa: F401 - fixtures du mode connecté
     creer_compte,
     scrypt_rapide,
 )
-from tests.test_instantanes import FUTUR, _jalon
+from tests.test_instantanes import FUTUR, PASSE, _jalon
 from tests.test_planning import _cree, _lot, _planning, _tache
 
 
@@ -80,3 +80,18 @@ def test_reserve_a_l_administrateur(app: FastAPI) -> None:  # noqa: F811
     # Les champs de l'instantané ne passent pas par la modification ordinaire.
     reponse = plan.patch(f"/api/planning/jalons/{jalon}", json={"instantane": 0})
     assert reponse.status_code == 422
+
+
+def test_instantane_ne_recopie_pas_les_comptes(app: FastAPI) -> None:  # noqa: F811
+    """Lire le planning d'un instantané en mode connecté n'y recopie pas les comptes (PLA-02)."""
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    admin = connecter(app, "admin@ecole.test")
+    _planning(admin)
+    jalon = _jalon(admin, PASSE)
+    assert admin.post(f"/api/planning/jalons/{jalon}/instantane").status_code == 200
+    creer_compte(app, "nouveau@ecole.test", "lecteur")
+    code = app.state.code_projet
+    reponse = admin.get(f"/p/{code}/j/{jalon}/api/planning")
+    assert reponse.status_code == 200, reponse.text
+    assert [m["nom"] for m in reponse.json()["membres"]] == ["admin"]
+    assert "nouveau" in [m["nom"] for m in _planning(admin)["membres"]]

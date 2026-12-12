@@ -9,7 +9,7 @@ from fastapi import Depends, Request
 
 from backend import db
 from backend.erreurs import ErreurMetier, Introuvable
-from backend.services import authentification, comptes, droits, mcp_outils
+from backend.services import authentification, comptes, droits, instantanes, mcp_outils
 from backend.services.droits import Utilisateur
 from backend.services.export_excel import PlanificateurExport
 from backend.services.mcp import CLE_PORTEE
@@ -49,6 +49,18 @@ ROUTES_ORGANISME: tuple[str, ...] = (
 )
 
 
+# Routes sans objet dans l'instantané d'un jalon : elles liraient des données vivantes hors de
+# la base du projet (sauvegardes, dépôts d'import, catalogue des autres projets, comptes) ou
+# ouvriraient l'assistant IA, réservé à l'état vivant.
+ROUTES_HORS_INSTANTANE: tuple[str, ...] = (
+    "/api/mcp",
+    "/api/sauvegardes",
+    "/api/imports",
+    "/api/composants/catalogue",
+    "/api/utilisateurs",
+)
+
+
 def _route_de_reference(request: Request, code: str) -> bool:
     chemin = request.scope["path"]
     if code.startswith("org-"):
@@ -70,6 +82,12 @@ def get_emplacements(request: Request) -> EmplacementsProjet:
             " démarrage. Voir le journal du serveur.",
             503,
         )
+    jalon = getattr(request.state, "instantane", None)
+    if jalon is not None:
+        # Adresse /p/<code>/j/<jalon>/ : la base de l'instantané, ouverte en lecture seule.
+        if code in registre.references or request.scope["path"].startswith(ROUTES_HORS_INSTANTANE):
+            raise Introuvable("Cette page n'existe pas dans un instantané.")
+        return instantanes.ouvrir(emp, jalon)
     return emp
 
 

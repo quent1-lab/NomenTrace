@@ -57,11 +57,13 @@ def read_planning(
     conn: Conn,
     comptes_conn: ConnComptes,
     projet: Projet,
+    emp: Emplacements,
     utilisateur: Connecte,
     jour: date | None = None,
 ) -> dict:
-    """Planning calculé au jour donné (aujourd'hui par défaut) ; les membres suivent les comptes."""
-    if not utilisateur.local:
+    """Planning calculé au jour donné (date de référence par défaut) ; les membres suivent les
+    comptes, sauf dans un instantané, qui garde ceux du jour de la prise."""
+    if not utilisateur.local and not emp.lecture_seule:
         liste = [
             {"id": u["id"], "nom": u["nom"]}
             for u in comptes.list_utilisateurs(comptes_conn, projet)

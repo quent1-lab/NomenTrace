@@ -77,6 +77,53 @@ class EmplacementsProjet:
     def sauvegardes(self) -> Path:
         return self.echange / "sauvegardes"
 
+    @property
+    def lecture_seule(self) -> bool:
+        """Vrai pour l'instantané d'un jalon, consulté sans jamais y écrire."""
+        return False
+
+
+@dataclass(frozen=True)
+class EmplacementsInstantane(EmplacementsProjet):
+    """Instantané d'un jalon servi en lecture seule (PLA-02).
+
+    `base` est le fichier de l'instantané, ou sa copie de travail migrée. Les documents joints
+    restent ceux du projet (l'instantané n'en garde que les fiches). Les fichiers produits à la
+    demande (modèles, exports) vont dans un dossier de travail propre au jalon, jamais dans les
+    dossiers du projet vivant ; sauvegardes et dépôts d'import y sont vides.
+    """
+
+    jalon_id: str = ""
+    dossier_jalons: Path = Path()
+
+    @property
+    def jalons(self) -> Path:
+        return self.dossier_jalons
+
+    @property
+    def travail(self) -> Path:
+        return self.dossier_jalons / "cache" / self.jalon_id
+
+    @property
+    def exports(self) -> Path:
+        return self.travail / "exports"
+
+    @property
+    def imports(self) -> Path:
+        return self.travail / "imports"
+
+    @property
+    def modeles(self) -> Path:
+        return self.travail / "modeles"
+
+    @property
+    def sauvegardes(self) -> Path:
+        return self.travail / "sauvegardes"
+
+    @property
+    def lecture_seule(self) -> bool:
+        return True
+
 
 def emplacements(dossier_data: Path, dossier_echange: Path, code: str) -> EmplacementsProjet:
     """Emplacements d'un projet ; le code est vérifié avant de servir de nom de dossier."""
