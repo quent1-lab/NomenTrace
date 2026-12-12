@@ -18,7 +18,7 @@ import { afficherCompte, formulairePanneau } from "./elements.js";
 // Livré et Livré partiel se déduisent des réceptions : on ne les choisit pas.
 const STATUTS_CHOISIS = STATUTS_COMMANDE.filter((s) => !["Livre partiel", "Livre"].includes(s));
 
-export function adresseCommune(dossier, numero) {
+function adresseCommune(dossier, numero) {
   return `/d/${dossier}/#/communes/${numero}`;
 }
 

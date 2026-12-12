@@ -28,20 +28,6 @@ from backend.services import journal, sauvegardes
 journal_log = logging.getLogger(__name__)
 
 LISTES_IMPOSEES: tuple[str, ...] = ("mode_appro", "criticite", "type_mouvement", "type_frais")
-# Paramètres recopiés de la référence ; le nom du projet vient du dossier quand il en donne
-# un (reglages_imposes.nom_impose), sinon chaque projet choisit le sien.
-CLES_IMPOSEES: tuple[str, ...] = (
-    "taux_tva_defaut",
-    "champs_obligatoires",
-    "champs_obligatoires_portee",
-    "etablissement_nom",
-    "adresse_livraison",
-    "adresse_facturation",
-    "contact_achats_nom",
-    "contact_achats_mail",
-    "contact_achats_tel",
-    "taille_max_document_mo",
-)
 
 
 @dataclass(frozen=True)

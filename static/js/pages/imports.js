@@ -7,7 +7,7 @@ import { lienRoute, naviguer } from "../router.js";
 import { modeLocal, peutEcrire } from "../session.js";
 import { afficherErreur, afficherInformation, el, masquerErreur, suiviEnvoi } from "../ui.js";
 
-export const LIBELLES_CATEGORIES = {
+const LIBELLES_CATEGORIES = {
   NOUVELLE_ENTITE: "entité(s) à créer",
   MODIFIE: "modifié(s)",
   DOUBLON: "doublon(s)",

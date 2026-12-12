@@ -7,7 +7,7 @@
 
 import { api } from "../api.js";
 import { formatDate } from "../format.js";
-import { lienRoute, remplacerRoute } from "../router.js";
+import { remplacerRoute } from "../router.js";
 import { aPermission, nomEquipe, nomProjet, peutEcrire } from "../session.js";
 import { afficherErreur, couleurCss, el, masquerErreur } from "../ui.js";
 import { TAILLES, construireSvg, gabarit, telecharger } from "./planning_export.js";
@@ -897,8 +897,4 @@ export async function afficherPlanning(conteneur, parametres) {
   };
   window.addEventListener("resize", surRedimension);
   await recharger();
-}
-
-export function lienPlanning() {
-  return lienRoute("/planning");
 }

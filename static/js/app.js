@@ -1,7 +1,6 @@
 // Point d'entrée du front : en-tête, état de l'export, menu et routage.
 
 import { allerConnexion, api, surEcriture } from "./api.js";
-import { detruireGraphiques } from "./graphiques.js";
 import { installerMenu } from "./menu.js";
 import { fermerPanneau } from "./panneau.js";
 import { installerRecherche } from "./recherche.js";
@@ -98,7 +97,6 @@ function marquerMenu(chemin) {
 }
 
 async function afficherRoute({ chemin, parametres }) {
-  detruireGraphiques();
   fermerPanneau({ silencieux: true });
   const ficheFournisseur = typeReference() === "organisme" && chemin.startsWith("/fournisseurs/");
   if (dossierReference() && chemin !== "/parametres" && !ficheFournisseur) {

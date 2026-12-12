@@ -2,7 +2,7 @@
 // fournisseur ; une demande (devis « À demander ») est créée par fournisseur coché.
 
 import { api } from "../api.js";
-import { formatLots, formatMontant, formatNombre } from "../format.js";
+import { formatLots, formatMontant } from "../format.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { naviguer } from "../router.js";
 import { afficherErreur, el, idComposantSaisie, masquerErreur } from "../ui.js";

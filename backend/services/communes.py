@@ -89,10 +89,6 @@ def dossier_acheteur(conn: sqlite3.Connection, compte: Utilisateur, code: str) -
     return _dossier(conn, compte, code, ecriture=True)
 
 
-def dossier_lecteur(conn: sqlite3.Connection, compte: Utilisateur, code: str) -> dict:
-    return _dossier(conn, compte, code, ecriture=False)
-
-
 def contexte_documents(
     conn: sqlite3.Connection,
     registre: Registre,

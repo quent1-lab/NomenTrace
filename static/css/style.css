@@ -2225,18 +2225,6 @@ td.editable:hover {
   margin-top: var(--espace-4);
 }
 
-.formulaire--page {
-  max-width: 720px;
-  padding: var(--espace-4);
-  background: var(--couleur-surface);
-  border: 1px solid var(--couleur-bordure);
-  border-radius: var(--rayon);
-}
-
-.formulaire--page .ligne-champ {
-  grid-template-columns: 200px 1fr;
-}
-
 .table--parametres {
   width: 100%;
   background: var(--couleur-surface);

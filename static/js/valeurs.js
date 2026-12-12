@@ -61,7 +61,6 @@ export function sensImpose(typeMouvement) {
 }
 
 export const BASES_PRIX = ["HT", "TTC"];
-export const AVANCEMENTS = ["A commander", "Commande", "Recu", "Hors achat"];
 export const STATUTS_MONTAGE = ["Non commence", "En cours", "Monte", "Valide"];
 export const TYPES_COMMANDE = ["Commande", "Devis"];
 export const STATUTS_COMMANDE = [

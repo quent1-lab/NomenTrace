@@ -86,13 +86,3 @@ def verifier(conn: sqlite3.Connection, identifiant: str, touches: Iterable[str] 
         raise ErreurMetier(
             f"Champs obligatoires pour un composant{portee_texte} : {', '.join(vides.values())}."
         )
-
-
-def get_regles(conn: sqlite3.Connection) -> dict:
-    """Règles actuelles, pour l'interface : champs de base, attributs, portée."""
-    return {
-        "champs": champs_requis(conn),
-        "attributs": list(attributs_requis(conn)),
-        "portee": portee(conn),
-        "libelles": CHAMPS,
-    }

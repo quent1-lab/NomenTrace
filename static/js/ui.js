@@ -138,7 +138,7 @@ export function couleurCss(nomVariable) {
 }
 
 // Couleur fixe d'un bloc, selon son rang dans l'ordre des blocs (palette de 9 couleurs).
-export const NB_COULEURS_BLOC = 9;
+const NB_COULEURS_BLOC = 9;
 
 export function classeBloc(rang) {
   return `bloc-${(rang % NB_COULEURS_BLOC) + 1}`;
@@ -174,7 +174,7 @@ function iconeLienExterne() {
 // Lien vers une adresse web saisie par un utilisateur : seules http et https sont suivies,
 // et une adresse sans schéma (www.exemple.fr) s'ouvre en https. Tout autre schéma
 // (javascript:, data:…) reste du texte : un lien piégé ne s'exécute jamais.
-export function adresseWeb(adresse) {
+function adresseWeb(adresse) {
   const texte = String(adresse ?? "").trim();
   if (/^https?:\/\//i.test(texte)) return texte;
   if (!texte || /^[a-z][a-z0-9+.-]*:/i.test(texte)) return null;

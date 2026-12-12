@@ -14,8 +14,6 @@ from backend.erreurs import ErreurMetier
 from backend.services import parametres, reference
 from backend.services.projets import Registre
 
-SAISIES: tuple[str, ...] = ("HT", "TTC")
-
 
 def en_ht(ttc: float, taux: float) -> float:
     return ttc / (1 + taux)

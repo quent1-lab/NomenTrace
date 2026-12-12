@@ -33,9 +33,10 @@ export function formatMontant(valeur) {
   return texte === "" ? "" : `${texte}${ESPACE_FINE}€`;
 }
 
-// Coût estimé face au budget. L'API donne l'écart (coût − budget, positif = dépassement) ;
-// l'interface ne montre jamais ce signe. Là où la place le permet, le titre dit la
-// situation et le montant reste positif : « Marge restante 500 € » ou « Dépassement 185 € ».
+// Montant face au budget (estimation finale du projet ou d'un bloc, coût d'un ensemble). On
+// passe l'écart (montant − budget, positif = dépassement) ; l'interface ne montre jamais ce
+// signe. Là où la place le permet, le titre dit la situation et le montant reste positif :
+// « Marge restante 500 € » ou « Dépassement 185 € ».
 // Dans une colonne de tableau, au titre fixe, on affiche la marge signée (formatMarge).
 // Écart nul au centime près : ni marge ni dépassement, à surveiller.
 const CENTIME = 0.005;

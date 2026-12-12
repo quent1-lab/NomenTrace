@@ -5,7 +5,7 @@ import { formatDate, libelle } from "./format.js";
 import { lienRoute } from "./router.js";
 import { el } from "./ui.js";
 
-export const CATEGORIES = [
+const CATEGORIES = [
   ["modification", "Modifications"],
   ["achat", "Achats"],
   ["stock", "Stock"],

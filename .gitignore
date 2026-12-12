@@ -15,6 +15,7 @@ echange/imports/*
 echange/modeles/*
 echange/sauvegardes/*
 echange/documents/*
+echange/projets/
 !echange/*/.gitkeep
 
 # Fichiers temporaires Office (Excel ouvert)

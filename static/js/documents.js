@@ -6,7 +6,7 @@ import { lienRoute } from "./router.js";
 import { lireLimites, refusEnvoi } from "./envoi.js";
 import { afficherAvertissements, afficherErreur, afficherInformation, el, masquerErreur, suiviEnvoi } from "./ui.js";
 
-export const TYPES_DOCUMENT = [
+const TYPES_DOCUMENT = [
   "Devis",
   "Bon de commande",
   "Facture",

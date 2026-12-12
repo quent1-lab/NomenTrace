@@ -11,7 +11,7 @@ from datetime import date
 from typing import Any
 
 from backend import db
-from backend.erreurs import Conflit, ErreurMetier, Introuvable
+from backend.erreurs import ErreurMetier, Introuvable
 from backend.services import journal, planning, planning_lecture
 
 COLONNES_TACHE: frozenset[str] = frozenset(
@@ -280,11 +280,6 @@ def est_concerne(conn: sqlite3.Connection, identifiant: str, membre: str | None)
         (identifiant, membre, membre),
     )
     return ligne is not None
-
-
-def refuser_si_archivee(conn: sqlite3.Connection, identifiant: str) -> None:
-    if planning.lire(conn, "tache", identifiant, actif=False)["archive"]:
-        raise Conflit(f"Tâche « {identifiant} » est archivée.")
 
 
 def decaler_suivantes(conn: sqlite3.Connection, identifiant: str, jour: date) -> list[dict]:

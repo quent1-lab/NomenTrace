@@ -1,6 +1,6 @@
 // Routage par hash (#/chemin?parametres), sans rechargement de page.
 
-export function lireRoute() {
+function lireRoute() {
   const brut = window.location.hash.replace(/^#/, "") || "/";
   const [chemin, requete = ""] = brut.split("?");
   return { chemin: chemin || "/", parametres: new URLSearchParams(requete) };
