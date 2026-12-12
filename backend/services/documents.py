@@ -21,7 +21,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier, Introuvable
-from backend.services import commandes, composants, journal, parametres
+from backend.services import commandes, composants, corbeille, journal, parametres
 
 journal_log = logging.getLogger(__name__)
 
@@ -251,7 +251,13 @@ def get_fichier(conn: sqlite3.Connection, dossier: Path, identifiant: int) -> di
     """Chemin absolu du fichier, son nom d'origine et le mode d'ouverture."""
     document = get_document(conn, identifiant)
     chemin = (dossier / document["chemin"]).resolve()
-    if not chemin.is_relative_to(dossier.resolve()) or not chemin.is_file():
+    if not chemin.is_relative_to(dossier.resolve()):
+        chemin = None
+    elif not chemin.is_file():
+        # Fiche supprimée depuis (lue dans un instantané de jalon) : son fichier est à la
+        # corbeille, sous son empreinte.
+        chemin = corbeille.chercher(dossier, document["empreinte"])
+    if chemin is None:
         raise Introuvable(
             f"Le fichier de « {document['nom_origine']} » est absent du dossier des documents."
         )

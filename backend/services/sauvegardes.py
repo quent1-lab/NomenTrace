@@ -173,6 +173,9 @@ NOM_BASE_ARCHIVE: str = "nomentrace.db"
 NOM_COMPTES_ARCHIVE: str = "comptes.db"
 DOSSIER_DOCUMENTS_ARCHIVE: str = "documents"
 DOSSIER_PROJETS_ARCHIVE: str = "projets"
+# Instantanés de jalon, à côté de la base : `jalons/JAL-n.db` et `jalons/anciennes/`. Les
+# copies de travail (`jalons/cache/`) se régénèrent et ne voyagent pas.
+DOSSIER_INSTANTANES_ARCHIVE: str = db.DOSSIER_INSTANTANES
 FICHIERS_IGNORES: frozenset[str] = frozenset({".gitkeep"})
 
 
@@ -190,6 +193,23 @@ def _ajouter_documents(archive: zipfile.ZipFile, dossier_documents: Path, prefix
         if chemin.is_file() and chemin.name not in FICHIERS_IGNORES:
             relatif = chemin.relative_to(dossier_documents).as_posix()
             archive.write(chemin, f"{prefixe}/{relatif}")
+            nombre += 1
+    return nombre
+
+
+def _ajouter_instantanes(archive: zipfile.ZipFile, chemin_base: Path, prefixe: str) -> int:
+    """Ajoute les instantanés de jalon du projet sous `prefixe` ; renvoie leur nombre.
+
+    Un instantané n'est jamais ouvert en écriture (journal_mode=DELETE, lecture seule sur le
+    disque) : le fichier se copie tel quel.
+    """
+    dossier = chemin_base.parent / db.DOSSIER_INSTANTANES
+    nombre = 0
+    for sous_dossier in (dossier, dossier / "anciennes"):
+        if not sous_dossier.is_dir():
+            continue
+        for chemin in sorted(sous_dossier.glob("JAL-*.db")):
+            archive.write(chemin, f"{prefixe}/{chemin.relative_to(dossier).as_posix()}")
             nombre += 1
     return nombre
 
@@ -226,7 +246,8 @@ def _ajouter_base(archive: zipfile.ZipFile, source: Path, nom: str) -> None:
 
 
 def build_archive(chemin_base: Path, dossier_documents: Path) -> Path:
-    """Archive d'un projet dans un fichier temporaire : base et documents, à la racine.
+    """Archive d'un projet dans un fichier temporaire : base, documents et instantanés, à la
+    racine.
 
     C'est l'archive téléchargée depuis l'interface. Les bases sont copiées par l'API de
     sauvegarde de sqlite3, jamais en lisant le fichier ouvert. L'appelant la supprime.
@@ -236,6 +257,7 @@ def build_archive(chemin_base: Path, dossier_documents: Path) -> Path:
         with zipfile.ZipFile(zip_temporaire, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             _ajouter_base(archive, chemin_base, NOM_BASE_ARCHIVE)
             nombre = _ajouter_documents(archive, dossier_documents, DOSSIER_DOCUMENTS_ARCHIVE)
+            _ajouter_instantanes(archive, chemin_base, DOSSIER_INSTANTANES_ARCHIVE)
     except OSError, sqlite3.Error:
         journal_log.exception("Archive du projet impossible")
         zip_temporaire.unlink(missing_ok=True)
@@ -245,10 +267,12 @@ def build_archive(chemin_base: Path, dossier_documents: Path) -> Path:
 
 
 def build_archive_serveur(chemin_comptes: Path, projets: list[tuple[str, Path, Path]]) -> Path:
-    """Archive complète du serveur : base commune, puis base et documents de chaque projet.
+    """Archive complète du serveur : base commune, puis base, documents et instantanés de
+    chaque projet.
 
     `projets` donne, pour chaque projet, son code, sa base et son dossier de documents.
-    Disposition : comptes.db, projets/<code>/nomentrace.db, projets/<code>/documents/….
+    Disposition : comptes.db, projets/<code>/nomentrace.db, projets/<code>/documents/…,
+    projets/<code>/jalons/….
     """
     zip_temporaire = _zip_temporaire()
     try:
@@ -262,6 +286,7 @@ def build_archive_serveur(chemin_comptes: Path, projets: list[tuple[str, Path, P
                 nombre += _ajouter_documents(
                     archive, documents, f"{racine}/{DOSSIER_DOCUMENTS_ARCHIVE}"
                 )
+                _ajouter_instantanes(archive, base, f"{racine}/{DOSSIER_INSTANTANES_ARCHIVE}")
     except OSError, sqlite3.Error:
         journal_log.exception("Archive complète impossible")
         zip_temporaire.unlink(missing_ok=True)

@@ -7,15 +7,21 @@ nocturnes d'avant 15a-2, archive téléchargée depuis l'interface) a sa base et
 à la racine, avec ou sans `comptes.db` : elle va au projet désigné, par défaut celui de
 l'instance.
 
+Les instantanés de jalon (`jalons/`) suivent la base de leur projet, documents ou non ; une
+archive qui n'en contient pas laisse ceux en place. Au démarrage, `instantanes.rapprocher`
+accorde fichiers et jalons de la base restaurée.
+
 Rien n'est perdu en restaurant : les bases courantes sont d'abord sauvegardées, les
-dossiers de documents courants mis de côté, pas effacés. Les projets inscrits avant la
-restauration restent inscrits, même absents de l'archive. Les migrations manquantes
-s'appliqueront au prochain démarrage de l'application.
+dossiers de documents et d'instantanés courants mis de côté, pas effacés. Les projets
+inscrits avant la restauration restent inscrits, même absents de l'archive. Les migrations
+manquantes s'appliqueront au prochain démarrage de l'application.
 """
 
 import logging
+import os
 import re
 import sqlite3
+import stat
 import tempfile
 import zipfile
 from dataclasses import dataclass
@@ -120,6 +126,26 @@ def _remplacer_documents(extraits: Path, dossier_documents: Path) -> str | None:
     return mis_de_cote
 
 
+def _remplacer_instantanes(extraits: Path, dossier_jalons: Path) -> str | None:
+    """Met de côté les instantanés courants, installe ceux de l'archive en lecture seule.
+
+    Sans instantané dans l'archive, ceux en place sont gardés.
+    """
+    if not extraits.is_dir():
+        return None
+    mis_de_cote = None
+    if dossier_jalons.is_dir():
+        horodatage = datetime.now().strftime("%Y%m%d_%H%M%S")
+        cote = dossier_jalons.with_name(f"{dossier_jalons.name}_avant_restauration_{horodatage}")
+        dossier_jalons.rename(cote)
+        mis_de_cote = str(cote)
+    dossier_jalons.parent.mkdir(parents=True, exist_ok=True)
+    extraits.rename(dossier_jalons)
+    for fichier in dossier_jalons.rglob("*.db"):
+        os.chmod(fichier, stat.S_IREAD)
+    return mis_de_cote
+
+
 # Structure gardée d'une restauration de la base commune : organismes, dossiers, rangement.
 REQUETES_STRUCTURE: dict[str, str] = {
     "organisme": "SELECT code, nom FROM organisme",
@@ -197,6 +223,10 @@ def _restaurer_projet(
         "version_schema": sauvegardes.verifier_base(extraits / base),
         "securite_base": _remplacer_base(extraits / base, emp.base, emp.sauvegardes),
         "documents_mis_de_cote": None,
+        "instantanes_mis_de_cote": _remplacer_instantanes(
+            extraits / PurePosixPath(base).parent / sauvegardes.DOSSIER_INSTANTANES_ARCHIVE,
+            emp.jalons,
+        ),
     }
     if avec_documents:
         resultat["documents_mis_de_cote"] = _remplacer_documents(

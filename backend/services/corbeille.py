@@ -9,6 +9,7 @@ dans la corbeille ceux que la base restaurée ne connaît pas.
 
 import hashlib
 import logging
+import re
 import shutil
 import sqlite3
 from pathlib import Path
@@ -21,6 +22,7 @@ journal_log = logging.getLogger(__name__)
 DOSSIER_CORBEILLE: str = "_corbeille"
 # Sous-dossiers où sont rangés les documents en service.
 DOSSIERS_DOCUMENTS: tuple[str, ...] = ("commandes", "composants")
+MOTIF_EMPREINTE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _corbeille(dossier: Path) -> Path:
@@ -69,9 +71,10 @@ def jeter(dossier: Path, documents: list[dict]) -> int:
     return nombre
 
 
-def _chercher(dossier: Path, empreinte: str) -> Path | None:
+def chercher(dossier: Path, empreinte: str) -> Path | None:
+    """Fichier de la corbeille qui porte cette empreinte, None s'il n'y en a pas."""
     corbeille = _corbeille(dossier)
-    if not corbeille.is_dir():
+    if not MOTIF_EMPREINTE.match(empreinte or "") or not corbeille.is_dir():
         return None
     return next(corbeille.glob(f"{empreinte}_*"), None)
 
@@ -104,7 +107,7 @@ def verifier_documents(conn: sqlite3.Connection, dossier: Path) -> dict:
         connus.add(fichier)
         if fichier.is_file():
             continue
-        source = _chercher(dossier, document["empreinte"])
+        source = chercher(dossier, document["empreinte"])
         if source is None:
             manquants.append({"id": document["id"], "nom": document["nom_origine"]})
             continue
@@ -139,13 +142,16 @@ def describe_corbeille(dossier: Path) -> dict:
     return {"nb_fichiers": len(fichiers), "taille": sum(f.stat().st_size for f in fichiers)}
 
 
-def vider_corbeille(conn: sqlite3.Connection, dossier: Path) -> dict:
+def vider_corbeille(
+    conn: sqlite3.Connection, dossier: Path, epargnees: set[str] | None = None
+) -> dict:
     """Efface définitivement les fichiers de la corbeille, sauf ceux qu'un document cite encore.
 
     Un document en service a son propre fichier dans son dossier : la copie de la corbeille
     n'est gardée que si ce fichier-là manque (elle permet de le remettre en place).
+    `epargnees` : empreintes citées par les instantanés de jalon, toujours gardées.
     """
-    manquants = {
+    manquants = set(epargnees or ()) | {
         d["empreinte"]
         for d in db.fetch_all(conn, "SELECT chemin, empreinte FROM document")
         if (fichier := _dans(dossier, d["chemin"])) is not None and not fichier.is_file()

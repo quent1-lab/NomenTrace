@@ -219,6 +219,17 @@ def _preparer_projets(etat: Any, ancienne_base: Path) -> None:
             etat.exports[code] = PlanificateurExport(emp.base, emp.exports)
 
 
+def _rapprocher_instantanes(etat: Any) -> None:
+    """Au démarrage : fichiers d'instantanés et jalons accordés, copies périmées effacées."""
+    for code, emp in etat.registre.projets.items():
+        if code in etat.registre.references:
+            continue
+        try:
+            instantanes.rapprocher(emp)
+        except (OSError, sqlite3.Error) as erreur:
+            journal_log.error("Rapprochement des instantanés de %s en échec : %s", code, erreur)
+
+
 def _controler_instantanes(etat: Any, code: str) -> None:
     """Une fois par jour et par projet : prend les instantanés de jalon arrivés à leur date."""
     jour = date.today()
@@ -283,6 +294,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         _preparer_projets(application.state, chemin_ancienne_base)
+        _rapprocher_instantanes(application.state)
         for code in list(application.state.registre.projets):
             _controler_instantanes(application.state, code)
         if local:

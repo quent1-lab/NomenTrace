@@ -310,3 +310,134 @@ def _migrer(fichier: Path, copie: Path, jour: str) -> None:
     os.replace(temporaire, copie)
     os.chmod(copie, stat.S_IREAD)
     journal_log.info("Copie de travail de l'instantané %s migrée : %s", fichier.name, copie)
+
+
+# --- Protection : documents cités, rapprochement des fichiers et des lignes ------------------
+
+MOTIF_COPIE = re.compile(r"^(JAL-\d+)_(\d{3})\.db$")
+
+
+def fichiers(dossier: Path) -> list[Path]:
+    """Instantanés d'un projet, ceux mis de côté compris (`jalons/anciennes/`)."""
+    if not dossier.is_dir():
+        return []
+    trouves = [f for f in dossier.glob("JAL-*.db") if MOTIF_ID.match(f.stem)]
+    anciennes = dossier / "anciennes"
+    if anciennes.is_dir():
+        trouves.extend(anciennes.glob("JAL-*.db"))
+    return sorted(trouves)
+
+
+def empreintes_citees(dossier: Path) -> set[str]:
+    """Empreintes des documents que citent les instantanés : la corbeille garde leurs fichiers.
+
+    Un instantané illisible est journalisé et ignoré.
+    """
+    empreintes: set[str] = set()
+    for fichier in fichiers(dossier):
+        try:
+            lecture = db.connect_lecture(fichier)
+            try:
+                empreintes.update(r[0] for r in lecture.execute("SELECT empreinte FROM document"))
+            finally:
+                lecture.close()
+        except sqlite3.Error as erreur:
+            journal_log.error("Instantané %s illisible : %s", fichier, erreur)
+    return empreintes
+
+
+def _contexte(fichier: Path) -> tuple[dict, int] | None:
+    """Contexte enregistré à la prise et version du schéma ; None si le fichier est illisible."""
+    try:
+        lecture = db.connect_lecture(fichier)
+        try:
+            if not db.table_existe(lecture, "instantane_contexte"):
+                return None
+            ligne = db.fetch_one(lecture, "SELECT * FROM instantane_contexte")
+            version = db.get_version_schema(lecture)
+        finally:
+            lecture.close()
+    except sqlite3.Error as erreur:
+        journal_log.error("Instantané %s illisible : %s", fichier, erreur)
+        return None
+    return (ligne, version) if ligne is not None else None
+
+
+def _rapprocher_fichier(conn: sqlite3.Connection, fichier: Path) -> str:
+    """« accorde », « rattache » ou « de_cote » selon la ligne du jalon de même identifiant."""
+    lu = _contexte(fichier)
+    ligne = db.fetch_one(conn, "SELECT * FROM jalon WHERE id = ?", (fichier.stem,))
+    if lu is not None and ligne is not None:
+        contexte, version = lu
+        if ligne["instantane_le"] == contexte["pris_le"]:
+            return "accorde"
+        if ligne["instantane_le"] is None and ligne["date"] == contexte["jalon_date"]:
+            with db.transaction(conn):
+                conn.execute(
+                    "UPDATE jalon SET instantane = 1, instantane_le = ?, instantane_schema = ?,"
+                    " instantane_synthese = ? WHERE id = ?",
+                    (contexte["pris_le"], version, contexte["synthese"], fichier.stem),
+                )
+                journal.write_journal(
+                    conn, "jalon", fichier.stem, "instantane_le", None, contexte["pris_le"]
+                )
+            journal_log.warning("Instantané %s rattaché à son jalon", fichier)
+            return "rattache"
+    _mettre_de_cote(fichier)
+    return "de_cote"
+
+
+def _purger_copies(dossier: Path) -> int:
+    """Efface les copies de travail d'un autre schéma, d'un instantané disparu, ou interrompues."""
+    cache = dossier / "cache"
+    if not cache.is_dir():
+        return 0
+    derniere = max((numero for numero, _ in db.list_migrations()), default=0)
+    effacees = 0
+    for fichier in cache.iterdir():
+        trouve = MOTIF_COPIE.match(fichier.name)
+        perimee = trouve is not None and (
+            int(trouve.group(2)) != derniere or not (dossier / f"{trouve.group(1)}.db").is_file()
+        )
+        interrompue = fichier.name.startswith(".") and fichier.name.endswith(".tmp")
+        if fichier.is_file() and (perimee or interrompue):
+            try:
+                os.chmod(fichier, stat.S_IREAD | stat.S_IWRITE)
+                fichier.unlink()
+                effacees += 1
+            except OSError as erreur:
+                journal_log.warning("Copie de travail %s non effacée : %s", fichier, erreur)
+    return effacees
+
+
+def rapprocher(emp: EmplacementsProjet) -> dict:
+    """Accorde les fichiers d'instantanés et les jalons, au démarrage et après une restauration.
+
+    Un fichier dont le jalon n'a pas de prise enregistrée (base restaurée d'avant la prise) y est
+    rattaché si le jalon porte la même date qu'à la prise ; sinon il part dans
+    `jalons/anciennes/`, jamais effacé. Un jalon dont l'instantané manque garde sa prise
+    enregistrée (il ne se reprend pas) : c'est journalisé.
+    """
+    dossier = emp.jalons
+    resultat: dict = {"rattaches": [], "mis_de_cote": [], "absents": [], "copies_effacees": 0}
+    conn = db.connect(emp.base, AUTEUR_AUTOMATIQUE, creer=False)
+    try:
+        with _verrou:
+            for fichier in fichiers(dossier):
+                if fichier.parent != dossier:
+                    continue
+                issue = _rapprocher_fichier(conn, fichier)
+                if issue == "rattache":
+                    resultat["rattaches"].append(fichier.stem)
+                elif issue == "de_cote":
+                    resultat["mis_de_cote"].append(fichier.stem)
+            for (jalon_id,) in conn.execute(
+                "SELECT id FROM jalon WHERE instantane_le IS NOT NULL ORDER BY id"
+            ).fetchall():
+                if not (dossier / f"{jalon_id}.db").is_file():
+                    resultat["absents"].append(jalon_id)
+                    journal_log.error("Instantané du jalon %s absent (%s)", jalon_id, emp.code)
+    finally:
+        conn.close()
+    resultat["copies_effacees"] = _purger_copies(dossier)
+    return resultat
