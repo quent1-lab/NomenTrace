@@ -9,8 +9,11 @@ import { afficherErreur, classeBloc, el, largeur, masquerErreur, rangsBlocs } fr
 // Une marge de moins de 10 % du budget cible est à surveiller.
 const SEUIL_MARGE_BLOC = 0.1;
 
+// Marge prévue : budget moins l'estimation finale (commandé au prix du devis, reste au prix
+// relevé). situationBudget attend un écart, positif en cas de dépassement.
 function situationBloc(bloc) {
-  const s = situationBudget(bloc.ecart_budget, bloc.budget_cible_ht, SEUIL_MARGE_BLOC);
+  const ecart = bloc.marge_prevue_ht === null ? null : -bloc.marge_prevue_ht;
+  const s = situationBudget(ecart, bloc.budget_cible_ht, SEUIL_MARGE_BLOC);
   const texte = s.pourcent ? `${s.montant} (${s.pourcent})` : s.montant;
   return [el("dt", {}, s.titre), el("dd", { class: `ecart ecart--${s.niveau}` }, texte)];
 }
@@ -90,8 +93,10 @@ function carte(bloc, rang, rafraichir) {
       { class: "carte__chiffres" },
       el("dt", {}, "Composants"),
       el("dd", {}, formatNombre(bloc.nb_composants)),
-      el("dt", {}, "Coût HT"),
-      el("dd", { class: "fort" }, formatMontant(bloc.cout_ht)),
+      el("dt", {}, "Estimation finale HT"),
+      el("dd", { class: "fort" }, formatMontant(bloc.estimation_finale_ht)),
+      el("dt", {}, "dont commandé"),
+      el("dd", {}, formatMontant(bloc.engage_ht)),
       el("dt", {}, "Budget cible HT"),
       el("dd", {}, champBudget(bloc, rafraichir)),
       situationBloc(bloc),
