@@ -32,7 +32,20 @@ export function surEcriture(rappel) {
 }
 
 // `nu` : route du dossier appelée depuis une page de projet, sans le préfixe /p/<code>.
-async function requete(methode, chemin, corps, { nu = false } = {}) {
+// Une écriture identique à une autre encore en cours (double appui, double clic) reçoit la même
+// réponse au lieu d'un second envoi, qui aurait créé un doublon.
+const ecrituresEnCours = new Map();
+
+function requete(methode, chemin, corps, options = {}) {
+  if (methode === "GET") return envoyer(methode, chemin, corps, options);
+  const cle = `${methode} ${chemin} ${JSON.stringify(corps ?? null)}`;
+  if (ecrituresEnCours.has(cle)) return ecrituresEnCours.get(cle);
+  const promesse = envoyer(methode, chemin, corps, options).finally(() => ecrituresEnCours.delete(cle));
+  ecrituresEnCours.set(cle, promesse);
+  return promesse;
+}
+
+async function envoyer(methode, chemin, corps, { nu = false } = {}) {
   const options = { method: methode, headers: {} };
   if (corps !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -342,6 +355,7 @@ export const api = {
   createLigne: (numero, valeurs) => requete("POST", `/api/commandes/${encodeURIComponent(numero)}/lignes`, valeurs),
   createLignes: (numero, lignes) => requete("POST", `/api/commandes/${encodeURIComponent(numero)}/lignes/lot`, { lignes }),
   getCandidatsCommande: (numero) => requete("GET", `/api/commandes/${encodeURIComponent(numero)}/candidats`),
+  retourLigne: (numero, id, retour) => requete("POST", `/api/commandes/${encodeURIComponent(numero)}/lignes/${id}/retour`, retour),
   patchLigne: (numero, id, modifs) => requete("PATCH", `/api/commandes/${encodeURIComponent(numero)}/lignes/${id}`, modifs),
   deleteLigne: (numero, id) => requete("DELETE", `/api/commandes/${encodeURIComponent(numero)}/lignes/${id}`),
   analyserSuivi: (donnees, progression) => requeteFormulaire("/api/suivi-achats/analyse", donnees, progression),

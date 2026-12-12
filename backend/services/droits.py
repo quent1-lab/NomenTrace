@@ -462,6 +462,7 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("PATCH", "/api/commandes/{numero}/lignes/{identifiant}"): ACHAT,
     ("DELETE", "/api/commandes/{numero}/lignes/{identifiant}"): ACHAT,
     ("POST", "/api/commandes/{numero}/reception"): ACHAT,
+    ("POST", "/api/commandes/{numero}/lignes/{identifiant}/retour"): ACHAT,
     ("GET", "/api/stock"): LECTURE,
     ("GET", "/api/mouvements"): LECTURE,
     ("POST", "/api/mouvements"): ECRITURE,

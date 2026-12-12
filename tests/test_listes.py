@@ -20,6 +20,7 @@ def test_base_neuve_sans_vocabulaire_de_projet(conn_vide: sqlite3.Connection) ->
         "Sortie montage",
         "Retour montage",
         "Stock initial",
+        "Retour fournisseur",
         "Perte ou casse",
         "Inventaire",
     }

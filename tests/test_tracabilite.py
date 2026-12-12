@@ -36,7 +36,7 @@ def test_frise_d_un_composant(client_essai: TestClient) -> None:
     client_essai.patch(f"/api/commandes/{numero}", json={"statut": "Commande"})
     reception = {"date": "2026-10-02", "lignes": []}
     lignes = client_essai.get(f"/api/commandes/{numero}/lignes").json()
-    reception["lignes"] = [{"id": lignes[0]["id"], "qte": 2}]
+    reception["lignes"] = [{"id": lignes[0]["id"], "qte": 2, "qte_recue_lue": 0}]
     assert (
         client_essai.post(f"/api/commandes/{numero}/reception", json=reception).status_code == 200
     )

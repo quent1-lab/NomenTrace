@@ -102,7 +102,7 @@ def read_classeur(contenu: bytes, alias_attributs: dict[str, str] | None = None)
     """
     alias = {**(alias_attributs or {}), **ALIAS_ENTETES}
     try:
-        classeur = load_workbook(io.BytesIO(contenu), data_only=True)
+        classeur = load_workbook(io.BytesIO(contenu), read_only=True, data_only=True)
     except (BadZipFile, InvalidFileException, KeyError, ValueError, OSError) as erreur:
         raise FichierIllisible(f"Fichier illisible comme classeur Excel ({erreur}).") from erreur
     meta = {}

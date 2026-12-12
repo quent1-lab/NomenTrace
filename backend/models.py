@@ -434,9 +434,10 @@ class LignesCreation(Modele):
 
 
 class LigneModif(Modele):
+    """Le reçu ne se saisit pas ici : il bouge par une réception ou un retour."""
+
     qte_commandee: int | None = Field(default=None, ge=0)
     pu_ht_devis: float | None = Field(default=None, ge=0)
-    qte_recue: int | None = Field(default=None, ge=0)
     date_reception: str | None = Field(default=None, pattern=MOTIF_DATE)
     statut_ligne: StatutLigne | None = None
     commentaire: str | None = None
@@ -559,7 +560,8 @@ class ReceptionLigne(Modele):
     id: int
     qte: int = Field(ge=0)
     # Quantité déjà reçue lue à l'ouverture de la saisie : un écart refuse la réception (409).
-    qte_recue_lue: int | None = Field(default=None, ge=0)
+    # Obligatoire : une réception rejouée (client qui réessaie) serait sinon comptée deux fois.
+    qte_recue_lue: int = Field(ge=0)
     # Où sont rangées les pièces de cette ligne ; à défaut, l'emplacement de la livraison.
     emplacement: str | None = None
 
@@ -574,6 +576,15 @@ class ReceptionCommune(Modele):
     emplacement: str | None = None
     par_qui: str | None = None
     lignes: list[ReceptionLigneCommune] = Field(min_length=1)
+
+
+class RetourLigne(Modele):
+    """Pièces reçues rendues au fournisseur, ou réception saisie par erreur, en lots."""
+
+    qte: int = Field(gt=0)
+    qte_recue_lue: int = Field(ge=0)
+    date: str | None = Field(default=None, pattern=MOTIF_DATE)
+    motif: str | None = None
 
 
 class Reception(Modele):

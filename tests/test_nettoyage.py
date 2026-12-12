@@ -142,7 +142,7 @@ def test_commande_supprimee_avec_lignes_et_documents(
 def test_commande_avec_ligne_recue_refusee(client_essai: TestClient) -> None:
     numero, ligne = _commande(client_essai)
     client_essai.patch(f"/api/commandes/{numero}", json={"statut": "Commande"})
-    corps = {"lignes": [{"id": ligne, "qte": 1}]}
+    corps = {"lignes": [{"id": ligne, "qte": 1, "qte_recue_lue": 0}]}
     assert client_essai.post(f"/api/commandes/{numero}/reception", json=corps).status_code == 200
 
     recap = _lot(client_essai, "commandes", [numero], "supprimer").json()

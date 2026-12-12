@@ -13,6 +13,9 @@ import { afficherAvertissements, afficherErreur, afficherInformation, el, enregi
 import { badgeAReceptionner } from "../badges.js";
 import { tableAjoutStock } from "../recap_stock.js";
 import { STATUTS_COMMANDE, STATUTS_ENGAGES, STATUTS_LIGNE, valeursListe } from "../valeurs.js";
+
+// « Reçue » et « Reçue partiel » se posent par une réception, jamais à la main.
+const STATUTS_LIGNE_CHOISIS = STATUTS_LIGNE.filter((s) => !s.startsWith("Recue"));
 import { badgeRetard, badgeStatut, ouvrirFormulaireCommande } from "./achats_commun.js";
 import { lienFournisseur } from "./fournisseurs_commun.js";
 
@@ -121,10 +124,12 @@ function ligneCommande(ligne) {
     ? ligne.ensembles.map((e) => el("a", { class: "etiquette", href: lienRoute(`/ensembles/${e.code}`), title: `${e.qte} affecté(s)` }, `${e.code} ×${e.qte}`))
     : el("span", { class: "texte-doux" }, "—");
   const achats = modifiable();
-  const statut = el("td", { class: achats ? "editable" : "" }, libelle(ligne.statut_ligne));
-  if (achats) {
+  // Une ligne qui a reçu des pièces suit ses réceptions et ses retours : son statut ne se choisit plus.
+  const choix = achats && ligne.qte_recue === 0;
+  const statut = el("td", { class: choix ? "editable" : "" }, libelle(ligne.statut_ligne));
+  if (choix) {
     statut.addEventListener("click", () =>
-      editerCellule(statut, { champ: "statut_ligne", type: "choix", vide: false, options: () => STATUTS_LIGNE }, ligne, {
+      editerCellule(statut, { champ: "statut_ligne", type: "choix", vide: false, options: () => STATUTS_LIGNE_CHOISIS }, ligne, {
         enregistrer: (modifs) => api.patchLigne(etat.numero, ligne.id, modifs),
         terminer: (reussi) => reussi && recharger(),
       }),
@@ -146,8 +151,50 @@ function ligneCommande(ligne) {
     el("td", { class: "nombre" }, formatMontant(ligne.montant_ligne_ht)),
     el("td", { class: `nombre ${ligne.qte_recue > ligne.qte_commandee ? "texte-surveiller" : ""}` }, formatNombre(ligne.qte_recue)),
     statut,
-    el("td", { class: "nombre" }, achats ? el("button", { type: "button", class: "bouton-icone", title: "Supprimer la ligne", onclick: () => supprimerLigne(ligne) }, "×") : null),
+    el("td", { class: "nombre" }, actionLigne(ligne, achats)),
   );
+}
+
+function actionLigne(ligne, achats) {
+  if (!achats) return null;
+  if (ligne.qte_recue > 0) {
+    return el("button", { type: "button", class: "bouton-lien", title: "Rendre des pièces reçues ou corriger une réception", onclick: () => retourLigne(ligne) }, "Retour");
+  }
+  return el("button", { type: "button", class: "bouton-icone", title: "Supprimer la ligne", onclick: () => supprimerLigne(ligne) }, "×");
+}
+
+// Retour au fournisseur ou réception saisie par erreur : le reçu baisse et les pièces sortent du
+// stock. Pour renoncer à ce qui n'est pas arrivé, ramener plutôt la quantité commandée au reçu.
+function retourLigne(ligne) {
+  const qte = el("input", { class: "champ champ--nombre", type: "text", inputmode: "numeric", name: "qte", value: String(ligne.qte_recue) });
+  const motif = el("input", { class: "champ", type: "text", name: "motif", placeholder: "Pièce défectueuse, erreur de saisie…" });
+  const formulaire = el(
+    "form",
+    { class: "formulaire", novalidate: true },
+    el("p", { class: "texte-doux texte-petit" }, `${formatLots(ligne.qte_recue, ligne.qte_par_lot)} reçu(s). Les pièces rendues sortent du stock ; la ligne redevient à recevoir.`),
+    ligneChamp("Quantité rendue", qte, { aide: uniteLots(ligne.qte_par_lot) || null }),
+    ligneChamp("Motif", motif),
+    el("div", { class: "actions-formulaire" },
+      el("button", { type: "button", class: "bouton bouton--discret", onclick: () => fermerPanneau() }, "Annuler"),
+      el("button", { type: "submit", class: "bouton" }, "Enregistrer le retour"),
+    ),
+  );
+  formulaire.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const n = lireNombre(qte.value);
+    if (!Number.isInteger(n) || n <= 0 || n > ligne.qte_recue) return afficherErreur(`Quantité entre 1 et ${ligne.qte_recue}.`);
+    try {
+      await api.retourLigne(etat.numero, ligne.id, { qte: n, qte_recue_lue: ligne.qte_recue, motif: motif.value.trim() || null });
+      masquerErreur();
+      fermerPanneau({ silencieux: true });
+      afficherInformation(`Retour enregistré : ${formatLots(n, ligne.qte_par_lot)} sorti(s) du stock.`);
+      await recharger();
+    } catch (erreur) {
+      afficherErreur(erreur);
+    }
+  });
+  suivreModifications(formulaire);
+  ouvrirPanneau(`${ligne.composant_id} : retour`, formulaire);
 }
 
 async function supprimerLigne(ligne) {
@@ -588,7 +635,8 @@ function rendre() {
         { class: "actions" },
         receptionnable && !etat.reception ? el("button", { type: "button", class: "bouton si-achats", onclick: () => { etat.reception = true; rendre(); } }, "Réceptionner") : null,
         c.commune ? null : el("button", { type: "button", class: "bouton bouton--discret si-achats", onclick: () => ouvrirFormulaireCommande({ commande: c, fournisseurs: etat.fournisseurs, surEnregistre: recharger, surLivraison: ouvrirReceptionLivree }) }, "Modifier"),
-        c.commune ? null : el("button", { type: "button", class: "bouton bouton--danger si-achats", onclick: archiver }, "Archiver"),
+        // Une commande qui a reçu des pièces reste dans la liste : archivée, son reçu sortirait des calculs.
+        c.commune || etat.lignes.some((l) => l.qte_recue > 0) ? null : el("button", { type: "button", class: "bouton bouton--danger si-achats", onclick: archiver }, "Archiver"),
       ),
     ),
     bandeauCommune(c),

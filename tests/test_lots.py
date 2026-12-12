@@ -96,7 +96,7 @@ def test_commande_et_reception_en_lots(client_essai: TestClient) -> None:
     assert commandee["qte_commandee"] == 300
     assert commandee["avancement"] == "Commande"
     assert commandee["reste_a_commander"] == 0
-    corps = {"lignes": [{"id": ligne["id"], "qte": 3}]}
+    corps = {"lignes": [{"id": ligne["id"], "qte": 3, "qte_recue_lue": 0}]}
     reponse = client_essai.post(f"/api/commandes/{numero}/reception", json=corps)
     assert reponse.status_code == 200, reponse.text
     recue = _composant(client_essai, vis)
@@ -108,7 +108,7 @@ def test_commande_et_reception_en_lots(client_essai: TestClient) -> None:
 def test_reception_au_dela_du_commande_en_lots(client_essai: TestClient) -> None:
     vis = _creer(client_essai)
     numero, ligne = _commande_passee(client_essai, vis)
-    corps = {"lignes": [{"id": ligne["id"], "qte": 4}]}
+    corps = {"lignes": [{"id": ligne["id"], "qte": 4, "qte_recue_lue": 0}]}
     resultat = client_essai.post(f"/api/commandes/{numero}/reception", json=corps).json()
     assert any("4 lot(s) reçu(s) pour 3 commandé(s)" in a for a in resultat["avertissements"])
     assert _composant(client_essai, vis)["stock_actuel"] == 400

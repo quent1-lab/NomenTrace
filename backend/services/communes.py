@@ -368,6 +368,12 @@ def patch_commune(
         apres = {**avant, **modifs}
         modifs = {**modifs, **commandes.date_devis_au_statut(avant, apres)}
         engagee = communes_sync.est_engagee(apres["type"], apres["statut"])
+        if (not engagee or modifs.get("archive")) and _a_recu(ref, emp, numero):
+            raise ErreurMetier(
+                f"{numero} a déjà reçu des pièces : elle reste une commande passée, ni refusée,"
+                " ni ramenée au devis, ni archivée. Pour renoncer au reste, ramener la quantité"
+                " commandée des lignes au reçu."
+            )
         if engagee and not apres.get("date_commande"):
             modifs = {**modifs, "date_commande": date.today().isoformat()}
         # Un montant réel saisi à la main est un total, réparti au prorata.
@@ -380,6 +386,17 @@ def patch_commune(
         ref.close()
     rapport = communes_sync.synchroniser(emp, numero, compte.nom)
     return {**_lecture(conn, emp, numero, True), "synchronisation": rapport}
+
+
+def _a_recu(ref: sqlite3.Connection, emp: Emplacements, numero: str) -> bool:
+    """Une copie de la commune a reçu des pièces (projets hors ligne non lus)."""
+    participants = communes_sync.lire_participants(ref, numero)
+    return any(
+        ligne["qte_recue"] > 0
+        for p, n in participants.items()
+        if p in emp.projets
+        for ligne in communes_sync.lignes_du_projet(emp.projets[p], n)
+    )
 
 
 def dater_devis(
@@ -550,8 +567,13 @@ def patch_ligne(
     emp = emplacements(conn, registre, dossier)
 
     def modifier(base: sqlite3.Connection, numero_local: str) -> None:
-        _get_ligne(base, numero_local, identifiant)
-        journal.update_with_journal(base, "ligne_commande", identifiant, modifs, CHAMPS_LIGNE)
+        ligne = _get_ligne(base, numero_local, identifiant)
+        commandes.check_modif_ligne(ligne, modifs)
+        valeurs = dict(modifs)
+        if ligne["qte_recue"] > 0 and "qte_commandee" in valeurs:
+            complete = ligne["qte_recue"] >= valeurs["qte_commandee"]
+            valeurs["statut_ligne"] = "Recue" if complete else "Recue partiel"
+        journal.update_with_journal(base, "ligne_commande", identifiant, valeurs, CHAMPS_LIGNE)
 
     _ecrire_ligne(emp, compte, numero, projet, modifier)
     rapport = communes_sync.synchroniser(emp, numero, compte.nom)
@@ -574,7 +596,7 @@ def delete_ligne(
         if ligne["qte_recue"] > 0:
             raise Conflit(
                 "Des pièces ont déjà été reçues sur cette ligne : elle ne peut pas être "
-                "supprimée. Passez-la au statut Annulée si besoin."
+                "supprimée. Pour renoncer au reste, ramener la quantité commandée au reçu."
             )
         base.execute("DELETE FROM ligne_commande WHERE id = ?", (identifiant,))
         journal.write_journal(

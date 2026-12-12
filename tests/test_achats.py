@@ -31,7 +31,7 @@ def test_passage_en_commande_engage_et_marque_les_lignes(client_essai: TestClien
 
 def test_reception_refusee_avant_commande(client_essai: TestClient) -> None:
     numero, lignes = _commande_deux_lignes(client_essai)
-    corps = {"lignes": [{"id": lignes[0], "qte": 1}]}
+    corps = {"lignes": [{"id": lignes[0], "qte": 1, "qte_recue_lue": 0}]}
     reponse = client_essai.post(f"/api/commandes/{numero}/reception", json=corps)
     assert reponse.status_code == 400
     assert "statut Commande" in reponse.json()["erreur"]
@@ -43,7 +43,7 @@ def test_reception_partielle_puis_complete(client_essai: TestClient) -> None:
     corps = {
         "date": "2026-10-02",
         "emplacement": "Armoire A",
-        "lignes": [{"id": lignes[0], "qte": 3}],
+        "lignes": [{"id": lignes[0], "qte": 3, "qte_recue_lue": 0}],
     }
     resultat = client_essai.post(f"/api/commandes/{numero}/reception", json=corps).json()
     assert resultat["commande"]["statut"] == "Livre partiel"
@@ -52,7 +52,12 @@ def test_reception_partielle_puis_complete(client_essai: TestClient) -> None:
     assert len(mouvements) == 1
     assert mouvements[0]["type_mouvement"] == "Reception achat"
     assert mouvements[0]["commande_numero"] == numero
-    reste = {"lignes": [{"id": lignes[0], "qte": 1}, {"id": lignes[1], "qte": 1}]}
+    reste = {
+        "lignes": [
+            {"id": lignes[0], "qte": 1, "qte_recue_lue": 3},
+            {"id": lignes[1], "qte": 1, "qte_recue_lue": 0},
+        ]
+    }
     resultat = client_essai.post(f"/api/commandes/{numero}/reception", json=reste).json()
     assert resultat["commande"]["statut"] == "Livre"
     assert resultat["commande"]["date_reception_reelle"] is not None
@@ -66,7 +71,7 @@ def test_reception_partielle_puis_complete(client_essai: TestClient) -> None:
 def test_reception_excedentaire_signalee(client_essai: TestClient) -> None:
     numero, lignes = _commande_deux_lignes(client_essai)
     client_essai.patch(f"/api/commandes/{numero}", json={"statut": "Commande"})
-    corps = {"lignes": [{"id": lignes[1], "qte": 2}]}
+    corps = {"lignes": [{"id": lignes[1], "qte": 2, "qte_recue_lue": 0}]}
     resultat = client_essai.post(f"/api/commandes/{numero}/reception", json=corps).json()
     assert len(resultat["avertissements"]) == 1
     assert _stock(client_essai, "ESSAI-ALI-006") == 2
@@ -318,7 +323,7 @@ def test_passage_manuel_a_livree_refuse_tant_que_des_lignes_restent(
     client_essai.patch(
         f"/api/commandes/{numero}/lignes/{lignes[1]}", json={"statut_ligne": "Annulee"}
     )
-    corps = {"lignes": [{"id": lignes[0], "qte": 4}]}
+    corps = {"lignes": [{"id": lignes[0], "qte": 4, "qte_recue_lue": 0}]}
     client_essai.post(f"/api/commandes/{numero}/reception", json=corps)
     assert client_essai.get(f"/api/commandes/{numero}").json()["statut"] == "Livre"
 
@@ -329,8 +334,8 @@ def test_reception_emplacement_par_ligne_et_recapitulatif(client_essai: TestClie
     corps = {
         "emplacement": "Armoire A",
         "lignes": [
-            {"id": lignes[0], "qte": 4, "emplacement": "Tiroir 2"},
-            {"id": lignes[1], "qte": 1},
+            {"id": lignes[0], "qte": 4, "qte_recue_lue": 0, "emplacement": "Tiroir 2"},
+            {"id": lignes[1], "qte": 1, "qte_recue_lue": 0},
         ],
     }
     resultat = client_essai.post(f"/api/commandes/{numero}/reception", json=corps).json()
@@ -361,7 +366,12 @@ def test_commande_a_receptionner(client_essai: TestClient) -> None:
     jour = client_essai.get(f"/api/commandes/{numero}").json()["date_commande"]
     client_essai.patch(f"/api/commandes/{numero}", json={"date_reception_annoncee": jour})
     assert commande()["a_receptionner"] == 1
-    corps = {"lignes": [{"id": lignes[0], "qte": 4}, {"id": lignes[1], "qte": 1}]}
+    corps = {
+        "lignes": [
+            {"id": lignes[0], "qte": 4, "qte_recue_lue": 0},
+            {"id": lignes[1], "qte": 1, "qte_recue_lue": 0},
+        ]
+    }
     client_essai.post(f"/api/commandes/{numero}/reception", json=corps)
     assert commande()["a_receptionner"] == 0 and commande()["nb_lignes_a_recevoir"] == 0
     # Une ligne ajoutée à une commande déjà livrée attend sa réception.

@@ -34,8 +34,10 @@ CHAMPS_COMMANDE: frozenset[str] = frozenset(
     }
 )
 CHAMPS_LIGNE: frozenset[str] = frozenset(
-    {"qte_commandee", "pu_ht_devis", "qte_recue", "date_reception", "statut_ligne", "commentaire"}
+    {"qte_commandee", "pu_ht_devis", "date_reception", "statut_ligne", "commentaire"}
 )
+# Posés par la réception et le retour, jamais choisis à la main.
+STATUTS_LIGNE_RECUS: frozenset[str] = frozenset({"Recue", "Recue partiel"})
 _MOTIF_NUMERO = re.compile(r"^CMD-(\d+)$")
 STATUTS_ENGAGES: frozenset[str] = frozenset({"Commande", "Livre partiel", "Livre"})
 
@@ -151,11 +153,35 @@ def _check_livraison(avant: dict, apres: dict) -> None:
         )
 
 
+def nb_lignes_recues(conn: sqlite3.Connection, numero: str) -> int:
+    return conn.execute(
+        "SELECT COUNT(*) FROM ligne_commande WHERE commande_numero = ? AND qte_recue > 0",
+        (numero,),
+    ).fetchone()[0]
+
+
+def _check_recu_garde(conn: sqlite3.Connection, avant: dict, apres: dict) -> None:
+    """Une commande qui a reçu des pièces reste engagée : refusée, ramenée au devis ou
+    passée en devis, son reçu sortirait des calculs alors que les pièces sont au stock."""
+    if (
+        _est_engagee(apres)
+        or not _est_engagee(avant)
+        or not nb_lignes_recues(conn, avant["numero"])
+    ):
+        return
+    raise ErreurMetier(
+        f"{avant['numero']} a déjà reçu des pièces : elle reste une commande passée. Pour rendre"
+        " des pièces, faire un retour sur la ligne ; pour renoncer au reste, ramener la quantité"
+        " commandée au reçu."
+    )
+
+
 def patch_commande(conn: sqlite3.Connection, numero: str, modifications: dict[str, Any]) -> dict:
     """Modifie une commande non archivée."""
     with db.transaction(conn):
         avant = get_commande(conn, numero)
         _check_livraison(avant, {**avant, **modifications})
+        _check_recu_garde(conn, avant, {**avant, **modifications})
         if "fournisseur_nom" in modifications:
             fournisseurs.ensure_fournisseur(conn, modifications["fournisseur_nom"])
         apres = {**avant, **modifications}
@@ -174,6 +200,11 @@ def archive_commande(conn: sqlite3.Connection, numero: str) -> None:
     """Archive une commande."""
     with db.transaction(conn):
         get_commande(conn, numero)
+        if nb_lignes_recues(conn, numero):
+            raise ErreurMetier(
+                f"{numero} a reçu des pièces : l'archiver retirerait ce reçu des calculs. Une"
+                " commande livrée reste dans la liste, filtrable par statut."
+            )
         journal.update_with_journal(
             conn, "commande", numero, {"archive": 1}, frozenset({"archive"})
         )
@@ -271,13 +302,66 @@ def create_lignes(
 def patch_ligne(
     conn: sqlite3.Connection, numero: str, identifiant: int, modifications: dict[str, Any]
 ) -> dict:
-    """Modifie une ligne de commande."""
+    """Modifie une ligne de commande. Le reçu n'y bouge pas ; une ligne qui a reçu des pièces
+    ne s'annule pas et ne descend pas sous son reçu (ramener la quantité au reçu renonce au
+    reste et la ligne passe « Reçue »)."""
     with db.transaction(conn):
-        _get_ligne(conn, numero, identifiant)
+        ligne = _get_ligne(conn, numero, identifiant)
+        check_modif_ligne(ligne, modifications)
+        if ligne["qte_recue"] > 0 and "qte_commandee" in modifications:
+            complete = ligne["qte_recue"] >= modifications["qte_commandee"]
+            modifications = {
+                **modifications,
+                "statut_ligne": "Recue" if complete else "Recue partiel",
+            }
         journal.update_with_journal(
             conn, "ligne_commande", identifiant, modifications, CHAMPS_LIGNE
         )
+        if ligne["qte_recue"] > 0 and "qte_commandee" in modifications:
+            statut_apres_reception(conn, numero)
     return _get_ligne(conn, numero, identifiant)
+
+
+def check_modif_ligne(ligne: dict, modifications: dict[str, Any]) -> None:
+    statut = modifications.get("statut_ligne")
+    if statut in STATUTS_LIGNE_RECUS:
+        raise ErreurMetier("Le statut « reçue » se pose par une réception, pas à la main.")
+    if ligne["qte_recue"] <= 0:
+        return
+    if statut is not None:
+        raise ErreurMetier(
+            "Des pièces ont été reçues sur cette ligne : son statut suit la réception. Pour"
+            " rendre des pièces, faire un retour ; pour renoncer au reste, ramener la quantité"
+            " commandée au reçu."
+        )
+    qte = modifications.get("qte_commandee")
+    if qte is not None and qte < ligne["qte_recue"]:
+        raise ErreurMetier(
+            f"{ligne['qte_recue']} reçu(s) sur cette ligne : la quantité commandée ne descend"
+            " pas en dessous. Pour rendre des pièces, faire un retour."
+        )
+
+
+def statut_apres_reception(conn: sqlite3.Connection, numero: str) -> None:
+    """Statut d'une commande passée d'après ses lignes : rien reçu, partiel ou livrée."""
+    commande = get_commande(conn, numero)
+    if commande["statut"] not in STATUTS_ENGAGES:
+        return
+    lignes = conn.execute(
+        "SELECT COUNT(CASE WHEN qte_recue > 0 THEN 1 END),"
+        " COUNT(CASE WHEN statut_ligne <> 'Annulee' AND qte_recue < qte_commandee THEN 1 END)"
+        " FROM ligne_commande WHERE commande_numero = ?",
+        (numero,),
+    ).fetchone()
+    statut = "Commande" if not lignes[0] else "Livre partiel" if lignes[1] else "Livre"
+    modifs = {"statut": statut}
+    if statut != "Livre":
+        modifs["date_reception_reelle"] = None
+    elif not commande.get("date_reception_reelle"):
+        modifs["date_reception_reelle"] = date.today().isoformat()
+    journal.update_with_journal(
+        conn, "commande", numero, modifs, frozenset({"statut", "date_reception_reelle"})
+    )
 
 
 def delete_ligne(conn: sqlite3.Connection, numero: str, identifiant: int) -> None:
@@ -287,7 +371,8 @@ def delete_ligne(conn: sqlite3.Connection, numero: str, identifiant: int) -> Non
         if ligne["qte_recue"] > 0:
             raise Conflit(
                 "Des pièces ont déjà été reçues sur cette ligne : elle ne peut pas être "
-                "supprimée. Passez-la au statut Annulee si besoin."
+                "supprimée. Pour rendre des pièces, faire un retour ; pour renoncer au reste, "
+                "ramener la quantité commandée au reçu."
             )
         conn.execute("DELETE FROM ligne_commande WHERE id = ?", (identifiant,))
         journal.write_journal(

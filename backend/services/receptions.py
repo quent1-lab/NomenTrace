@@ -6,7 +6,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier
-from backend.services import commandes, communes_sync, journal
+from backend.services import commandes, communes_sync, journal, mouvements
 
 STATUTS_RECEPTIONNABLES: frozenset[str] = frozenset({"Commande", "Livre partiel", "Livre"})
 
@@ -150,4 +150,62 @@ def receive_commande(conn: sqlite3.Connection, numero: str, reception: dict[str,
         "commande": commandes.get_commande(conn, numero),
         "avertissements": avertissements,
         "entrees": entrees,
+    }
+
+
+def retour_ligne(
+    conn: sqlite3.Connection, numero: str, identifiant: int, retour: dict[str, Any]
+) -> dict:
+    """Pièces reçues rendues au fournisseur, ou réception saisie par erreur : le reçu de la
+    ligne baisse, les pièces sortent du stock (« Retour fournisseur ») et le statut de la
+    ligne et de la commande suit. Refusé si les pièces ne sont plus au stock (montées)."""
+    with db.transaction(conn):
+        commande = commandes.get_commande(conn, numero)
+        if commande.get("commune"):
+            raise ErreurMetier(
+                f"{numero} vient d'une commande commune : le retour se fait depuis le dossier."
+            )
+        ligne = next(
+            (x for x in commandes.list_lignes(conn, numero) if x["id"] == identifiant), None
+        )
+        if ligne is None:
+            raise ErreurMetier(f"La ligne {identifiant} n'appartient pas à la commande {numero}.")
+        check_lue(ligne, retour["qte_recue_lue"])
+        if retour["qte"] > ligne["qte_recue"]:
+            raise ErreurMetier(
+                f"{ligne['qte_recue']} reçu(s) sur cette ligne : impossible d'en rendre"
+                f" {retour['qte']}."
+            )
+        recue = ligne["qte_recue"] - retour["qte"]
+        statut = (
+            "Commandee"
+            if recue == 0
+            else "Recue"
+            if recue >= ligne["qte_commandee"]
+            else "Recue partiel"
+        )
+        journal.update_with_journal(
+            conn,
+            "ligne_commande",
+            identifiant,
+            {"qte_recue": recue, "statut_ligne": statut},
+            frozenset({"qte_recue", "statut_ligne"}),
+        )
+        mouvements.insert_mouvement(
+            conn,
+            {
+                "date": retour.get("date") or date.today().isoformat(),
+                "composant_id": ligne["composant_id"],
+                "sens": "Sortie",
+                "type_mouvement": "Retour fournisseur",
+                "qte": retour["qte"] * ligne["qte_par_lot"],
+                "commentaire": retour.get("motif"),
+                "par_qui": retour.get("par_qui"),
+                "commande_numero": numero,
+            },
+        )
+        commandes.statut_apres_reception(conn, numero)
+    return {
+        "commande": commandes.get_commande(conn, numero),
+        "lignes": commandes.list_lignes(conn, numero),
     }

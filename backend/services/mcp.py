@@ -13,13 +13,14 @@ peut porter.
 import asyncio
 import json
 import logging
+import time
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlencode
 
 from fastapi import FastAPI
 
-from backend.services import mcp_outils
+from backend.services import mcp_outils, sauvegardes
 
 journal_log = logging.getLogger(__name__)
 
@@ -33,6 +34,11 @@ CONSIGNES = (
     " codes actifs sont acceptés. Toute écriture est journalisée au nom du compte, suivi de"
     " « (IA) »."
 )
+
+# Une série d'écritures de l'assistant commence par une sauvegarde : restaurer la défait toute.
+# Une série s'arrête après 30 minutes sans écriture de l'assistant sur le projet.
+PAUSE_SERIE_S: float = 30 * 60
+_derniere_ecriture: dict[str, float] = {}
 
 # Codes d'erreur JSON-RPC.
 REQUETE_INVALIDE = -32600
@@ -190,6 +196,7 @@ async def _appeler_outil(ctx: Contexte, params: dict) -> dict:
     corps = None
     if outil.methode != "GET":
         corps = {nom: arguments[nom] for nom in schema.corps if nom in arguments}
+        await asyncio.to_thread(_sauvegarder_si_nouvelle_serie, ctx)
     statut, reponse = await appeler_route(ctx, outil.methode, chemin, requete, corps)
     if statut >= 400:
         message = reponse.get("erreur") if isinstance(reponse, dict) else None
@@ -201,6 +208,17 @@ async def _appeler_outil(ctx: Contexte, params: dict) -> dict:
     if isinstance(reponse, dict):
         resultat["structuredContent"] = reponse
     return resultat
+
+
+def _sauvegarder_si_nouvelle_serie(ctx: Contexte) -> None:
+    maintenant = time.monotonic()
+    precedente = _derniere_ecriture.get(f"{id(ctx.app)}:{ctx.projet}")
+    _derniere_ecriture[f"{id(ctx.app)}:{ctx.projet}"] = maintenant
+    if precedente is not None and maintenant - precedente < PAUSE_SERIE_S:
+        return
+    emp = ctx.app.state.registre.projets.get(ctx.projet)
+    if emp is not None:
+        sauvegardes.create_sauvegarde(emp.base, emp.sauvegardes)
 
 
 def _resultat_fichier(reponse: dict) -> dict:

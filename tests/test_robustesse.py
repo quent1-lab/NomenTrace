@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from backend.services import export_excel
+from backend.services import export_excel, sauvegardes
 
 TROP_GRAND = 2**63
 
@@ -45,3 +45,19 @@ def test_export_tolere_une_base_deja_salie(
     classeur = export_excel.build_workbook(chemin_base)
     valeurs = [c.value for ligne in classeur["composant"].iter_rows() for c in ligne]
     assert "Câble blindé" in valeurs
+
+
+def test_purge_garde_une_sauvegarde_par_jour(tmp_path: Path) -> None:
+    """Une après-midi de suppressions (une sauvegarde chacune) ne fait plus disparaître la
+    sauvegarde de la veille : la plus récente de chaque jour reste, au-delà des 20 dernières."""
+    for jour in ("20261201", "20261205", "20261210"):
+        (tmp_path / f"nomentrace_{jour}_090000.db").touch()
+        (tmp_path / f"nomentrace_{jour}_180000.db").touch()
+    for minute in range(30):
+        (tmp_path / f"nomentrace_20261212_14{minute:02d}00.db").touch()
+    sauvegardes.purge_sauvegardes(tmp_path)
+    restantes = {chemin.name for chemin in tmp_path.iterdir()}
+    for jour in ("20261201", "20261205", "20261210"):
+        assert f"nomentrace_{jour}_180000.db" in restantes
+        assert f"nomentrace_{jour}_090000.db" not in restantes
+    assert len([n for n in restantes if n.startswith("nomentrace_20261212")]) == 20

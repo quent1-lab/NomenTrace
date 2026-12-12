@@ -193,6 +193,20 @@ def test_lecture_et_ecriture_journalisee(app: FastAPI, admin: TestClient) -> Non
     assert auteurs == [("admin (IA)",)]
 
 
+def test_sauvegarde_avant_les_ecritures_de_l_assistant(app: FastAPI, admin: TestClient) -> None:  # noqa: F811
+    """Une série d'écritures par l'assistant se défait par une restauration : la première
+    écriture prend une sauvegarde, les suivantes de l'heure n'en reprennent pas."""
+    ouvrir(admin, "admin")
+    client = assistant(app, jeton(admin))
+    dossier = app.state.registre.projets[PROJET].sauvegardes
+    avant = set(dossier.glob("*.db"))
+    outil(client, "list_composants", {})
+    assert set(dossier.glob("*.db")) == avant
+    for _ in range(3):
+        assert outil(client, "create_composant", COMPOSANT)["isError"] is False
+    assert len(set(dossier.glob("*.db")) - avant) == 1
+
+
 def test_erreur_metier_rendue_a_l_assistant(app: FastAPI, admin: TestClient) -> None:  # noqa: F811
     ouvrir(admin, "admin")
     client = assistant(app, jeton(admin))

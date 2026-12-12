@@ -296,6 +296,13 @@ OUTILS: tuple[Outil, ...] = (
     ),
     Outil("update_frais", "Modifie des frais de commande.", "PATCH", "/api/frais/{identifiant}"),
     Outil(
+        "create_retour_ligne",
+        "Retour de pièces reçues d'une ligne (renvoi au fournisseur ou réception saisie par"
+        " erreur) : le reçu baisse et les pièces sortent du stock. qte_recue_lue obligatoire.",
+        "POST",
+        "/api/commandes/{numero}/lignes/{identifiant}/retour",
+    ),
+    Outil(
         "create_reception",
         "Enregistre une réception (lots reçus par ligne) ; met le stock à jour.",
         "POST",

@@ -16,6 +16,9 @@ from backend.services import corbeille
 journal_log = logging.getLogger(__name__)
 
 NB_CONSERVEES: int = 20
+# En plus des 20 dernières, la plus récente de chacun des 30 derniers jours où une sauvegarde a
+# été prise : une série de suppressions (une sauvegarde chacune) n'efface plus celle de la veille.
+NB_JOURS_CONSERVES: int = 30
 PREFIXE: str = "nomentrace_"
 MOTIF_NOM = re.compile(r"^nomentrace_\d{8}_\d{6}(-\d+)?\.db$")
 
@@ -39,7 +42,7 @@ def copier_base(source: Path, destination: sqlite3.Connection) -> None:
 
 
 def create_sauvegarde(chemin_base: Path, dossier: Path) -> Path | None:
-    """Copie la base dans le dossier de sauvegardes, puis ne garde que les 20 dernières.
+    """Copie la base dans le dossier de sauvegardes, puis applique la rotation.
 
     Renvoie le chemin de la sauvegarde, ou None si la base n'existe pas encore.
     """
@@ -84,8 +87,17 @@ def describe_sauvegardes(dossier: Path) -> list[dict]:
 
 
 def purge_sauvegardes(dossier: Path, nb_conservees: int = NB_CONSERVEES) -> None:
-    """Supprime les sauvegardes au-delà des plus récentes."""
-    for ancienne in list_sauvegardes(dossier)[nb_conservees:]:
+    """Supprime les sauvegardes au-delà des plus récentes, sauf la dernière de chaque jour
+    (sur les NB_JOURS_CONSERVES derniers jours)."""
+    toutes = list_sauvegardes(dossier)
+    gardees = set(toutes[:nb_conservees])
+    jours: set[str] = set()
+    for chemin in toutes:
+        jour = _ordre(chemin)[0][:8]
+        if jour not in jours and len(jours) < NB_JOURS_CONSERVES:
+            jours.add(jour)
+            gardees.add(chemin)
+    for ancienne in (chemin for chemin in toutes if chemin not in gardees):
         try:
             ancienne.unlink()
         except OSError as erreur:

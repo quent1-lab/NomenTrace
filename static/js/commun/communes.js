@@ -308,7 +308,8 @@ function actionsLigne(projet, ligne) {
     { class: "nombre actions-ligne" },
     annulee ? null : el("button", { type: "button", class: "bouton-lien", onclick: () => modifierLigne(projet, ligne) }, "Modifier"),
     " ",
-    el("button", { type: "button", class: "bouton-lien", onclick: basculer }, annulee ? "Rétablir" : "Annuler"),
+    // Une ligne qui a reçu des pièces ne s'annule pas : ramener sa quantité au reçu renonce au reste.
+    ligne.qte_recue > 0 ? null : el("button", { type: "button", class: "bouton-lien", onclick: basculer }, annulee ? "Rétablir" : "Annuler"),
     " ",
     ligne.qte_recue > 0 ? null : el("button", { type: "button", class: "bouton-lien texte-alerte", onclick: supprimer }, "Supprimer"),
   );

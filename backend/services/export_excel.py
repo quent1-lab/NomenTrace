@@ -53,12 +53,17 @@ FORMAT_MONTANT: str = "#,##0.00"
 
 
 def _write_rows(feuille: Worksheet, lignes: list[dict], colonnes: list[str]) -> None:
+    """Écrit en-tête et lignes dans une feuille neuve. Le rang se compte ici : feuille.max_row
+    parcourt toutes les cellules à chaque appel, ce qui rendait l'export quadratique."""
+    rang = 1
     feuille.append(colonnes)
-    for cellule in feuille[feuille.max_row]:
-        cellule.font = Font(bold=True)
+    for numero in range(1, len(colonnes) + 1):
+        feuille.cell(rang, numero).font = Font(bold=True)
     for ligne in lignes:
+        rang += 1
         feuille.append([tableur.cellule(round_value(c, ligne[c])) for c in colonnes])
-        for cellule, colonne in zip(feuille[feuille.max_row], colonnes, strict=True):
+        for numero, colonne in enumerate(colonnes, start=1):
+            cellule = feuille.cell(rang, numero)
             if isinstance(cellule.value, float) and not colonne.startswith("taux"):
                 cellule.number_format = FORMAT_MONTANT
 
@@ -68,10 +73,12 @@ def _write_attributs(feuille: Worksheet, conn: sqlite3.Connection) -> None:
     colonne_id = next(c.column for c in feuille[1] if c.value == "id")
     valeurs = attributs.valeurs_par_composant(conn)
     libelles = attributs.libelles_valeurs(conn)
+    derniere = feuille.max_row
+    colonne = feuille.max_column
     for attribut in attributs.list_attributs(conn, actifs_seulement=True):
-        colonne = feuille.max_column + 1
+        colonne += 1
         feuille.cell(1, colonne, attributs.entete(attribut)).font = Font(bold=True)
-        for ligne in range(2, feuille.max_row + 1):
+        for ligne in range(2, derniere + 1):
             identifiant = feuille.cell(ligne, colonne_id).value
             valeur = valeurs.get(identifiant, {}).get(attribut["code"])
             feuille.cell(ligne, colonne, attributs.affichage(attribut, valeur, libelles))

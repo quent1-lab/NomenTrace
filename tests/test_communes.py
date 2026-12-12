@@ -574,7 +574,7 @@ def test_reception_du_projet_exige_la_quantite_lue(
     numero_local = copie(app, "beta", passee)["numero"]
     corps = {"lignes": [{"id": ident, "qte": qte}]}
     reponse = client.post(f"/p/beta/api/commandes/{numero_local}/reception", json=corps)
-    assert reponse.status_code == 400
+    assert reponse.status_code == 422
     assert _mouvements(app, "beta", passee) == []
 
 
@@ -613,6 +613,21 @@ def test_statuts_apres_receptions(app: FastAPI, client: TestClient, passee: str)
     assert lecture["statut_affiche"] == "Livre"
     assert lecture["date_reception_reelle"] == "2026-10-22"
     assert client.get(URL).json()["communes"][0]["statut_affiche"] == "Livre"
+
+
+def test_commune_recue_reste_engagee(app: FastAPI, client: TestClient, passee: str) -> None:
+    """B a reçu une pièce : la commune ne se refuse plus, ne s'archive plus, et la ligne de B
+    ne s'annule pas ni ne descend sous son reçu (le reçu disparaissait des calculs)."""
+    ((ident, _, lue),) = _lignes_copie(app, "beta", passee)
+    corps = {"lignes": [{"projet": "beta", "id": ident, "qte": 1, "qte_recue_lue": lue}]}
+    assert client.post(f"{URL}/{passee}/reception", json=corps).status_code == 200
+    assert client.patch(f"{URL}/{passee}", json={"statut": "Refuse"}).status_code == 400
+    assert client.delete(f"{URL}/{passee}").status_code == 400
+    ligne = f"{URL}/{passee}/lignes/beta/{ident}"
+    assert client.patch(ligne, json={"statut_ligne": "Annulee"}).status_code == 400
+    assert client.patch(ligne, json={"qte_commandee": 1}).status_code == 200
+    assert _lignes_copie(app, "beta", passee) == [(ident, 1, 1)]
+    assert copie(app, "beta", passee)["statut"] == "Livre"
 
 
 def test_reception_avant_la_commande_refusee(

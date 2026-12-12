@@ -25,6 +25,7 @@ from backend.models import (
     MouvementCreation,
     Reception,
     RetenuesSuivi,
+    RetourLigne,
 )
 from backend.services import (
     commandes,
@@ -33,6 +34,7 @@ from backend.services import (
     demandes_devis,
     frais,
     mouvements,
+    receptions,
     suivi_achats,
 )
 
@@ -224,6 +226,15 @@ def create_reception(
     return round_output(
         communes.receive_dans_le_projet(conn, conn_comptes, registre, projet, numero, valeurs)
     )
+
+
+@router.post("/commandes/{numero}/lignes/{identifiant}/retour")
+def create_retour(
+    numero: str, identifiant: int, corps: RetourLigne, conn: Conn, auteur: Auteur
+) -> dict:
+    """Retour de pièces reçues : reçu baissé, sortie de stock, statuts recalculés."""
+    valeurs = {**corps.model_dump(), "par_qui": auteur}
+    return round_output(receptions.retour_ligne(conn, numero, identifiant, valeurs))
 
 
 @router.get("/stock")
