@@ -118,6 +118,15 @@ def patch(
     with db.transaction(conn):
         actuel = lire(conn, table, identifiant)
         _verifier_references(conn, table, modifications)
+        if (
+            table == "jalon"
+            and actuel["instantane_le"] is not None
+            and modifications.get("date", actuel["date"]) != actuel["date"]
+        ):
+            raise Conflit(
+                f"L'instantané du jalon « {identifiant} » a été pris le"
+                f" {actuel['instantane_le'][:10]} : sa date ne change plus."
+            )
         if table == "periode":
             verifier_dates(
                 modifications.get("debut", actuel["debut"]), modifications.get("fin", actuel["fin"])

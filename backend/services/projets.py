@@ -61,6 +61,11 @@ class EmplacementsProjet:
         return self.echange / "exports"
 
     @property
+    def jalons(self) -> Path:
+        """Instantanés des jalons, à côté de la base (services/instantanes.py)."""
+        return self.base.parent / "jalons"
+
+    @property
     def imports(self) -> Path:
         return self.echange / "imports"
 

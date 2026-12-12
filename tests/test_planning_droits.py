@@ -11,6 +11,7 @@ from tests.test_comptes import (  # noqa: F401 - fixtures du mode connecté
     creer_compte,
     scrypt_rapide,
 )
+from tests.test_instantanes import FUTUR, _jalon
 from tests.test_planning import _cree, _lot, _planning, _tache
 
 
@@ -65,3 +66,17 @@ def test_membres_suivent_les_comptes(app: FastAPI) -> None:  # noqa: F811
     assert noms["Encadrant extérieur"] is None
     _planning(admin)
     assert len(_planning(admin)["membres"]) == 2
+
+
+def test_reserve_a_l_administrateur(app: FastAPI) -> None:  # noqa: F811
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    creer_compte(app, "plan@ecole.test", "contributeur", permissions=("planning",))
+    admin = connecter(app, "admin@ecole.test")
+    jalon = _jalon(admin, FUTUR)
+    plan = connecter(app, "plan@ecole.test")
+    assert plan.post(f"/api/planning/jalons/{jalon}/instantane").status_code == 403
+    assert admin.post(f"/api/planning/jalons/{jalon}/instantane").status_code == 200
+    assert plan.post(f"/api/planning/jalons/{jalon}/instantane/annuler").status_code == 403
+    # Les champs de l'instantané ne passent pas par la modification ordinaire.
+    reponse = plan.patch(f"/api/planning/jalons/{jalon}", json={"instantane": 0})
+    assert reponse.status_code == 422

@@ -8,10 +8,17 @@ from fastapi import APIRouter, Depends
 
 from backend import db
 from backend.arrondi import round_output
-from backend.deps import Connecte, Projet, get_conn, get_conn_comptes
+from backend.deps import Connecte, Emplacements, Projet, get_conn, get_conn_comptes
 from backend.erreurs import ErreurMetier
 from backend.models import ElementPlanning, TacheCreation, TacheModif
-from backend.services import comptes, droits, planning, planning_lecture, planning_taches
+from backend.services import (
+    comptes,
+    droits,
+    instantanes,
+    planning,
+    planning_lecture,
+    planning_taches,
+)
 
 router = APIRouter(prefix="/api/planning", tags=["planning"])
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
@@ -120,6 +127,19 @@ def apply_decalage(identifiant: str, conn: Conn, jour: date | None = None) -> li
     return planning_taches.decaler_suivantes(conn, identifiant, jour or db.jour_reference(conn))
 
 
+@router.post("/jalons/{identifiant}/instantane")
+def request_instantane(
+    identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements
+) -> dict:
+    """Demande l'instantané d'un jalon : pris tout de suite si sa date est arrivée."""
+    return instantanes.demander(conn, emp, comptes_conn, identifiant)
+
+
+@router.post("/jalons/{identifiant}/instantane/annuler")
+def cancel_instantane(identifiant: str, conn: Conn) -> dict:
+    return instantanes.annuler(conn, identifiant)
+
+
 @router.post("/{chemin}", status_code=201)
 def create_element(chemin: TableChemin, corps: ElementPlanning, conn: Conn) -> dict:
     table = TABLES[chemin]
@@ -132,10 +152,20 @@ def create_element(chemin: TableChemin, corps: ElementPlanning, conn: Conn) -> d
 
 @router.patch("/{chemin}/{identifiant}")
 def update_element(
-    chemin: TableChemin, identifiant: str, corps: ElementPlanning, conn: Conn
+    chemin: TableChemin,
+    identifiant: str,
+    corps: ElementPlanning,
+    conn: Conn,
+    comptes_conn: ConnComptes,
+    emp: Emplacements,
 ) -> dict:
     table = TABLES[chemin]
-    return planning.patch(conn, table, identifiant, _valeurs(table, corps))
+    resultat = planning.patch(conn, table, identifiant, _valeurs(table, corps))
+    if table == "jalon" and resultat["instantane"] and resultat["instantane_le"] is None:
+        # Date avancée au jour ou avant : l'instantané prévu est pris maintenant.
+        instantanes.prendre_dus(emp, comptes_conn, conn=conn)
+        resultat = planning.lire(conn, table, identifiant, actif=False)
+    return resultat
 
 
 @router.post("/{chemin}/{identifiant}/archiver")

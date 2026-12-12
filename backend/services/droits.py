@@ -377,6 +377,9 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("PATCH", "/api/planning/{chemin}/{identifiant}"): PLAN,
     ("POST", "/api/planning/{chemin}/{identifiant}/archiver"): PLAN,
     ("POST", "/api/planning/{chemin}/{identifiant}/desarchiver"): PLAN,
+    # Instantané d'un jalon (PLA-02) : demandé ou annulé par l'administrateur du projet.
+    ("POST", "/api/planning/jalons/{identifiant}/instantane"): ADMIN,
+    ("POST", "/api/planning/jalons/{identifiant}/instantane/annuler"): ADMIN,
     ("POST", "/api/planning/taches"): PLAN,
     ("GET", "/api/planning/taches/{identifiant}"): LECTURE,
     ("PATCH", "/api/planning/taches/{identifiant}"): ECRITURE,

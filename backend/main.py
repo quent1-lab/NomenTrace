@@ -4,6 +4,7 @@ import logging
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -45,7 +46,14 @@ from backend.routes import (
     sauvegardes as routes_sauvegardes,
 )
 from backend.securite import install_securite
-from backend.services import authentification, comptes, projets, reference, sauvegardes
+from backend.services import (
+    authentification,
+    comptes,
+    instantanes,
+    projets,
+    reference,
+    sauvegardes,
+)
 from backend.services import communes as services_communes
 from backend.services.export_excel import PlanificateurExport
 
@@ -211,6 +219,24 @@ def _preparer_projets(etat: Any, ancienne_base: Path) -> None:
             etat.exports[code] = PlanificateurExport(emp.base, emp.exports)
 
 
+def _controler_instantanes(etat: Any, code: str) -> None:
+    """Une fois par jour et par projet : prend les instantanés de jalon arrivés à leur date."""
+    jour = date.today()
+    if etat.instantanes_controles.get(code) == jour:
+        return
+    etat.instantanes_controles[code] = jour
+    emp = etat.registre.projets.get(code)
+    if emp is None or code in etat.registre.references:
+        return
+    conn = db.connect(etat.chemin_comptes)
+    try:
+        instantanes.prendre_dus(emp, conn, jour)
+    except (OSError, sqlite3.Error, ErreurMetier) as erreur:
+        journal_log.error("Contrôle des instantanés du projet %s en échec : %s", code, erreur)
+    finally:
+        conn.close()
+
+
 def _propager_reglage_commun(etat: Any, code_ref: str) -> None:
     """Un réglage commun a changé : chaque projet du dossier le reçoit aussitôt."""
     conn = db.connect(etat.chemin_comptes)
@@ -257,6 +283,8 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         _preparer_projets(application.state, chemin_ancienne_base)
+        for code in list(application.state.registre.projets):
+            _controler_instantanes(application.state, code)
         if local:
             journal_log.warning(
                 "Mode local : aucune connexion demandée, requêtes acceptées depuis ce poste seul."
@@ -279,8 +307,24 @@ def create_app(
     app.state.envoi_max = envoi_max_octets or config.ENVOI_MAX_MO * MO
     app.state.registre = projets.Registre()
     app.state.exports = {}
+    # Jour du dernier contrôle des instantanés de jalon, par projet.
+    app.state.instantanes_controles = {}
     app.state.limiteurs = authentification.Limiteurs()
     _install_error_handlers(app)
+
+    @app.middleware("http")
+    async def _instantanes_du_jour(
+        request: Request, suite: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Première requête du jour sur un projet : instantanés de jalon arrivés à leur date."""
+        projet = getattr(request.state, "projet", None)
+        if (
+            projet is not None
+            and request.url.path.startswith("/api/")
+            and app.state.instantanes_controles.get(projet) != date.today()
+        ):
+            await run_in_threadpool(_controler_instantanes, app.state, projet)
+        return await suite(request)
 
     @app.middleware("http")
     async def _signaler_modification(
