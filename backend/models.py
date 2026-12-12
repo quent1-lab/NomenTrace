@@ -7,7 +7,7 @@ paramétrables sont validées contre la table valeur_liste par les services.
 import re
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, field_validator
 
 # Listes paramétrables (table valeur_liste) : validées contre la base par le service.
 ValeurListe = str
@@ -50,10 +50,33 @@ def _verifier_lien(valeur: str | None) -> str | None:
 Lien = Annotated[str | None, AfterValidator(_verifier_lien)]
 
 
+# Caractères de contrôle (hors tabulation et retours à la ligne) : invisibles, souvent
+# collés depuis un PDF, et refusés par Excel, ce qui bloquait tout l'export du projet.
+CONTROLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+# Plus grand entier que SQLite sait stocker : au-delà, l'écriture échouait en erreur 500.
+ENTIER_MAX = 2**63 - 1
+
+
+def _assainir(valeur: Any) -> Any:
+    if isinstance(valeur, str):
+        return CONTROLE.sub("", valeur)
+    if isinstance(valeur, int) and not isinstance(valeur, bool) and abs(valeur) > ENTIER_MAX:
+        raise ValueError("nombre trop grand")
+    if isinstance(valeur, list):
+        return [_assainir(v) for v in valeur]
+    return valeur
+
+
 class Modele(BaseModel):
-    """Base commune : champs inconnus refusés, espaces de bord retirés."""
+    """Base commune : champs inconnus refusés, espaces de bord et caractères de contrôle
+    retirés, entiers bornés à ce que la base peut stocker."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def _valeur_saine(cls, valeur: Any) -> Any:
+        return _assainir(valeur)
 
 
 class SanteReponse(BaseModel):

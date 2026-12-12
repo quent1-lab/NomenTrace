@@ -16,8 +16,6 @@ from openpyxl import Workbook
 from backend import db
 from backend.services import tableur
 
-CATEGORIES: tuple[str, ...] = ("modification", "achat", "stock", "montage", "document")
-ORIGINES: frozenset[str] = frozenset({"interface", "import"})
 TAILLE_PAGE_MAX: int = 500
 
 # Journal qui concerne un composant, avec le fichier importé éventuel. Chaque bloc renvoie
@@ -188,7 +186,7 @@ def build_export_journal(conn: sqlite3.Connection, filtres: FiltresJournal) -> b
     feuille.title = "Historique"
     feuille.append([titre for _, titre in COLONNES_EXPORT])
     for ligne in lignes:
-        feuille.append([ligne[cle] for cle, _ in COLONNES_EXPORT])
+        feuille.append([tableur.cellule(ligne[cle]) for cle, _ in COLONNES_EXPORT])
     feuille.freeze_panes = "A2"
     for colonne, largeur in zip("ABCDEFGHI", (20, 16, 24, 22, 30, 30, 11, 18, 30), strict=True):
         feuille.column_dimensions[colonne].width = largeur

@@ -1,6 +1,15 @@
 """Outils communs aux classeurs Excel produits par Nomentrace."""
 
+from typing import Any
+
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+
+def cellule(valeur: Any) -> Any:
+    """Valeur écrivable dans une cellule : un texte saisi avant le filtrage des caractères de
+    contrôle (ou écrit hors de l'API) ne doit pas faire échouer tout le classeur."""
+    return ILLEGAL_CHARACTERS_RE.sub("", valeur) if isinstance(valeur, str) else valeur
 
 
 def neutraliser_formules(classeur: Workbook) -> None:

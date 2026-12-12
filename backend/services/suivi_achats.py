@@ -46,7 +46,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from backend import db
 from backend.erreurs import ErreurMetier
-from backend.services import commandes
+from backend.services import commandes, tableur
 from backend.services import import_doublons as doublons
 
 journal_log = logging.getLogger(__name__)
@@ -635,7 +635,7 @@ def _ecrire(cellule: Cell | None, valeur: Any) -> None:
     Une case secondaire d'un bloc fusionné n'est pas écrite : le bloc a déjà sa valeur."""
     if cellule is None or valeur is None or isinstance(cellule, MergedCell):
         return
-    cellule.value = valeur
+    cellule.value = tableur.cellule(valeur)
     if isinstance(valeur, str) and valeur.startswith("="):
         cellule.data_type = "s"
 

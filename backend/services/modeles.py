@@ -21,7 +21,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from backend import db
 from backend.erreurs import Introuvable
-from backend.services import attributs, parametres
+from backend.services import attributs, parametres, tableur
 from backend.services.import_colonnes import (
     COLONNE_ENSEMBLE,
     COLONNE_QTE_ENSEMBLE,
@@ -72,7 +72,7 @@ def _valeur_cellule(colonne: Colonne, composant: dict, libelles: dict, ctx: dict
 
 
 def _ecrire(feuille: Worksheet, ligne: int, colonne: int, valeur: Any) -> None:
-    cellule = feuille.cell(row=ligne, column=colonne, value=valeur)
+    cellule = feuille.cell(row=ligne, column=colonne, value=tableur.cellule(valeur))
     if isinstance(valeur, str):
         cellule.data_type = "s"  # un texte commençant par « = » ne devient pas une formule
 

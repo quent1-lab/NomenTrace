@@ -169,7 +169,7 @@ def build_excel(donnees: dict) -> bytes:
     feuille["A1"].font = Font(bold=True, size=14)
     feuille.append([])
     for libelle, valeur in _entete(donnees):
-        feuille.append([libelle, valeur])
+        feuille.append([libelle, tableur.cellule(valeur)])
         feuille.cell(feuille.max_row, 1).font = Font(bold=True)
         feuille.cell(feuille.max_row, 2).alignment = Alignment(wrap_text=True, vertical="top")
     feuille.append([])
@@ -182,7 +182,7 @@ def build_excel(donnees: dict) -> bytes:
         cellule.font = Font(bold=True)
         cellule.fill = fond
     for ligne in donnees["lignes"]:
-        feuille.append([ligne[cle] for cle, _ in COLONNES])
+        feuille.append([tableur.cellule(ligne[cle]) for cle, _ in COLONNES])
         for cellule in feuille[feuille.max_row]:
             cellule.border = Border(bottom=trait)
             cellule.alignment = Alignment(wrap_text=True, vertical="top")

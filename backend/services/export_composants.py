@@ -178,7 +178,7 @@ def build_export_composants(
     for cellule in feuille[1]:
         cellule.font = Font(bold=True)
     for composant in lignes:
-        feuille.append([_cellule(c, composant, ctx) for c in colonnes])
+        feuille.append([tableur.cellule(_cellule(c, composant, ctx)) for c in colonnes])
         for rang, cle in enumerate(colonnes, start=1):
             numero = _format(cle, composant)
             if numero:

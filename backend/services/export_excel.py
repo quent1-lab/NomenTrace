@@ -57,7 +57,7 @@ def _write_rows(feuille: Worksheet, lignes: list[dict], colonnes: list[str]) -> 
     for cellule in feuille[feuille.max_row]:
         cellule.font = Font(bold=True)
     for ligne in lignes:
-        feuille.append([round_value(c, ligne[c]) for c in colonnes])
+        feuille.append([tableur.cellule(round_value(c, ligne[c])) for c in colonnes])
         for cellule, colonne in zip(feuille[feuille.max_row], colonnes, strict=True):
             if isinstance(cellule.value, float) and not colonne.startswith("taux"):
                 cellule.number_format = FORMAT_MONTANT
