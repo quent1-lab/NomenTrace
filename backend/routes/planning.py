@@ -177,13 +177,30 @@ def update_element(
     return resultat
 
 
+def _exiger_admin_si_instantane(
+    chemin: str, identifiant: str, conn: sqlite3.Connection, utilisateur: droits.Utilisateur
+) -> None:
+    """Un jalon dont l'instantané est pris ne s'archive ni ne se désarchive que par un
+    administrateur ; les autres éléments restent à la permission planning."""
+    if chemin == "jalons":
+        jalon = planning.lire(conn, "jalon", identifiant, actif=False)
+        if jalon["instantane_le"] is not None:
+            droits.exiger_admin(utilisateur)
+
+
 @router.post("/{chemin}/{identifiant}/archiver")
-def archive_element(chemin: TableChemin, identifiant: str, conn: Conn) -> dict:
+def archive_element(
+    chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte
+) -> dict:
+    _exiger_admin_si_instantane(chemin, identifiant, conn, utilisateur)
     planning.archiver(conn, TABLES[chemin], identifiant)
     return {"statut": "archivé"}
 
 
 @router.post("/{chemin}/{identifiant}/desarchiver")
-def unarchive_element(chemin: TableChemin, identifiant: str, conn: Conn) -> dict:
+def unarchive_element(
+    chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte
+) -> dict:
+    _exiger_admin_si_instantane(chemin, identifiant, conn, utilisateur)
     planning.desarchiver(conn, TABLES[chemin], identifiant)
     return {"statut": "désarchivé"}

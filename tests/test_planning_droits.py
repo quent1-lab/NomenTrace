@@ -95,3 +95,20 @@ def test_instantane_ne_recopie_pas_les_comptes(app: FastAPI) -> None:  # noqa: F
     assert reponse.status_code == 200, reponse.text
     assert [m["nom"] for m in reponse.json()["membres"]] == ["admin"]
     assert "nouveau" in [m["nom"] for m in _planning(admin)["membres"]]
+
+
+def test_archiver_un_jalon_pris_reserve_a_l_administrateur(app: FastAPI) -> None:  # noqa: F811
+    """Le serveur, pas seulement l'écran, réserve à l'administrateur l'archivage d'un jalon
+    dont l'instantané est pris ; un jalon sans instantané reste à la permission planning."""
+    creer_compte(app, "admin@ecole.test", "administrateur")
+    creer_compte(app, "plan@ecole.test", "contributeur", permissions=("planning",))
+    admin = connecter(app, "admin@ecole.test")
+    pris = _jalon(admin, PASSE)
+    assert admin.post(f"/api/planning/jalons/{pris}/instantane").status_code == 200
+    libre = _jalon(admin, FUTUR, nom="Sans instantané")
+    plan = connecter(app, "plan@ecole.test")
+    assert plan.post(f"/api/planning/jalons/{pris}/archiver").status_code == 403
+    assert plan.post(f"/api/planning/jalons/{libre}/archiver").status_code == 200
+    assert admin.post(f"/api/planning/jalons/{pris}/archiver").status_code == 200
+    assert plan.post(f"/api/planning/jalons/{pris}/desarchiver").status_code == 403
+    assert admin.post(f"/api/planning/jalons/{pris}/desarchiver").status_code == 200

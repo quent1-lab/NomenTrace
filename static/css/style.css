@@ -5760,4 +5760,19 @@ body.mode-instantane {
   .table--differences td + td {
     padding-top: 0;
   }
+
+  /* Le retour à la ligne, interdit dans les tableaux au téléphone, est permis ici : les
+     changements empilés et les libellés de la synthèse tiennent alors dans le panneau. */
+  .table--differences td,
+  .table--comparaison th:first-child,
+  .table--comparaison td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .table--comparaison th,
+  .table--comparaison td {
+    padding-left: var(--espace-1);
+    padding-right: var(--espace-1);
+  }
 }

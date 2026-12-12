@@ -18,6 +18,7 @@ from backend.services import (
     budgets,
     comptes,
     hierarchie,
+    instantanes,
     parametres,
     projets,
     reference,
@@ -80,14 +81,21 @@ def read_session(
 ) -> dict:
     nom_projet = parametres.get_parametre(conn, "nom_projet") if utilisateur.role else None
     situation = reference.situation(conn_comptes, conn, get_projet(request))
+    nom_equipe = projets.get_nom_equipe(conn_comptes, get_projet(request))
+    saisie_budget = budgets.saisie_du_dossier(conn_comptes, situation["dossier"])
+    # Un instantané montre l'équipe et le dossier du jour de sa prise, pas ceux d'aujourd'hui.
+    contexte = instantanes.contexte_enregistre(conn)
+    if contexte is not None:
+        nom_equipe, saisie_budget = contexte["nom_equipe"], contexte["saisie_budget"]
+        situation["dossier"] = contexte["dossier"]
     # La page du dossier (commandes communes) ne s'ouvre qu'à qui voit le dossier.
     dossier = situation["dossier"] and hierarchie.get_dossier(conn_comptes, situation["dossier"])
     return {
         "utilisateur": utilisateur.description(),
         "nom_projet": nom_projet,
-        "nom_equipe": projets.get_nom_equipe(conn_comptes, get_projet(request)),
+        "nom_equipe": nom_equipe,
         **situation,
-        "saisie_budget": budgets.saisie_du_dossier(conn_comptes, situation["dossier"]),
+        "saisie_budget": saisie_budget,
         # Le suivi d'un service achats est une option du projet (migration 040).
         "suivi_service_achats": parametres.suivi_actif(conn) if utilisateur.role else False,
         "voit_dossier": bool(dossier)

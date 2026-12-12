@@ -770,7 +770,7 @@ la date du jalon » quand l'instantané a été pris en retard : l'instantané m
 projet de la prise, pas celui de la date du jalon. Elle donne aussi les chiffres du jour de la
 prise : nombre de composants, coût estimé, achats reçus, avancement du planning. Si les règles
 de calcul de l'outil ont changé depuis, une phrase le dit, et la comparaison montre alors les
-chiffres recalculés avec les règles d'aujourd'hui. Le menu « ⋯ » archive le jalon ; son
+chiffres recalculés avec les règles d'aujourd'hui. Le menu « ⋯ » archive le jalon (réservé à l'administrateur quand l'instantané est pris) ; son
 instantané est gardé. Deux liens ouvrent l'instantané (« Voir le projet au JJ/MM/AAAA ») et la
 comparaison avec aujourd'hui.
 
@@ -782,7 +782,7 @@ projet vivant. Rien ne s'y modifie : les boutons d'écriture n'existent pas et l
 refuse toute écriture. Pour ne jamais confondre avec le projet actuel, un bandeau reste collé
 en haut (« Vous regardez le projet tel qu'il était le JJ/MM/AAAA »), le fond est teinté, le
 menu porte la pastille « Instantané du JJ/MM/AAAA » et chaque titre d'écran se termine par
-« au JJ/MM/AAAA ». Les écrans Imports et Jalons sont retirés du menu. Le bandeau propose
+« au JJ/MM/AAAA ». L'en-tête garde le nom d'équipe du jour de la prise. Les écrans Imports et Jalons sont retirés du menu. Le bandeau propose
 « Comparer à aujourd'hui » et « Revenir au projet actuel ». Les documents joints se lisent
 comme dans le projet, même si leur fiche a été supprimée depuis, et les exports se téléchargent.
 

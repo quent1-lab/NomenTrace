@@ -78,6 +78,14 @@ def contexte_commun(conn_comptes: sqlite3.Connection, code: str) -> dict:
     return {**ligne, "saisie_budget": budgets.saisie_du_dossier(conn_comptes, ligne["dossier"])}
 
 
+def contexte_enregistre(conn: sqlite3.Connection) -> dict | None:
+    """Ce que l'instantané ouvert par `conn` a recopié de la base commune à la prise (nom
+    d'équipe, dossier, organisme, saisie du budget) ; None hors d'un instantané."""
+    if not db.table_existe(conn, "instantane_contexte"):
+        return None
+    return db.fetch_one(conn, "SELECT * FROM instantane_contexte")
+
+
 def synthese(conn: sqlite3.Connection) -> dict:
     """Chiffres du projet en pleine précision : indicateurs de pilotage et avancement planning."""
     return {

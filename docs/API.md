@@ -299,7 +299,9 @@ dans [MODELE.md](MODELE.md#planning). Rien ne se supprime : un élément s'archi
 | POST | `/api/planning/jalons/{id}/instantane/annuler` | Retire un instantané prévu (administrateur du projet) ; 409 une fois pris |
 | GET | `/api/planning/comparaison` | Compare l'instantané `avant` (identifiant de jalon) à l'instantané `apres`, ou à l'état actuel s'il est omis. Renvoie `avant` et `apres` (les deux états), `synthese` (par indicateur : valeur avant, valeur après, écart), `composants` et `taches` (nouveaux, retirés, modifiés champ par champ). Lecture, sans droit particulier ; introuvable sous l'adresse d'un instantané |
 
-Changer la date d'un jalon dont l'instantané est pris est refusé (409). L'assistant IA n'a
+Changer la date d'un jalon dont l'instantané est pris est refusé (409), et l'archiver ou le
+désarchiver est réservé à l'administrateur du projet (403 sinon, même avec la permission
+« planning »). L'assistant IA n'a
 aucun outil pour les instantanés.
 
 ### Lire un instantané
@@ -317,6 +319,8 @@ différences.
   dossier.
 - Un jalon sans instantané pris, ou un identifiant mal formé, reçoit 404.
 - Un instantané pris par une version plus récente de Nomentrace reçoit 409.
+- `/api/session` y renvoie le nom d'équipe, le dossier et le mode de saisie du budget
+  enregistrés à la prise.
 - Un instantané d'un schéma plus ancien se lit sur une copie de travail migrée (voir
   [ARCHITECTURE.md](ARCHITECTURE.md)) ; la réponse est la même.
 
