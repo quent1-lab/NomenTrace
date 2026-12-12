@@ -118,8 +118,12 @@ total, le taux de TVA par défaut et la taille maximale d'un document joint (20 
 défaut), qu'on relève pour de grosses fiches techniques sans dépasser le plafond d'envoi du
 serveur, indiqué sous le champ. Le préfixe est obligatoire avant de créer le premier
 composant ; le changer plus tard ne renomme pas les composants existants. La section
-Établissement reçoit le nom de l'établissement, les adresses de livraison et de facturation
-et le contact achats, repris dans les demandes de devis envoyées aux fournisseurs. Dans un projet rangé
+Structure reçoit le nom de la structure qui achète (école, association, entreprise), son SIRET,
+son numéro de TVA intracommunautaire, les adresses de livraison et de facturation, le contact
+achats et des mentions pour la facture (code service, numéro de commande, exonération de TVA :
+ce que le fournisseur doit reporter sur sa facture), repris dans l'en-tête des demandes de
+devis envoyées aux fournisseurs, en PDF comme en Excel. Une dernière option, « Suivi du service
+achats », est décrite plus bas, à la section du même nom. Dans un projet rangé
 dont le dossier ne donne pas de nom ou de budget à ses projets, ces réglages restent modifiables dans le panneau « Réglages propres au projet », au-dessus
 des réglages imposés. Si l'organisme fait saisir les budgets en TTC, le champ s'appelle « Budget TTC » : le montant est converti en HT au taux de TVA par défaut. Un logo,
 image PNG ou JPEG de 2 Mo au plus, s'y ajoute : il se place en haut à droite du PDF et du
@@ -478,7 +482,7 @@ saisies, et c'est sa validation qui passe la commande à « Livrée ».
 
 Une commande est à réceptionner quand sa livraison est acquise et que des lignes ne sont pas
 reçues : statut livré, ou statut commandé ou livré en partie avec une date de réception
-annoncée atteinte (posée par le suivi de l'établissement). Une commande qui attend
+annoncée atteinte (posée par le suivi du service achats). Une commande qui attend
 seulement son colis ne l'est pas. L'écran Achats la marque d'un badge « à réceptionner » et
 propose la case « À réceptionner uniquement » (adresse `#/achats?recevoir=1`). Sur la page
 de la commande, un bandeau dit d'où vient la livraison et son bouton « Réceptionner le
@@ -504,13 +508,13 @@ la liste de ces composants en mode Achat, avec le reste à commander et le prix 
 modifiables, et un bouton qui les ajoute tous en une fois. Un composant déjà présent dans un
 autre devis en cours est signalé et décoché d'office. Sur une commande déjà passée, les lignes
 ajoutées sont « commandées » et un rappel invite à prévenir le fournisseur ou
-l'établissement ; transmise au suivi, la commande y reçoit ces lignes au passage suivant.
+le service achats ; transmise au suivi, la commande y reçoit ces lignes au passage suivant.
 
 Dès qu'une commande a des lignes, sa page propose le document à envoyer au fournisseur, en
 PDF ou en Excel : la liste des articles à chiffrer (référence, désignation, fabricant,
 quantité, lien produit), sans prix, avec une date de réponse souhaitée facultative. L'en-tête
-reprend l'établissement, ses adresses et son contact achats, saisis dans Paramètres ›
-Projet, la personne connectée comme demandeur et le numéro de compte client noté sur la
+reprend la structure (nom, SIRET, numéro de TVA intracommunautaire, mentions pour la
+facture), ses adresses et son contact achats, saisis dans Paramètres › Projet, la personne connectée comme demandeur et le numéro de compte client noté sur la
 fiche du fournisseur.
 
 « Préparer les demandes de devis » part de l'autre bout. Le panneau rassemble les
@@ -528,18 +532,27 @@ nettoyage), l'identifiant ouvre la fiche dans un nouvel onglet : ce qui est en c
 intact. Une petite icône à côté de l'identifiant ouvre directement la page produit, quand le
 composant en a une et que la liste la connaît.
 
-### Le suivi de l'établissement
+### Le suivi du service achats
 
-Quand l'établissement passe lui-même les commandes, il tient souvent son propre suivi dans
+Quand un service achats passe lui-même les commandes, il tient souvent son propre suivi dans
 un classeur imposé, partagé avec l'équipe. Nomentrace le complète et le relit sans en
 changer la forme.
 
-Sur la page d'une commande, « Transmettre au suivi » marque un devis reçu comme envoyé à
-l'établissement. Dans l'écran Achats, « Suivi de l'établissement » reçoit la dernière
+C'est une option du projet : Paramètres › Projet, section Structure, champ « Suivi du service
+achats », Activé ou Désactivé. Les bases qui existaient avant cette option l'ont activée, pour
+que rien ne disparaisse ; un projet créé ensuite l'a désactivée. Désactivée, l'option masque
+les boutons « Suivi du service achats » et « Transmettre au suivi », ainsi que le cadre de
+suivi des fiches de commande, et le serveur refuse l'analyse et l'application d'un classeur.
+Le champ « Montant réel HT » d'une commande reste visible dans tous les cas : un montant
+facturé se saisit sans suivi. Dans un projet rangé, l'option suit la famille Structure du
+dossier.
+
+Sur la page d'une commande, « Transmettre au suivi » marque un devis reçu comme envoyé au
+service achats. Dans l'écran Achats, « Suivi du service achats » reçoit la dernière
 version du fichier. Nomentrace y repère les colonnes par leur titre (fournisseur,
-référence, désignation, quantité, montant HT, date du devis, puis les colonnes de
-l'établissement) et la légende des couleurs de l'en-tête. Il propose alors, commande par
-commande, ce que l'établissement a rempli : passage en commande d'après la couleur de la
+référence, désignation, quantité, montant HT, date du devis, puis les colonnes du
+service achats) et la légende des couleurs de l'en-tête. Il propose alors, commande par
+commande, ce que le service achats a rempli : passage en commande d'après la couleur de la
 ligne, dates de commande et de livraison prévue (confirmées si elles sont en bleu,
 estimées sinon), date de réception, montant de la commande, commentaire. Chaque changement
 se coche ou se décoche. « Appliquer » enregistre ce qui est retenu et rend le fichier
@@ -558,22 +571,22 @@ panneau propose « Associer 8 lignes à CMD-003 », coché d'office quand chaque
 commande a trouvé la sienne, et signale les écarts de quantité ou de montant sans jamais
 corriger le fichier. Retenue, l'association écrit la référence dans la colonne masquée et la
 commande n'est pas ajoutée une seconde fois. Décochée, ses lignes sont ajoutées en bas
-du fichier et ce que l'établissement y a noté n'est pas repris : le panneau barre les
+du fichier et ce que le service achats y a noté n'est pas repris : le panneau barre les
 propositions de cette commande et recompte aussitôt les lignes à ajouter et à compléter.
 Une ligne qui ne correspond à rien est listée
 avec son fournisseur et sa désignation, et laissée telle quelle. Les cases que
-l'établissement fusionne sur toutes les lignes d'une commande (fournisseur, dates, montant)
+le service achats fusionne sur toutes les lignes d'une commande (fournisseur, dates, montant)
 se lisent une fois et ne sont jamais réécrites. À chaque passage, les cases
 encore vides d'une ligne déjà écrite sont complétées de ce que Nomentrace sait depuis, par
 exemple une date de devis saisie après la transmission ; une case remplie, par
-l'établissement ou à la main, n'est jamais réécrite.
+le service achats ou à la main, n'est jamais réécrite.
 
 La date du devis vient du champ « Réception du devis » de la commande. Elle se pose d'elle-même,
 à la date du jour, quand la commande passe au statut « Devis reçu » ou quand un document de
 type Devis y est joint, si elle était vide. Transmettre au suivi une commande sans date de
 devis demande confirmation.
 
-Le montant de la commande saisi par l'établissement, frais compris, remplace l'estimation
+Le montant réel de la commande, lu dans le suivi du service achats ou saisi à la main, frais compris, remplace l'estimation
 dans le montant engagé. Une ligne colorée « livré » ne réceptionne rien : elle note une
 réception annoncée, et la réception réelle, avec ses quantités, se saisit dans Nomentrace.
 Après l'application d'un fichier, un panneau « Livrées, à réceptionner » liste les commandes
@@ -591,16 +604,35 @@ Une réception partielle est normale. Chaque réception crée un mouvement d'ent
 et le statut de la commande passe tout seul à « livré en partie » ou « livré ». Une fois la
 réception validée, un panneau « Ajouté au stock » liste chaque composant entré, les pièces
 ajoutées, le stock obtenu et l'emplacement ; il signale les composants sans emplacement,
-que la page Stock ne saurait pas situer, et reste affiché jusqu'à « Fermer ». Une ligne
-dont des pièces ont été reçues ne se supprime plus ; on la passe au statut Annulée si
-besoin.
+que la page Stock ne saurait pas situer, et reste affiché jusqu'à « Fermer ». Le reçu d'une ligne ne se saisit pas à la main : il ne bouge que par une réception ou un
+retour, et le statut « Reçue » d'une ligne ne se choisit pas non plus. La saisie de réception
+exige la quantité déjà reçue lue à l'ouverture : si la ligne a changé entre-temps (un double
+envoi, un autre poste), le serveur refuse la réception en 409 au lieu de la compter deux fois.
+
+### Rendre des pièces reçues
+
+Une ligne dont des pièces ont été reçues ne se supprime pas, ne s'annule pas et ne descend pas
+sous son reçu. Sur sa ligne, le bouton « Retour » remplace la croix : on y saisit la quantité
+rendue (en lots, de 1 jusqu'au reçu) et un motif facultatif, par exemple une pièce
+défectueuse ou une erreur de saisie. Le reçu de la ligne baisse, les pièces sortent du stock
+par un mouvement de type « Retour fournisseur » (une valeur système de la liste des types de
+mouvement), et le statut de la ligne et celui de la commande se recalculent : une ligne
+entièrement rendue redevient « Commandée », la commande repasse « Commandé » si plus rien
+n'est reçu. Le retour est refusé quand les pièces ne sont plus au stock, par exemple
+parce qu'elles sont déjà montées ; il faut d'abord les démonter. Pour renoncer au reste d'une
+ligne qui n'est pas arrivée, on ramène sa quantité commandée au reçu : la ligne passe « Reçue »
+et la commande peut se clore. Une commande qui a reçu des pièces ne se refuse pas, ne repasse
+pas en devis et ne s'archive pas (le bouton Archiver disparaît) : elle reste dans la liste,
+filtrable par statut. La protection du reçu vaut aussi pour les commandes communes, refus et archivage compris.
+Le retour, lui, se fait sur la commande du projet : le serveur le refuse sur la copie d'une
+commande commune et renvoie au dossier.
 
 ## Stock et montage
 
 L'écran Stock montre l'état du stock de chaque composant et le journal des mouvements,
 filtrable par type et par ensemble. « + Nouveau mouvement » enregistre à la main un
 inventaire, un prêt, une sortie ou un retour de montage. Le type « Stock initial » n'y est
-pas proposé : il se règle par la quantité déjà disponible, sur la fiche du composant. Une sortie (montage, perte, casse,
+pas proposé, ni « Retour fournisseur », qui se pose par le bouton « Retour » d'une ligne de commande : il se règle par la quantité déjà disponible, sur la fiche du composant. Une sortie (montage, perte, casse,
 inventaire en sortie) qui dépasse le stock du composant est refusée, avec le stock restant
 dans le message : il faut d'abord enregistrer l'entrée qui manque, réception ou inventaire.
 Une entrée est toujours permise. Une sortie de montage vers un
@@ -871,8 +903,8 @@ phase d'essais. Une sauvegarde est prise avant, et une ligne trace la purge.
 
 ## Organismes, dossiers et projets
 
-Un serveur suit plusieurs projets, rangés sur trois niveaux : l'organisme (une école, un
-département), le dossier (une édition d'une épreuve, par exemple « Épreuve 2027 ») et le
+Un serveur suit plusieurs projets, rangés sur trois niveaux : l'organisme (une école, une
+association, une entreprise), le dossier (une édition d'une épreuve, par exemple « Épreuve 2027 ») et le
 projet (le robot d'une équipe). Organismes et dossiers se créent dans l'application : leur
 code d'adresse, choisi à la création, ne change plus ; leur nom, si.
 
@@ -911,7 +943,7 @@ dossier, sans pouvoir ouvrir ceux dont ils ne sont pas membres.
 Un dossier impose par défaut à ses projets une partie de leurs réglages : les blocs (code, nom, ordre,
 description), les listes « modes d'approvisionnement », « criticités », « types de
 mouvement » et « types de frais », les attributs et leurs valeurs, les champs obligatoires,
-la TVA par défaut, la taille maximale d'un document, l'établissement, ses adresses, son contact achats et son logo, et le nom
+la TVA par défaut, la taille maximale d'un document, la structure, ses adresses, son contact achats et son logo, et le nom
 du projet. Ces réglages communs se modifient depuis la page du dossier, bouton
 « Paramètres communs », dans les mêmes écrans que ceux d'un projet ; chaque modification est
 aussitôt recopiée dans tous les projets du dossier. Dans un projet rangé, ils restent
@@ -933,8 +965,8 @@ Un clic sur le titre déplie le panneau, qui reste ouvert après un enregistreme
 Le panneau « Autonomie des projets » laisse la gestion de
 l'organisme choisir, pour quatre familles, si elle reste imposée ou devient libre dans
 chaque projet : les blocs, les listes de valeurs (modes d'approvisionnement, criticités,
-types de mouvement et de frais), les attributs, et l'établissement (TVA, coordonnées, logo,
-champs obligatoires, taille des documents). Les autres membres le voient en lecture seule.
+types de mouvement et de frais), les attributs, et la structure (TVA, coordonnées, logo,
+suivi du service achats, champs obligatoires, taille des documents). Les autres membres le voient en lecture seule.
 Passer une famille en « libre » est toujours permis : chaque projet garde sa copie du
 moment, qu'il peut alors modifier, et plus rien ne la défait quand les paramètres communs
 changent. Dans un projet, l'onglet d'une famille libre redevient modifiable (par exemple
@@ -1050,12 +1082,12 @@ fiche de ses composants ; un projet qui rejoint la commande plus tard le reçoit
 demande de devis, en PDF ou en Excel, reprend les articles de tous les projets, un même
 article regroupé avec la somme des quantités.
 
-Une commande commune se transmet au suivi de l'établissement depuis sa page, puis passe par
-le bouton « Suivi de l'établissement » du panneau des commandes communes, sur la page du
+Une commande commune se transmet au suivi du service achats depuis sa page, puis passe par
+le bouton « Suivi du service achats » du panneau des commandes communes, sur la page du
 dossier : on y envoie le classeur, comme pour un projet. La commune y figure par ses lignes de
 composants, une par ligne de chaque projet, et par ses frais ; les commandes des projets n'y
-figurent pas, pour que l'établissement ne voie pas deux fois la même ligne. Au retour, si
-l'établissement a mis un montant sur chaque ligne de la commune, la part de chaque projet est
+figurent pas, pour que le service achats ne voie pas deux fois la même ligne. Au retour, si
+le service achats a mis un montant sur chaque ligne de la commune, la part de chaque projet est
 la somme de ses lignes, plus sa part des frais ; sinon, le montant lu est un total, réparti au
 prorata de l'estimé. La page de la commune dit quelle règle s'applique.
 

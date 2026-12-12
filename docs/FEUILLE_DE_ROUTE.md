@@ -38,7 +38,7 @@ Depuis, l'usage en équipe a apporté sa part. La fiche d'un composant montre so
 chiffrage au montage, et les actions qui restent à faire ; la création se fait en deux
 étapes, la seconde pour les caractéristiques, les ensembles et les documents. Les
 responsables visent les composants qu'ils ont vus. La forme des champs est contrôlée, les
-demandes de devis portent le logo de l'établissement, et chaque ensemble distingue son
+demandes de devis portent le logo de la structure qui achète, et chaque ensemble distingue son
 coût matière de ce qu'il reste réellement à dépenser une fois le stock déduit. Une équipe
 peut partir de son propre Excel : un modèle vierge et une consigne pour un outil d'IA,
 qui reprend le vocabulaire du projet, guident la conversion.
@@ -50,18 +50,36 @@ relevé), liste ce qui est à traiter et les prochaines échéances, et trace le
 face au budget, avec une projection jusqu'à l'estimation finale. Il n'emploie plus aucune
 bibliothèque de graphiques.
 
+Le reçu est désormais protégé. Une commande ou une ligne qui a reçu des pièces ne se refuse,
+ne s'annule, ne repasse pas en devis et ne s'archive pas, communes comprises ; la quantité
+commandée ne descend pas sous le reçu, et la ramener au reçu renonce au reste. Le reçu et le
+statut « Reçue » ne se saisissent plus à la main : un retour de pièces, sur la ligne, baisse le
+reçu et sort les pièces du stock par un mouvement « Retour fournisseur » (migration 039,
+`create_retour_ligne` pour l'assistant IA). Chaque réception exige la quantité déjà reçue lue
+à l'ouverture, ce qui empêche de la compter deux fois. Les sauvegardes gardent les vingt
+dernières et la dernière de chacun des trente derniers jours, une sauvegarde précède chaque série
+d'écritures de l'assistant IA, et deux écritures identiques envoyées ensemble (double clic)
+n'en font qu'une. L'export Excel de 3 000 composants passe de 30 s à 0,45 s, et la lecture
+d'un classeur de 20 000 lignes à l'import tient en 16 Mo au lieu de 67.
+
+L'outil se veut neutre : la section « Établissement » des paramètres devient « Structure »
+(SIRET, numéro de TVA intracommunautaire et mentions pour la facture rejoignent l'en-tête des
+demandes de devis), et le suivi tenu par un service achats devient une option du projet
+(migration 040), activée sur les bases existantes, désactivée sur un projet neuf. Les libellés
+du tableau de bord passent au singulier pour un seul élément.
+
 Un serveur suit maintenant plusieurs projets, rangés par organisme et par dossier, chacun
 avec sa base. On se connecte une fois ; l'accueil mène chacun à ses projets, la page d'un
 dossier présente le résumé de ses projets et en crée de nouveaux sans redémarrage, celle
 d'un organisme ses dossiers et ses administrateurs, avec trois profils hérités dans tous
 ses projets. Un dossier impose à ses projets ses réglages communs, blocs, listes,
-attributs, établissement, logo et budget, recopiés dans chacun à chaque modification. Un
+attributs, structure, logo et budget, recopiés dans chacun à chaque modification. Un
 nouveau projet peut reprendre d'un autre ses statuts et son arborescence d'ensembles. Les
 fournisseurs sont communs à l'organisme, tenus depuis sa page.
 
 Chaque projet d'un dossier peut ensuite gagner en autonomie. La gestion de l'organisme
 laisse libre, famille par famille, ce que le dossier imposait : blocs, listes de valeurs,
-attributs, établissement ; revenir à « imposé » reste refusé si un projet a ses propres
+attributs, structure ; revenir à « imposé » reste refusé si un projet a ses propres
 réglages. Pour les fournisseurs, l'organisme choisit entre une liste recopiée entière dans
 chaque projet et une liste propre à chaque projet, puisée dans une base commune. Dans les
 deux cas, un projet peut proposer un fournisseur, ajouté « à valider » à l'organisme, qui en
@@ -69,8 +87,8 @@ est averti sur l'accueil et sur sa page.
 
 Les responsables achats d'un dossier passent des commandes communes à plusieurs projets
 chez un même fournisseur. Chaque projet a sa commande, avec ses lignes, sa part des frais et
-sa part du montant réel, et la reçoit lui-même ; documents, demande de devis et suivi de
-l'établissement se font une fois pour toute la commune.
+sa part du montant réel, et la reçoit lui-même ; documents, demande de devis et suivi du
+service achats se font une fois pour toute la commune.
 
 Un dossier peut mettre en commun les composants de ses projets : à la création d'un
 composant, chaque équipe se voit proposer les références qui ressemblent chez les autres,
@@ -79,7 +97,7 @@ prix.
 
 Les achats suivent enfin la façon dont les pièces se vendent. Un composant vendu par lot
 s'achète en lots entiers, au prix du lot, et le surplus entre au stock ; le projet paie les
-lots, l'ensemble compte ses pièces. Le classeur de suivi tenu par l'établissement est relu
+lots, l'ensemble compte ses pièces. Le classeur de suivi tenu par un service achats est relu
 même quand ses cases sont fusionnées, et les lignes qu'il y a saisies à la main se
 rattachent à leur commande. Un fichier trop lourd ou d'un type refusé est arrêté avant
 d'être envoyé, et chaque projet règle la taille de ses documents sous le plafond du

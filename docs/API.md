@@ -72,7 +72,7 @@ l'auteur de la dernière modification.
 | Méthode | Chemin | Rôle |
 |---|---|---|
 | POST | `/api/session` | Connexion : `identifiant`, `mot_de_passe` ; 401 si refusée, 429 après trop d'échecs, 503 si trop de connexions sont en cours |
-| GET | `/api/session` | Utilisateur connecté et ses droits effectifs dans le projet de l'adresse (`tous_blocs`, `admin_serveur` compris), nom du projet, nom d'équipe, mode local ; `nom_libre` dit si le projet choisit son nom (hors dossier, ou dossier qui n'en donne pas) ; dans un projet rangé, `libres` liste les familles que le dossier laisse libres (`blocs`, `listes`, `attributs`, `etablissement`) et `fournisseurs_libres` dit si l'organisme laisse libre la liste des fournisseurs |
+| GET | `/api/session` | Utilisateur connecté et ses droits effectifs dans le projet de l'adresse (`tous_blocs`, `admin_serveur` compris), nom du projet, nom d'équipe, mode local ; `nom_libre` dit si le projet choisit son nom (hors dossier, ou dossier qui n'en donne pas) ; dans un projet rangé, `libres` liste les familles que le dossier laisse libres (`blocs`, `listes`, `attributs`, `etablissement`, qui s'affiche « Structure ») et `fournisseurs_libres` dit si l'organisme laisse libre la liste des fournisseurs |
 | DELETE | `/api/session` | Déconnexion : la session est supprimée côté serveur |
 | POST | `/api/invitation/verifier` | Validité d'un jeton d'invitation (`jeton`) : compte concerné, ou 410 |
 | POST | `/api/invitation` | Choix du mot de passe (`jeton`, `mot_de_passe`), puis session ouverte ; 400 qui cite les exigences non remplies |
@@ -166,14 +166,14 @@ la synchronisation (`synchronisation` : projets écrits, projets hors ligne, `pe
 | DELETE | `/api/dossiers/{code}/communes/{numero}/documents/{empreinte}` | Retrait du document de toutes les copies (archivé) |
 | GET | `/api/dossiers/{code}/communes/{numero}/documents/{projet}/{id}/fichier` | Fichier d'un document, lu dans la copie d'un projet |
 | GET | `/api/dossiers/{code}/communes/{numero}/demande-devis.{pdf,xlsx}` | Demande de devis, articles de tous les projets regroupés ; `avant` |
-| POST | `/api/dossiers/{code}/communes/suivi/analyse` | Classeur de suivi de l'établissement : propositions pour les communes, lignes à ajouter |
+| POST | `/api/dossiers/{code}/communes/suivi/analyse` | Classeur du service achats : propositions pour les communes, lignes à ajouter |
 | POST | `/api/dossiers/{code}/communes/suivi/appliquer` | Applique les changements retenus et renvoie le classeur complété |
 
 Dans un projet, la copie se lit par les routes des commandes (`commune` donne son numéro) ;
 seule sa réception y est permise, avec `qte_recue_lue` sur chaque ligne (400 sans, 409 sur
 écart). Toute autre écriture sur elle répond 409. Pour toute commande, `qte_recue_lue` est
 accepté et vérifié de la même façon. `GET /api/session` dit si le compte voit le dossier du
-projet (`voit_dossier`). Le suivi de l'établissement d'un projet ignore les copies et les
+projet (`voit_dossier`). Le suivi du service achats d'un projet ignore les copies et les
 lignes des communes. L'analyse d'un classeur de suivi donne aussi
 `nb_lignes_a_completer` : lignes déjà présentes dont des cases vides seront remplies.
 Les lignes d'une commande commune portent `emplacement_connu`, lu dans le projet de chaque ligne.
@@ -185,9 +185,9 @@ Les lignes d'une commande commune portent `emplacement_connu`, lu dans le projet
 | GET | `/api/sante` | État du serveur, nom du projet, export en attente |
 | GET | `/api/pilotage` | Indicateurs du projet (vue `v_pilotage`), dont l'estimation finale et la marge prévue |
 | GET | `/api/tableau-bord` | Tout ce que lit l'écran d'accueil du projet, en un appel : `phase` (`demarrage`, `chiffrage`, `achats` ou `montage`), `pilotage`, `blocs` (vue `v_bloc`), `achats` (comptes par avancement, devis demandés et reçus, réceptions sous 7 jours), `a_traiter` (points non nuls, du plus grave au moins grave, avec leurs premières lignes et le lien de la liste filtrée), `planning` (prochaines échéances, tâches en retard ou en attente de pièces), `depenses` (commandé cumulé par date), et selon la phase `plus_gros`, `devis_attente`, `montage` ou `demarrage`. Lecture seule, ouverte à tout rôle |
-| GET, PATCH | `/api/parametres` | Paramètres du projet : nom, préfixe, budget (`budget_ht` ; `budget_ttc` accepté en saisie, converti en HT au taux par défaut, refusé avec `budget_ht`, et renvoyé en lecture), TVA par défaut, champs obligatoires et leur portée, taille maximale d'un document (`taille_max_document_mo`, entier de 1 au plafond d'envoi) |
+| GET, PATCH | `/api/parametres` | Paramètres du projet : nom, préfixe, budget (`budget_ht` ; `budget_ttc` accepté en saisie, converti en HT au taux par défaut, refusé avec `budget_ht`, et renvoyé en lecture), TVA par défaut, champs obligatoires et leur portée, taille maximale d'un document (`taille_max_document_mo`, entier de 1 au plafond d'envoi), coordonnées de la structure qui achète (`etablissement_nom`, adresses, contact achats, `siret`, `numero_tva`, `mentions_facture`) et option `suivi_service_achats` (`"1"` activé, `"0"` désactivé) |
 | GET | `/api/envoi` | Limites d'un envoi, que l'interface vérifie avant d'envoyer : `envoi_max_octets` (plafond du serveur, tous fichiers compris), `document_max_octets` (réglage du projet), `extensions` acceptées pour un document |
-| GET, POST, DELETE | `/api/parametres/logo` | Logo de l'établissement : l'image ; envoi (`fichier`, PNG ou JPEG, 2 Mo au plus) ; retrait |
+| GET, POST, DELETE | `/api/parametres/logo` | Logo de la structure : l'image ; envoi (`fichier`, PNG ou JPEG, 2 Mo au plus) ; retrait |
 | GET | `/api/parametres/logo/infos` | Présence du logo, dimensions en pixels, date de modification |
 | GET | `/api/journal` | Dernières lignes du journal, filtrables par `table_cible` et `cle_cible` |
 | GET | `/api/historique` | Journal filtré et paginé : `table`, `origine`, `du`, `au`, `texte`, `page`, `taille` |
@@ -306,7 +306,7 @@ Nettoyage) ; supprimer un composant retire ses liens avec les tâches et le jour
 | GET, POST | `/api/commandes` | Commandes et devis, filtrables par `statut` et `fournisseur` ; création |
 | POST | `/api/commandes/{numero}/archiver` | Archivage (permission achats) |
 | POST | `/api/commandes/{numero}/desarchiver` | Remise en service (permission achats) ; 409 pour une commande issue d'une commande commune (elle se gère depuis le dossier) ou non archivée |
-| GET, PATCH | `/api/commandes/{numero}` | Détail, modification. Une commande archivée est rendue aussi : sa ligne seule, avec `archive = 1`, `archive_le` et `archive_par`. Chaque commande porte `nb_lignes_a_recevoir` et `a_receptionner` (vue `v_reception_attendue`). Passer le statut à « Livré » alors que des lignes non annulées restent à recevoir : 400, la réception seule le fait |
+| GET, PATCH | `/api/commandes/{numero}` | Détail, modification ; une commande qui a reçu des pièces ne peut plus être refusée ni repasser en devis (400). `POST …/archiver` la refuse aussi. Une commande archivée est rendue aussi : sa ligne seule, avec `archive = 1`, `archive_le` et `archive_par`. Chaque commande porte `nb_lignes_a_recevoir` et `a_receptionner` (vue `v_reception_attendue`). Passer le statut à « Livré » alors que des lignes non annulées restent à recevoir : 400, la réception seule le fait |
 | GET, POST | `/api/commandes/{numero}/lignes` | Lignes d'une commande ; ajout |
 | POST | `/api/commandes/{numero}/lignes/lot` | Ajout de plusieurs lignes (`lignes`, comme pour une ligne), toutes ou aucune |
 | GET | `/api/commandes/{numero}/candidats` | Composants en mode Achat du fournisseur de la commande qui restent à commander et n'y figurent pas (`reste_a_commander` en pièces, `reste_a_commander_lots`, `qte_par_lot`, `pu_ht` d'une pièce, `prix_lot_ht`, `lien_produit`, `demandes_ouvertes` : autres devis en cours) |
@@ -314,10 +314,11 @@ Nettoyage) ; supprimer un composant retire ses liens avec les tâches et le jour
 | PATCH, DELETE | `/api/frais/{id}` | Type, montant, commentaire d'un frais ; retrait |
 | GET | `/api/commandes/{numero}/demande-devis.pdf` | Demande de devis à envoyer au fournisseur ; `avant` : date de réponse souhaitée |
 | GET | `/api/commandes/{numero}/demande-devis.xlsx` | La même demande, en Excel |
-| POST | `/api/suivi-achats/analyse` | Lit le classeur de suivi de l'établissement (`fichier`) : changements proposés, `associations` des lignes saisies à la main (`numero`, `complete`, `lignes` avec `ligne`, `designation`, `ecarts`, `manquantes`), lignes inconnues décrites, lignes à ajouter |
-| POST | `/api/suivi-achats/appliquer` | Associe les lignes des commandes retenues (`associations`, JSON `[numéro]`, facultatif), applique les changements retenus (`retenues`, JSON `{numéro: [champs]}`) et renvoie le classeur complété |
-| PATCH, DELETE | `/api/commandes/{numero}/lignes/{id}` | Modifier, supprimer une ligne sans réception |
-| POST | `/api/commandes/{numero}/reception` | Réception, partielle ou complète, avec entrée en stock. Chaque ligne du corps porte `id`, `qte`, `qte_recue_lue` et un `emplacement` facultatif, à défaut celui de la livraison (`emplacement`). La réponse porte `commande`, `avertissements` et `entrees` : par ligne reçue, `composant_id`, `designation`, `pieces`, `stock_actuel` et `emplacement`. Les lignes d'une commande (`/lignes`) portent `emplacement_connu`, le dernier emplacement d'un mouvement du composant |
+| POST | `/api/suivi-achats/analyse` | Lit le classeur du service achats (`fichier`) ; 400 si le suivi n'est pas activé (`suivi_service_achats`) : changements proposés, `associations` des lignes saisies à la main (`numero`, `complete`, `lignes` avec `ligne`, `designation`, `ecarts`, `manquantes`), lignes inconnues décrites, lignes à ajouter |
+| POST | `/api/suivi-achats/appliquer` | 400 si le suivi du service achats n'est pas activé. Associe les lignes des commandes retenues (`associations`, JSON `[numéro]`, facultatif), applique les changements retenus (`retenues`, JSON `{numéro: [champs]}`) et renvoie le classeur complété |
+| PATCH, DELETE | `/api/commandes/{numero}/lignes/{id}` | Modifier une ligne (`qte_commandee`, `pu_ht_devis`, `date_reception`, `statut_ligne`, `commentaire`), supprimer une ligne sans réception. Le reçu (`qte_recue`) ne se saisit plus ici, et le statut « Recue » ou « Recue partiel » non plus (400). Une ligne qui a reçu des pièces ne change pas de statut et sa `qte_commandee` ne descend pas sous le reçu ; la ramener au reçu passe la ligne « Recue » et recalcule la commande |
+| POST | `/api/commandes/{numero}/reception` | Réception, partielle ou complète, avec entrée en stock. Chaque ligne du corps porte `id`, `qte`, `qte_recue_lue` (obligatoire : 422 sans elle, 409 si la ligne a changé depuis la lecture) et un `emplacement` facultatif, à défaut celui de la livraison (`emplacement`). La réponse porte `commande`, `avertissements` et `entrees` : par ligne reçue, `composant_id`, `designation`, `pieces`, `stock_actuel` et `emplacement`. Les lignes d'une commande (`/lignes`) portent `emplacement_connu`, le dernier emplacement d'un mouvement du composant |
+| POST | `/api/commandes/{numero}/lignes/{identifiant}/retour` | Retour de pièces reçues (permission achats) : `qte` (en lots, au moins 1 et au plus le reçu), `qte_recue_lue` (obligatoire, 409 si périmée), `date` et `motif` facultatifs. Baisse le reçu de la ligne, écrit une sortie de stock « Retour fournisseur », recalcule le statut de la ligne et celui de la commande. Refusé en 400 si les pièces ne sont plus en stock, ou sur la copie d'une commande commune. Répond `commande` et `lignes` |
 | GET, POST | `/api/demandes-devis` | Composants à commander par fournisseur ; création des demandes |
 | GET | `/api/stock` | État du stock |
 | GET, POST | `/api/mouvements` | Journal des mouvements ; saisie d'un mouvement (le type « Stock initial », tenu par la base, est refusé en 400, de même qu'une sortie au-delà du stock du composant) ; un mouvement de montage remet à jour le statut de montage de son ensemble |
@@ -375,7 +376,7 @@ référence.
 Chaque outil correspond à une route existante (lecture du pilotage, des composants, des
 ensembles, des commandes, des fournisseurs et du stock ; écriture des composants, des
 affectations, des ensembles hors budgets, des fournisseurs, des commandes et de leurs lignes,
-frais et réceptions, des mouvements de stock et des demandes de devis) que le serveur appelle
+frais, réceptions et retours de pièces, des mouvements de stock et des demandes de devis) que le serveur appelle
 lui-même avec l'identité du compte : mêmes validations, mêmes droits, même journal. Le
 schéma d'entrée d'un outil est tiré de la description OpenAPI de sa route. La liste fait
 foi dans `backend/services/mcp_outils.py` ; aucune suppression et aucune route réservée à

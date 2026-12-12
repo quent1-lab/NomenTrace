@@ -161,4 +161,4 @@ il faut veiller à ne pas les forcer.
 
 Une modification visible par l'utilisateur met à jour [UTILISATION.md](UTILISATION.md). Un
 changement de schéma, de vue ou de formule met à jour [MODELE.md](MODELE.md). Une nouvelle
-route va dans [API.md](API.md).
+route va dans [API.md](API.md). Un parcours qui change (installer, monter le projet, acheter, monter, suivre) met aussi à jour [PRISE_EN_MAIN.md](PRISE_EN_MAIN.md).

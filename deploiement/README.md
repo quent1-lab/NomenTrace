@@ -5,7 +5,7 @@ de domaine, avec une sauvegarde chiffrée envoyée chaque nuit hors de la machin
 mises à jour qui reviennent seules en arrière quand elles échouent. Il prend l'exemple de
 l'offre gratuite d'Oracle Cloud (Always Free), suffisante pour une quinzaine
 d'utilisateurs ; les scripts conviennent à toute VM Ubuntu 24.04, chez un autre hébergeur
-ou sur une machine de l'école.
+ou sur une machine de la structure.
 
 Compter une à deux heures la première fois, dont une bonne part dans la console Oracle.
 Les libellés de la console cités ici peuvent changer d'une version à l'autre ; en cas de
@@ -213,7 +213,7 @@ cadenas du navigateur. Le premier certificat peut demander une minute.
 Sur la VM :
 
 ```
-sudo bash /opt/nomentrace/deploiement/commande.sh comptes creer-admin prenom.nom@ecole.fr --nom "Prénom Nom"
+sudo bash /opt/nomentrace/deploiement/commande.sh comptes creer-admin prenom.nom@exemple.org --nom "Prénom Nom"
 ```
 
 La commande affiche un lien, valable 72 heures et utilisable une seule fois, où l'on
@@ -225,7 +225,7 @@ L'administrateur du serveur, qui crée les organismes et range les projets dans 
 dossiers, se nomme de la même façon :
 
 ```
-sudo bash /opt/nomentrace/deploiement/commande.sh comptes admin-serveur prenom.nom@ecole.fr --nom "Prénom Nom"
+sudo bash /opt/nomentrace/deploiement/commande.sh comptes admin-serveur prenom.nom@exemple.org --nom "Prénom Nom"
 ```
 
 Dans l'outil, renseigner ensuite Paramètres › Projet (nom, préfixe, budget).

@@ -35,7 +35,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 
 | Table | Rôle | Clé |
 |---|---|---|
-| `parametre` | Réglages de l'instance : `nom_projet`, `prefixe_id`, `budget_ht`, `taux_tva_defaut`, `champs_obligatoires` (champs de base séparés par des virgules), `champs_obligatoires_portee` (`achat` ou `tous`), `taille_max_document_mo` (taille maximale d'un document joint en Mo, 20 si absent), stockés en texte. | `cle` |
+| `parametre` | Réglages de l'instance : `nom_projet`, `prefixe_id`, `budget_ht`, `taux_tva_defaut`, `champs_obligatoires` (champs de base séparés par des virgules), `champs_obligatoires_portee` (`achat` ou `tous`), `taille_max_document_mo` (taille maximale d'un document joint en Mo, 20 si absent), stockés en texte. La structure qui achète (migration 040) s'y range sous `etablissement_nom` (clé d'origine, gardée), `adresse_livraison`, `adresse_facturation`, `contact_achats_nom`, `contact_achats_mail`, `contact_achats_tel`, `siret`, `numero_tva` et `mentions_facture`, reprises dans l'en-tête des demandes de devis. `suivi_service_achats` (`1` activé, `0` désactivé) dit si le suivi d'un service achats est offert : clé absente, il vaut activé (bases antérieures à la migration 040, qui n'écrit aucune valeur) ; un projet créé ensuite l'écrit à `0`. | `cle` |
 | `valeur_liste` | Listes paramétrables : `mode_appro`, `statut_appro`, `statut_choix`, `criticite`, `type_mouvement`, `type_frais`. `systeme = 1` : valeur utilisée par les calculs, ni supprimable ni désactivable. `sens` : sens imposé d'un type de mouvement (`Entree`, `Sortie` ou NULL = libre). | `liste`, `code` |
 | `bloc` | Blocs, avec `budget_cible_ht` ; `archive` ferme le bloc aux nouveaux composants. | `code` (2 à 4 lettres) |
 | `ensemble` | Ensembles physiques, avec `statut_montage` ; `parent_code` désigne l'ensemble parent (un seul, ou aucun pour un ensemble de premier niveau) ; `budget_cible_ht` et `budget_verrouille` pour le budget d'ensemble. | `code` |
@@ -46,12 +46,12 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `composant_attribut` | Valeur d'un attribut pour un composant : `valeur_nombre` pour le type nombre, `valeur_texte` sinon (texte, code de liste, `1`/`0` pour un booléen). Une seule valeur par couple. | `composant_id`, `attribut_code` |
 | `affectation` | Composant × ensemble, avec la quantité. | `id` ; unique (`ensemble_code`, `composant_id`) |
 | `commande` | Devis et commandes, avec `taux_tva`. `port_ht` est obsolète et vaut toujours 0 : le port est devenu un frais (migration 018). | `numero` (`CMD-NNN`) |
-| `commande` (suivi) | Champs appris du suivi de l'établissement : `date_transmission_suivi`, `montant_commande_ht` (montant réel, frais compris), `date_commande_confirmee`, `livraison_confirmee`, `date_reception_annoncee`, `commentaire_suivi`. | |
+| `commande` (suivi) | Champs appris du suivi du service achats ou saisis (`montant_commande_ht`) : `date_transmission_suivi`, `montant_commande_ht` (montant réel, frais compris), `date_commande_confirmee`, `livraison_confirmee`, `date_reception_annoncee`, `commentaire_suivi`. | |
 | `frais_commande` | Frais d'une commande : `type_frais` (liste paramétrable), `montant_ht`, `commentaire`. | `id` |
 | `ligne_commande` | Lignes d'une commande : quantités commandée et reçue en lots, `pu_ht_devis` (prix d'un lot), `qte_par_lot` figée à la création de la ligne, sauf sur un devis encore « à demander », qui suit le lot du composant à pièces égales. | `id` |
 | `mouvement_stock` | Entrées et sorties de stock, montages (avec `ensemble_code`). | `id` |
 | `visa` | Visa d'un composant par un responsable : `vise_par` (nom affiché), `vise_le`, `modifie_le_vise` (date de modification du composant quand le visa a été posé). Le visa vaut tant que `modifie_le_vise` égale `composant.modifie_le` ; un composant sans visa valable est « à voir ». | `composant_id` |
-| `logo` | Logo de l'établissement repris dans les demandes de devis : une ligne au plus (`id = 1`), `type_mime` (`image/png` ou `image/jpeg`), `contenu` (l'image, gardée en base pour partir avec les sauvegardes), `largeur` et `hauteur` en pixels. | `id` |
+| `logo` | Logo de la structure repris dans les demandes de devis : une ligne au plus (`id = 1`), `type_mime` (`image/png` ou `image/jpeg`), `contenu` (l'image, gardée en base pour partir avec les sauvegardes), `largeur` et `hauteur` en pixels. | `id` |
 | `document` | Fichiers joints (devis, factures…) rangés dans `echange/documents/`, rattachés à une commande et/ou un composant. | `id` |
 | `import_lot`, `import_ligne` | Dépôts de fichiers d'équipe et leurs lignes analysées, en attente ou appliquées ; `import_lot.utilisateur` nomme qui a déposé le fichier dans l'outil. | `id` |
 | `journal` | Historique de toutes les modifications : table, clé, champ, ancienne et nouvelle valeur, origine (`interface` ou `import`), lot d'import éventuel, `utilisateur` (nom affiché de l'auteur au moment de l'écriture, `local` en mode local, vide avant la migration 015). | `id` |
@@ -117,7 +117,7 @@ l'export.
 | `v_ensemble_bloc` | Répartition de chaque ensemble par bloc. |
 | `v_incoherence` | Signalements : sur-affectation, affecté non commandé, monté au-delà de l'affectation, monté sans affectation. |
 | `v_commande` | Commandes avec montant des articles, totaux HT/TTC, indicateurs `engagee` et `en_retard`. |
-| `v_reception_attendue` | Par commande de type Commande (migration 033) : `nb_lignes_a_recevoir` (lignes non annulées dont la quantité reçue est inférieure à la quantité commandée) et `a_receptionner`, à 1 quand il reste de telles lignes et que la livraison est acquise : statut Livré, ou statut Commandé ou Livré partiel avec `date_reception_annoncee` atteinte (date posée par le suivi de l'établissement). Une commande qui attend seulement son colis n'est pas à réceptionner. |
+| `v_reception_attendue` | Par commande de type Commande (migration 033) : `nb_lignes_a_recevoir` (lignes non annulées dont la quantité reçue est inférieure à la quantité commandée) et `a_receptionner`, à 1 quand il reste de telles lignes et que la livraison est acquise : statut Livré, ou statut Commandé ou Livré partiel avec `date_reception_annoncee` atteinte (date posée par le suivi du service achats). Une commande qui attend seulement son colis n'est pas à réceptionner. |
 | `v_stock` | Composants dont le stock n'est pas nul, avec leur valeur. |
 | `v_repartition_liste` | Nombre de composants et coût par valeur de liste. |
 | `v_pilotage` | Une ligne : tous les indicateurs du projet, lus par le tableau de bord, dont l'estimation finale et la marge prévue (migration 038). |
@@ -161,7 +161,7 @@ statut_appro      Non lance (défaut, = automatique) | Devis demande | Devis rec
 criticite         Bloquant
 type_mouvement    Reception achat (Entree) | Sortie montage (Sortie) |
                   Retour montage (Entree) | Inventaire (sens libre) |
-                  Stock initial (Entree)
+                  Stock initial (Entree) | Retour fournisseur (Sortie)
 ```
 
 Le mouvement « Stock initial » (migration 031) n'est jamais saisi à la main : la base le tient
@@ -266,7 +266,7 @@ Budget et pilotage (`v_pilotage`, `v_bloc`) :
 ```
 cout_ht              = somme des total_ht                  (coût estimé)
 montant_engage_ht    = global  : par commande engagée, montant_commande_ht s'il est connu
-                       (montant réel saisi par l'établissement), sinon lignes + frais
+                       (montant réel, lu dans le suivi du service achats ou saisi à la main), sinon lignes + frais
                        par bloc : lignes engagées seules (les frais ne sont pas ventilés,
                        la somme des blocs peut donc être inférieure au global)
 reste_a_engager_ht   = budget_ht - montant_engage_ht       (peut être négatif)
@@ -306,7 +306,7 @@ non_reparti_ht          = montant_engage_ht + engage_sans_devis_ht - somme des e
 nb_commandes_engagees   = commandes engagées ayant au moins une ligne engagée
 ```
 
-Comme `montant_engage_ht` retient le montant réel saisi par l'établissement quand il existe,
+Comme `montant_engage_ht` retient le montant réel quand il existe,
 la marge prévue ne peut pas dépasser le reste à engager (`budget_ht - montant_engage_ht`) :
 l'ancien écart sur le coût de la nomenclature pouvait la dépasser. Les colonnes `cout_ht`,
 `ecart_budget_ht` et `consommation_pct` sont conservées.
@@ -406,7 +406,7 @@ restauration de la base d'un projet ne touche pas aux comptes.
 | `projet` | Registre des projets servis : `code` (minuscules, chiffres et tirets, 40 au plus), `dossier` (vide : hors dossier), `nom_equipe`, `mcp_acces` (`ferme` par défaut, `admin` ou `membres` : qui peut brancher un assistant IA), `cree_le`, `archive`. Chaque projet inscrit a sa base `data/projets/<code>/nomentrace.db` et son dossier `echange/projets/<code>/`. | `code` |
 | `jeton_api` | Jeton personnel d'un compte pour un seul projet, pour l'accès d'un assistant IA : `utilisateur_id`, `projet`, `nom` (celui de l'ordinateur, par exemple), `empreinte` SHA-256 du jeton (le jeton en clair n'est jamais gardé), `cree_le`, `dernier_usage`, `revoque_le`. Supprimé avec son compte. | `id` |
 | `organisme` | Organisme : `code` d'adresse (`/o/<code>/`), `nom`, `saisie_budget`, `fournisseurs_libres` (0 : liste imposée, recopiée entière dans chaque projet ; 1 : chaque projet tient sa liste, puisée dans la base de l'organisme ; migration comptes 012), `archive`. | `code` |
-| `dossier` | Dossier d'un organisme : `code` d'adresse (`/d/<code>/`), `organisme`, `nom`, `nom_projet` (donné aux projets créés dans le dossier ; vide, chaque projet choisit le sien), `partage_composants` (0 ou 1, 0 par défaut : références proposées d'un projet à l'autre à la création d'un composant), `blocs_libres`, `listes_libres`, `attributs_libres`, `etablissement_libres` (0 : famille imposée par le dossier, 1 : libre dans chaque projet ; migration comptes 011), `archive`. | `code` |
+| `dossier` | Dossier d'un organisme : `code` d'adresse (`/d/<code>/`), `organisme`, `nom`, `nom_projet` (donné aux projets créés dans le dossier ; vide, chaque projet choisit le sien), `partage_composants` (0 ou 1, 0 par défaut : références proposées d'un projet à l'autre à la création d'un composant), `blocs_libres`, `listes_libres`, `attributs_libres`, `etablissement_libres` (la famille « Structure » ; 0 : famille imposée par le dossier, 1 : libre dans chaque projet ; migration comptes 011), `archive`. | `code` |
 | `acces_organisme` | Profil d'un compte dans un organisme : `gestion`, `lecture` ou `achats_stock`. | `utilisateur_id`, `organisme` |
 | `acces_dossier` | Rôle d'un compte dans un dossier : `responsable_achats`. | `utilisateur_id`, `dossier` |
 
@@ -441,7 +441,7 @@ du contenu imposé de la référence appliqué au projet), les drapeaux `blocs_l
 `initialisee`. Des déclencheurs refusent toute écriture d'un réglage imposé quand le verrou
 est posé hors synchronisation : blocs (code, nom, ordre, description, archive), valeurs des
 listes `mode_appro`, `criticite`, `type_mouvement`, `type_frais`, attributs et leurs
-valeurs, paramètres de l'établissement, TVA, champs obligatoires, nom du projet (seulement quand `nom_impose` vaut 1), budget (seulement quand `budget_impose` vaut 1),
+valeurs, paramètres de la structure (dont `suivi_service_achats`), TVA, champs obligatoires, nom du projet (seulement quand `nom_impose` vaut 1), budget (seulement quand `budget_impose` vaut 1),
 préfixe, logo. Un déclencheur ne verrouille plus une famille dont le drapeau vaut 1 : pour les
 fournisseurs libres, l'insertion et la modification de la fiche restent refusées en base (une
 fiche n'entre dans un projet que copiée de la base de l'organisme, par un service qui lève le
@@ -468,7 +468,7 @@ existent dans toute base mais ne sont remplies que dans une référence de dossi
 | Table | Rôle | Clé |
 |---|---|---|
 | `commune` | En-tête : `numero` (`CC-NNN`), mêmes champs qu'une commande, `version` (augmentée à chaque écriture, ligne comprise), `statut_deduit` et `estime_ht` (recalculés) | `numero` |
-| `commune_projet` | Projets présents, numéro local (`CMD-NNN`) de leur copie, et `reel_lignes_ht`, somme des montants lus ligne par ligne dans le suivi de l'établissement | `numero`, `projet` |
+| `commune_projet` | Projets présents, numéro local (`CMD-NNN`) de leur copie, et `reel_lignes_ht`, somme des montants lus ligne par ligne dans le suivi du service achats | `numero`, `projet` |
 | `frais_commune` | Frais de la commune, typés comme `frais_commande` | `id` |
 
 Dans chaque projet présent, une commande ordinaire, sa copie, porte `commune` (le numéro
@@ -492,7 +492,7 @@ statut de la copie = statut de la commune, sauf une fois la commune passée (Com
                      reçues, Livre partiel si une réception a eu lieu, Commande sinon
 ```
 
-`commune.mode_reel` vaut `lignes` quand le suivi de l'établissement donne un montant sur
+`commune.mode_reel` vaut `lignes` quand le suivi du service achats donne un montant sur
 chaque ligne non annulée de la commune, `total` sinon ; un montant saisi à la main est un
 total. Les documents d'une commune sont des documents ordinaires de chaque copie (même
 empreinte), écrits sous le verrou levé.

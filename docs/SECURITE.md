@@ -123,7 +123,7 @@ n'importe qui, bloquaient le titulaire lui-même. Il est corrigé depuis l'audit
 échecs sont comptés par couple compte et adresse IP, si bien qu'un tiers ne bloque que sa
 propre adresse ; une limite de cinquante échecs par compte, toutes adresses confondues,
 arrête une attaque répartie. Reste un cas : un tiers qui partage l'adresse du titulaire,
-comme deux élèves derrière le réseau de l'école, peut encore le bloquer quinze minutes.
+comme deux collègues derrière le réseau de la même structure, peut encore le bloquer quinze minutes.
 
 Sous Windows, un fichier statique se lit aussi sous un nom détourné (`/js/api.js::$DATA`,
 flux de données NTFS). Seuls des fichiers déjà publics sont concernés et le phénomène
@@ -150,7 +150,7 @@ dans les sessions, est lue dans l'en-tête `X-Forwarded-For`. En mode connecté,
 croit cet en-tête, et `X-Forwarded-Proto`, que s'ils viennent de `127.0.0.1`, donc de
 Caddy, qui remplace celui qu'envoie le visiteur par sa vraie adresse. En mode local, ces
 en-têtes sont ignorés. La limite par adresse reste secondaire : derrière le réseau d'une
-école, tout le monde sort par la même adresse.
+structure, école ou entreprise, tout le monde sort par la même adresse.
 
 Le contrôle d'origine compare désormais le schéma en plus de l'hôte et du port : une page
 servie en `http` ne peut pas écrire sur l'instance servie en `https`. Uvicorn refuse
@@ -176,7 +176,7 @@ seul : Python 3.14 (dépôt deadsnakes) et Caddy (dépôt de Caddy). Ils se mett
 main, comme le décrit le guide de déploiement. Les bibliothèques Python sont figées dans
 `requirements.txt` et se vérifient contre la base de failles OSV avant chaque version.
 
-Le logo de l'établissement, seule image que l'outil décode, ne passe que par les décodeurs
+Le logo de la structure, seule image que l'outil décode, ne passe que par les décodeurs
 PNG et JPEG de Pillow : les autres formats, d'où viennent la plupart de ses failles, ne
 sont pas atteignables par un envoi.
 

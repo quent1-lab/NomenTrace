@@ -191,7 +191,7 @@ nouveau nom existe), aligne les noms qui ne diffèrent que par la casse ou les a
 accorde les fiches. L'union d'un projet qui entre dans l'organisme précède sa synchronisation.
 
 Chaque famille de réglages imposés peut être laissée libre (blocs, listes, attributs,
-établissement par dossier, fournisseurs par organisme) : le choix est une colonne `*_libres`
+structure par dossier, fournisseurs par organisme) : le choix est une colonne `*_libres`
 de la base commune, recopiée en drapeau dans la table `reglages_imposes` de chaque projet,
 où les déclencheurs ne verrouillent plus la famille. `services/autonomie.py` règle ce choix
 (gestion de l'organisme) et refuse le retour à « imposé » par une synchronisation à blanc,
@@ -268,15 +268,15 @@ les services.
 | Service | Domaine |
 |---|---|
 | `composants`, `reclassement` | Composants, identifiants, fiche, reclassement dans un autre bloc |
-| `suivi_achats` | Classeur de suivi de l'établissement, en aller-retour : colonnes repérées par leur titre, couleurs lues dans la légende, référence en colonne masquée |
+| `suivi_achats` | Classeur de suivi du service achats (option `suivi_service_achats` du projet, vérifiée avant toute analyse), en aller-retour : colonnes repérées par leur titre, couleurs lues dans la légende, référence en colonne masquée |
 | `frais`, `demande_document` | Frais d'une commande ; document de demande de devis (PDF par fpdf2, Excel par openpyxl) |
 | `obligatoires` | Champs obligatoires des composants, vérifiés à la création, à la modification et à l'import |
 | `attributs`, `attributs_requetes`, `attributs_analyse` | Caractéristiques paramétrables, filtres et tris sur attribut, écran d'analyse |
 | `blocs`, `parametres`, `listes` | Blocs, paramètres du projet, listes de valeurs |
 | `ensembles`, `ensembles_arbre`, `ensembles_copie` | Ensembles et affectations, arborescence et budgets, duplication |
 | `planning`, `planning_taches`, `planning_lecture` | Planning : structure (membres, pôles, lots, périodes, jalons), identifiants, archivage et synchronisation des membres avec les comptes ; tâches, sous-tâches, intervenants, enchaînement sans cycle, pièces attendues et décalage des suivantes ; lecture en arbre avec tout ce qui dépend de la date du jour (retard, conflit, pièces attendues, réceptions prévues), la date étant un paramètre |
-| `commandes`, `receptions`, `mouvements`, `demandes_devis` | Achats, réceptions, stock, préparation des demandes de devis |
-| `communes`, `communes_sync`, `communes_documents`, `suivi_communes` | Commandes communes d'un dossier : droits, en-tête, lignes, frais, réception ; parts de chaque projet et synchronisation des copies ; documents joints à chaque copie ; suivi de l'établissement |
+| `commandes`, `receptions`, `mouvements`, `demandes_devis` | Achats, réceptions et retours de pièces (`receptions.retour_ligne`), stock, préparation des demandes de devis ; `commandes.check_modif_ligne` et `_check_recu_garde` protègent le reçu |
+| `communes`, `communes_sync`, `communes_documents`, `suivi_communes` | Commandes communes d'un dossier : droits, en-tête, lignes, frais, réception ; parts de chaque projet et synchronisation des copies ; documents joints à chaque copie ; suivi du service achats |
 | `catalogue` | Catalogue du dossier : références des autres projets proposées à la création d'un composant (lues dans leurs bases, gardées en mémoire tant que leurs fichiers n'ont pas changé), reprise avec copie des fiches techniques |
 | `fournisseurs`, `fournisseurs_liste` | Fournisseurs, comparaison avec une liste Excel |
 | `documents`, `corbeille` | Fichiers joints, corbeille et accord des fichiers après restauration |
@@ -287,9 +287,9 @@ les services.
 | `historique`, `journal` | Frise d'un composant, journal global, écriture journalisée |
 | `recherche` | Recherche globale |
 | `authentification`, `comptes`, `droits` | Mots de passe et sessions, comptes et invitations, table des droits et vérifications |
-| `jetons_api`, `mcp`, `mcp_outils` | Assistant IA : ouverture par projet et jetons personnels ; protocole MCP (JSON-RPC, appel d'une route dans le processus sous l'identité du jeton) ; liste des outils, qui sert aussi de liste blanche de routes |
+| `jetons_api`, `mcp`, `mcp_outils` | Assistant IA : ouverture par projet et jetons personnels ; protocole MCP (JSON-RPC, appel d'une route dans le processus sous l'identité du jeton) ; liste des outils, qui sert aussi de liste blanche de routes ; une sauvegarde du projet précède chaque série d'écritures de l'assistant (une série s'arrête après 30 minutes sans écriture) |
 | `tableur` | Outils communs aux classeurs produits (aucune cellule exportée n'est une formule) |
-| `nettoyage`, `suppressions`, `sauvegardes` | Contrôles de qualité, suppressions physiques, sauvegardes et archive |
+| `nettoyage`, `suppressions`, `sauvegardes` | Contrôles de qualité, suppressions physiques, sauvegardes (rotation : 20 dernières et la dernière de chacun des 30 derniers jours) et archive |
 
 Une fonction de service dépasse rarement cinquante lignes. Quand elle grossit, on la
 découpe ; plusieurs domaines sont déjà répartis sur plusieurs fichiers pour cette raison.

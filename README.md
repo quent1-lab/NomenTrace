@@ -1,44 +1,49 @@
 # Nomentrace
 
-Nomenclature et traçabilité des composants d'un projet technique.
-
-Nomentrace suit la nomenclature d'un projet (un robot, une machine, un prototype) : ce
-qu'il faut acheter, à quel prix, chez qui, ce qui a été commandé, reçu, rangé dans quelle
-partie de l'ensemble et monté. Chaque composant porte un identifiant stable, par exemple
-`ROB-ALI-003`, et tout ce qui lui arrive reste rattaché à cet identifiant : on retrouve
-dans sa fiche le devis où il figure, la commande, la réception, le montage, le document
-joint, et qui a changé quoi.
-
-L'outil est générique. Le nom du projet, le préfixe des identifiants, le budget, le
-vocabulaire (modes d'approvisionnement, criticités, statuts) et les fournisseurs sont des
-données saisies dans l'écran Paramètres. Un dépôt cloné démarre sur une base vide.
+Nomentrace suit la nomenclature d'un projet technique, de la première ligne de la liste de pièces jusqu'au montage. Chaque composant garde son identifiant, et tout ce qui lui arrive (devis, commande, réception, ensemble où il est monté) reste rattaché à lui.
 
 *A self-hosted web app to track a hardware project's bill of materials, purchasing and
 assembly. The interface and documentation are in French.*
 
+![Le tableau de bord d'un projet](docs/images/tableau-de-bord.png)
+
+## Pour qui
+
+Pour les équipes qui montent un projet technique avec un budget et des fournisseurs : une école, un club, une association, un laboratoire, une petite entreprise. Un tableur suffit au début ; l'outil sert quand la liste de pièces grossit, que plusieurs personnes y touchent et qu'il faut savoir à tout moment ce qui est commandé, reçu et monté.
+
+L'outil est générique. Le nom du projet, le préfixe des identifiants (`ROB-ALI-003`, par exemple), le budget, le vocabulaire et les fournisseurs sont des données saisies dans l'écran Paramètres. Un dépôt cloné démarre sur une base vide.
+
 ## Ce que fait l'outil
 
-La nomenclature se tient dans un tableau filtrable, modifiable sur place, exportable en
-Excel, avec des caractéristiques libres (tension, matériau…) qu'on crée soi-même. Chaque
-composant appartient à un bloc, qui porte un budget, et peut être monté dans
-plusieurs ensembles physiques, rangés en arbre sous le projet ; le budget du projet se
-répartit dans cet arbre, avec des montants verrouillables.
+La nomenclature se tient dans un tableau filtrable, modifiable sur place, exportable en Excel, avec des caractéristiques libres (tension, matériau…). Chaque composant appartient à un bloc, qui porte un budget, et peut être affecté à plusieurs ensembles physiques rangés en arbre.
 
-Côté achats, l'outil prépare les demandes de devis par fournisseur à partir de ce qu'il
-reste à commander, suit les devis et les commandes jusqu'à la réception partielle ou
-complète, tient le stock et le montage. Une pièce vendue par lot s'achète en lots entiers
-et se compte en pièces partout ailleurs. Le tableau de bord répond à la question du budget
-en une phrase et une barre (commandé, reste à commander estimé, marge prévue), et signale ce qui coince : composants à chiffrer, commandes en
-retard, composants bloquants pas encore commandés.
+![La liste des composants](docs/images/composants.png)
 
-Pour travailler avec une équipe qui n'ouvre pas l'outil, Nomentrace génère des modèles
-Excel par bloc ou par ensemble, puis présente chaque différence du fichier rempli pour
-qu'on l'accepte ou la refuse, doublons probables compris. L'historique de toutes les
-modifications se consulte par composant ou pour tout le projet, et une recherche globale
-(Ctrl+F) trouve composants, commandes, fournisseurs et ensembles.
+La liste des composants, avec son avancement d'achat.
 
-La base est sauvegardée automatiquement, et un fichier joint n'est jamais effacé : il
-passe par une corbeille d'où une restauration le ramène.
+Côté achats, l'outil prépare les demandes de devis par fournisseur à partir de ce qu'il reste à commander, suit les devis et les commandes, enregistre les réceptions partielles ou complètes, et permet de rendre des pièces au fournisseur. Une pièce vendue par lot s'achète en lots entiers et se compte en pièces partout ailleurs.
+
+![Une commande et ses lignes](docs/images/commande.png)
+
+Une commande : lignes, frais, documents, réception.
+
+Les pièces reçues entrent au stock, puis se montent dans les ensembles.
+
+![La page de montage d'un ensemble](docs/images/montage.png)
+
+La page de montage d'un ensemble : ce qui est monté, ce qui reste.
+
+Un planning en diagramme de Gantt relie les tâches aux pièces attendues et aux réceptions prévues.
+
+![Le planning](docs/images/planning.png)
+
+Le planning du projet.
+
+L'interface se consulte aussi au téléphone, à l'atelier.
+
+<img src="docs/images/telephone.png" alt="L'interface sur un téléphone" width="260">
+
+Pour travailler avec une équipe qui n'ouvre pas l'outil, Nomentrace génère des modèles Excel, puis présente chaque différence du fichier rempli pour qu'on l'accepte ou la refuse. L'historique de toutes les modifications se consulte par composant ou pour tout le projet. La base est sauvegardée automatiquement, et un fichier joint n'est jamais effacé : il passe par une corbeille. Un assistant IA compatible MCP peut lire le projet et y écrire avec les droits d'un compte.
 
 ## Démarrer
 
@@ -60,20 +65,20 @@ NOMENTRACE_MODE_LOCAL=1 .venv/bin/python -m backend
 ```
 
 Dans l'outil, commencer par Paramètres › Projet (nom, préfixe des identifiants, budget),
-puis Paramètres › Blocs. On peut ensuite saisir les composants.
+puis Paramètres › Blocs. On peut ensuite saisir les composants. Le parcours complet est décrit
+dans [docs/PRISE_EN_MAIN.md](docs/PRISE_EN_MAIN.md).
 
 Pour partager l'outil avec une équipe, on le lance sans mode local : chacun entre alors
 avec un compte, créé par un administrateur, et un rôle (lecteur, contributeur de certains
-blocs, administrateur). La création du premier administrateur et les règles de sécurité
-sont dans [docs/EXPLOITATION.md](docs/EXPLOITATION.md) et
-[docs/SECURITE.md](docs/SECURITE.md). Exposé au-delà du poste, l'outil
-doit être servi en HTTPS : [deploiement/README.md](deploiement/README.md) explique pas à pas
-comment l'installer sur un serveur, avec HTTPS, sauvegardes chiffrées et mises à jour.
+blocs, administrateur). Exposé au-delà du poste, l'outil doit être servi en HTTPS :
+[deploiement/README.md](deploiement/README.md) explique pas à pas comment l'installer sur un
+serveur, avec sauvegardes chiffrées et mises à jour.
 
 ## Documentation
 
 | Document | Pour qui, pour quoi |
 |---|---|
+| [docs/PRISE_EN_MAIN.md](docs/PRISE_EN_MAIN.md) | Le manuel par parcours : notions, installation, monter le projet, acheter, monter, suivre, travailler en équipe, limites |
 | [docs/UTILISATION.md](docs/UTILISATION.md) | Le guide d'utilisation, écran par écran |
 | [deploiement/README.md](deploiement/README.md) | L'hébergement sur un serveur : installation, HTTPS, sauvegarde nocturne, restauration, mises à jour |
 | [docs/EXPLOITATION.md](docs/EXPLOITATION.md) | Installation, emplacement des données, export Excel, sauvegardes et restauration, mises à jour, problèmes courants |
@@ -82,7 +87,7 @@ comment l'installer sur un serveur, avec HTTPS, sauvegardes chiffrées et mises 
 | [docs/API.md](docs/API.md) | Les routes de l'API JSON |
 | [docs/CONTRIBUER.md](docs/CONTRIBUER.md) | Les règles de code, de tests et de documentation |
 | [docs/SECURITE.md](docs/SECURITE.md) | Les protections, l'audit de sécurité et les points qui restent à régler |
-| [docs/FEUILLE_DE_ROUTE.md](docs/FEUILLE_DE_ROUTE.md) | Ce qui est prévu : rapports, jalons, multi-projet |
+| [docs/FEUILLE_DE_ROUTE.md](docs/FEUILLE_DE_ROUTE.md) | Ce qui est fait et ce qui est prévu |
 
 ## Licence
 
