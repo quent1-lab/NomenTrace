@@ -1,5 +1,5 @@
-// Suivi des achats tenu par l'établissement : le classeur imposé, en aller-retour.
-// On envoie la dernière version du fichier ; Nomentrace propose ce que l'établissement y a
+// Suivi des achats tenu par un service achats (option du projet) : son classeur, en aller-retour.
+// On envoie la dernière version du fichier ; Nomentrace propose ce que le service achats y a
 // rempli, applique ce qu'on retient et rend le fichier complété des devis transmis.
 
 import { api } from "../api.js";
@@ -78,7 +78,7 @@ function panneauAReceptionner(commandes) {
     naviguer(`/achats/${numero}`, { reception: 1 });
   };
   ouvrirPanneau("Livrées, à réceptionner", [
-    el("p", { class: "texte-doux" }, "D'après le suivi de l'établissement, ces commandes sont arrivées. Leur réception dit combien de pièces entrent au stock et où elles sont rangées."),
+    el("p", { class: "texte-doux" }, "D'après le suivi du service achats, ces commandes sont arrivées. Leur réception dit combien de pièces entrent au stock et où elles sont rangées."),
     el(
       "table",
       { class: "table table--dense" },
@@ -155,8 +155,8 @@ function resultat(analyse, fichier, surApplique, appliquerSuivi, aReceptionner) 
           associations.map((a) => a.element),
         ]
       : null,
-    el("h3", {}, "Retour de l'établissement"),
-    blocs.length ? blocs.map((b) => b.element) : el("p", { class: "texte-doux" }, "Rien de nouveau dans les colonnes de l'établissement."),
+    el("h3", {}, "Retour du service achats"),
+    blocs.length ? blocs.map((b) => b.element) : el("p", { class: "texte-doux" }, "Rien de nouveau dans les colonnes du service achats."),
     analyse.lignes_inconnues.length
       ? el("div", { class: "texte-surveiller texte-petit" }, el("p", {}, "Lignes sans référence Nomentrace, ignorées :"), el("ul", { class: "liste-simple" }, analyse.lignes_inconnues.map((l) => el("li", {}, l))))
       : null,
@@ -195,8 +195,8 @@ export function ouvrirSuivi(surApplique, { analyser = api.analyserSuivi, appliqu
       afficherErreur(erreur);
     }
   });
-  ouvrirPanneau("Suivi de l'établissement", [
-    el("p", { class: "texte-doux" }, "Envoyer la dernière version du fichier de suivi. Nomentrace lit ce que l'établissement y a rempli, puis y ajoute les devis transmis au suivi ; rien n'est modifié avant « Appliquer »."),
+  ouvrirPanneau("Suivi du service achats", [
+    el("p", { class: "texte-doux" }, "Envoyer la dernière version du fichier de suivi. Nomentrace lit ce que le service achats y a rempli, puis y ajoute les devis transmis au suivi ; rien n'est modifié avant « Appliquer »."),
     formulaire,
     zone,
   ]);

@@ -91,7 +91,7 @@ export function panneauCommunes(code) {
           el("h2", {}, "Commandes communes"),
           acheteur
             ? el("div", { class: "actions" },
-                el("button", { type: "button", class: "bouton bouton--discret", onclick: () => ouvrirSuivi(() => window.location.reload(), { analyser: (d, p) => api.analyserSuiviCommunes(code, d, p), appliquer: (d) => api.appliquerSuiviCommunes(code, d) }) }, "Suivi de l'établissement"),
+                el("button", { type: "button", class: "bouton bouton--discret si-suivi", onclick: () => ouvrirSuivi(() => window.location.reload(), { analyser: (d, p) => api.analyserSuiviCommunes(code, d, p), appliquer: (d) => api.appliquerSuiviCommunes(code, d) }) }, "Suivi du service achats"),
                 el("button", { type: "button", class: "bouton", onclick: () => nouvelleCommune(code).catch(afficherErreur) }, "Nouvelle commande commune"),
               )
             : null,
@@ -166,9 +166,9 @@ function modifier() {
       ligneChamp("Livraison annoncée", champDate("livraison_annoncee", c.livraison_annoncee)),
     ),
     ligneChamp("Taux de TVA (%)", champNombre("taux_tva", c.taux_tva * 100, 1)),
-    el("fieldset", {}, el("legend", {}, "Suivi de l'établissement"),
+    ligneChamp("Montant réel HT", champNombre("montant_commande_ht", c.montant_commande_ht ?? null, 2), { aide: "Montant facturé, frais compris ; réparti entre les projets au prorata de leur estimé." }),
+    el("fieldset", { class: "si-suivi" }, el("legend", {}, "Suivi du service achats"),
       ligneChamp("Transmise au suivi le", champDate("date_transmission_suivi", c.date_transmission_suivi)),
-      ligneChamp("Montant réel HT", champNombre("montant_commande_ht", c.montant_commande_ht ?? null, 2), { aide: "Frais compris ; réparti entre les projets au prorata de leur estimé." }),
       ligneChamp("Réception annoncée", champDate("date_reception_annoncee", c.date_reception_annoncee)),
       ligneChamp("Commentaire", champTexte("commentaire_suivi", c.commentaire_suivi)),
     ),
@@ -438,8 +438,8 @@ function infos() {
 }
 
 function explicationReel(c) {
-  if (c.montant_commande_ht == null) return "Le montant réel, lu dans le suivi de l'établissement ou saisi dans « Modifier », sera réparti entre les projets.";
-  if (c.mode_reel === "lignes") return "Réel lu ligne par ligne dans le suivi de l'établissement : chaque projet a la somme de ses lignes, plus sa part des frais.";
+  if (c.montant_commande_ht == null) return "Le montant réel, saisi dans « Modifier » ou lu dans le suivi du service achats, sera réparti entre les projets.";
+  if (c.mode_reel === "lignes") return "Réel lu ligne par ligne dans le suivi du service achats : chaque projet a la somme de ses lignes, plus sa part des frais.";
   return "Réel pour toute la commande, réparti au prorata de l'estimé. Frais à parts égales entre les projets présents.";
 }
 
@@ -592,11 +592,11 @@ function demandeDevis() {
   );
 }
 
-// Transmission au suivi de l'établissement : la commune y entrera au prochain passage du
-// fichier (bouton « Suivi de l'établissement » de la page du dossier).
+// Transmission au suivi du service achats (option) : la commune y entrera au prochain passage
+// du fichier (bouton « Suivi du service achats » de la page du dossier).
 function blocSuivi() {
   const c = etat.commune;
-  if (c.date_transmission_suivi) return el("p", { class: "texte-doux texte-petit" }, `Transmise au suivi de l'établissement le ${formatDate(c.date_transmission_suivi)}.`);
+  if (c.date_transmission_suivi) return el("p", { class: "texte-doux texte-petit" }, `Transmise au suivi du service achats le ${formatDate(c.date_transmission_suivi)}.`);
   if (!c.acheteur || c.archive || !c.projets.length) return null;
   const transmettre = () =>
     agir(async () => {
@@ -604,7 +604,7 @@ function blocSuivi() {
       await api.patchCommune(etat.code, etat.numero, { date_transmission_suivi: new Date().toISOString().slice(0, 10) });
       await recharger();
     });
-  return el("p", { class: "texte-doux texte-petit" }, "Pas encore transmise au suivi de l'établissement. ", el("button", { type: "button", class: "bouton bouton--petit", onclick: transmettre }, "Transmettre au suivi"));
+  return el("p", { class: "texte-doux texte-petit si-suivi" }, "Pas encore transmise au suivi du service achats. ", el("button", { type: "button", class: "bouton bouton--petit", onclick: transmettre }, "Transmettre au suivi"));
 }
 
 function rendre() {

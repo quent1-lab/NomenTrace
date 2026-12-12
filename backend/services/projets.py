@@ -233,11 +233,16 @@ def assurer_projet_instance(
     inscrire(conn_comptes, emp.code)
 
 
+# Réglages d'un projet neuf : le suivi d'un service achats est une option à activer.
+NEUF: dict[str, str] = {"suivi_service_achats": "0"}
+
+
 def creer_base(emp: EmplacementsProjet) -> None:
     """Crée la base vide d'un nouveau projet, au schéma à jour."""
     conn = db.connect(emp.base)
     try:
         db.apply_migrations(conn)
+        parametres.patch_parametres(conn, NEUF)
     finally:
         conn.close()
     journal_log.info("Base du projet « %s » créée : %s", emp.code, emp.base)
@@ -343,7 +348,7 @@ def creer_projet(
             conn = db.connect(temporaire / NOM_BASE)
             try:
                 db.apply_migrations(conn)
-                parametres.patch_parametres(conn, reglages)
+                parametres.patch_parametres(conn, {**NEUF, **reglages})
             finally:
                 conn.close()
             if preparer is not None:

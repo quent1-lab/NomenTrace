@@ -92,7 +92,7 @@ export async function afficherAchats(conteneur, parametres) {
       el(
         "div",
         { class: "actions" },
-        el("button", { type: "button", class: "bouton bouton--discret si-achats", onclick: () => ouvrirSuivi(() => afficherAchats(conteneur, parametres), { aReceptionner: api.getCommandes }) }, "Suivi de l'établissement"),
+        el("button", { type: "button", class: "bouton bouton--discret si-achats si-suivi", onclick: () => ouvrirSuivi(() => afficherAchats(conteneur, parametres), { aReceptionner: api.getCommandes }) }, "Suivi du service achats"),
         el("button", { type: "button", class: "bouton bouton--discret si-achats", onclick: () => ouvrirDemandesDevis().catch(afficherErreur) }, "Préparer les demandes de devis"),
         el("button", { type: "button", class: "bouton si-achats", onclick: creer }, "+ Nouvelle commande"),
       ),

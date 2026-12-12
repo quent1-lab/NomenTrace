@@ -392,7 +392,7 @@ class CommandeModif(Modele):
     reference_externe: str | None = None
     lien_document: Lien = None
     commentaire: str | None = None
-    # Suivi tenu par l'établissement (services/suivi_achats.py).
+    # Suivi tenu par le service achats (services/suivi_achats.py), option du projet.
     date_transmission_suivi: str | None = Field(default=None, pattern=MOTIF_DATE)
     montant_commande_ht: float | None = Field(default=None, ge=0)
     date_reception_annoncee: str | None = Field(default=None, pattern=MOTIF_DATE)
@@ -471,7 +471,7 @@ class CommuneModif(Modele):
     reference_externe: str | None = None
     lien_document: Lien = None
     commentaire: str | None = None
-    # Suivi tenu par l'établissement : le montant réel est réparti entre les projets.
+    # Montant réel (suivi du service achats ou saisi) : réparti entre les projets.
     date_transmission_suivi: str | None = Field(default=None, pattern=MOTIF_DATE)
     montant_commande_ht: float | None = Field(default=None, ge=0)
     date_reception_annoncee: str | None = Field(default=None, pattern=MOTIF_DATE)
@@ -609,13 +609,18 @@ class ParametresModif(Modele):
     taux_tva_defaut: float | None = Field(default=None, ge=0, lt=1)
     champs_obligatoires: list[ChampObligatoire] | None = None
     champs_obligatoires_portee: Literal["achat", "tous"] | None = None
-    # Coordonnées de l'établissement, reprises dans les demandes de devis.
+    # Coordonnées de la structure qui achète, reprises dans les demandes de devis.
     etablissement_nom: str | None = Field(default=None, max_length=120)
     adresse_livraison: str | None = Field(default=None, max_length=500)
     adresse_facturation: str | None = Field(default=None, max_length=500)
     contact_achats_nom: str | None = Field(default=None, max_length=120)
     contact_achats_mail: str | None = Field(default=None, max_length=120)
     contact_achats_tel: str | None = Field(default=None, max_length=40)
+    siret: str | None = Field(default=None, max_length=20)
+    numero_tva: str | None = Field(default=None, max_length=20)
+    mentions_facture: str | None = Field(default=None, max_length=500)
+    # Suivi tenu par un service achats (classeur en aller-retour) : '1' activé, '0' non.
+    suivi_service_achats: Literal["0", "1"] | None = None
     # Taille maximale d'un document joint, en Mo, sous le plafond d'envoi du serveur.
     taille_max_document_mo: int | None = Field(default=None, ge=1)
 

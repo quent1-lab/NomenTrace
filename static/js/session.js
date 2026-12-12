@@ -21,6 +21,8 @@ export async function chargerSession() {
   corps.toggle("blocs-imposes", familleImposee("blocs"));
   corps.toggle("fournisseurs-imposes", Boolean(reglagesImposes()) && !fournisseursLibres());
   corps.toggle("est-reference", Boolean(dossierReference()));
+  // Suivi d'un service achats : option du projet, ses boutons et champs portent « si-suivi ».
+  corps.toggle("avec-suivi", Boolean(courante?.suivi_service_achats));
   return courante;
 }
 
@@ -44,7 +46,7 @@ export function reglagesImposes() {
 }
 
 // Famille de réglages que le dossier laisse libre à ce projet (ACH-11) : « blocs »,
-// « listes », « attributs » ou « etablissement ».
+// « listes », « attributs » ou « etablissement » (la structure).
 export function familleLibre(famille) {
   return (courante?.libres ?? []).includes(famille);
 }

@@ -1710,7 +1710,7 @@ td.editable:hover {
   color: var(--couleur-conforme);
 }
 
-/* Suivi des achats de l'établissement : un bloc par commande, une case par changement. */
+/* Suivi du service achats : un bloc par commande, une case par changement. */
 .suivi-commande-bloc {
   margin-bottom: var(--espace-3);
 }
@@ -2899,7 +2899,8 @@ body:not(.peut-ecrire) .si-ecriture,
 body:not(.est-admin) .si-admin,
 body:not(.peut-achats) .si-achats,
 body:not(.peut-ensembles) .si-ensembles,
-body:not(.peut-planning) .si-planning {
+body:not(.peut-planning) .si-planning,
+body:not(.avec-suivi) .si-suivi {
   display: none !important;
 }
 

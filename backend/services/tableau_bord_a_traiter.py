@@ -9,6 +9,18 @@ from urllib.parse import quote
 from backend import db
 
 NB_DETAILS = 6
+# Libellés écrits au pluriel ; un seul élément prend le singulier (« 1 commande en retard »).
+SINGULIERS: dict[str, str] = {
+    "commandes en retard": "commande en retard",
+    "composants bloquants pas encore reçus": "composant bloquant pas encore reçu",
+    "réceptions à valider": "réception à valider",
+    "composants avec un écart d'affectation": "composant avec un écart d'affectation",
+    "composants sans prix relevé": "composant sans prix relevé",
+    "composants à commander": "composant à commander",
+    "fournisseurs à valider": "fournisseur à valider",
+    "devis reçus à valider": "devis reçu à valider",
+    "ensembles montés à valider": "ensemble monté à valider",
+}
 
 
 def _point(
@@ -18,7 +30,7 @@ def _point(
         "cle": cle,
         "niveau": niveau,
         "nombre": nombre,
-        "libelle": libelle,
+        "libelle": SINGULIERS.get(libelle, libelle) if nombre == 1 else libelle,
         "lien": lien,
         "details": details[:NB_DETAILS],
     }

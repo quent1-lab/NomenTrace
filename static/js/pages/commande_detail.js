@@ -313,7 +313,7 @@ function ajoutCandidats() {
     )),
     engagee || c.date_transmission_suivi
       ? el("p", { class: "texte-surveiller texte-petit" }, [
-          engagee ? "Commande déjà passée : les lignes ajoutées sont à signaler au fournisseur ou à l'établissement." : "",
+          engagee ? "Commande déjà passée : les lignes ajoutées sont à signaler au fournisseur ou au service achats." : "",
           c.date_transmission_suivi ? " Elles iront au fichier de suivi au prochain passage." : "",
         ].join("").trim())
       : null,
@@ -368,7 +368,7 @@ function sectionDemande() {
     "section",
     { class: "panneau" },
     el("h2", {}, "Demande au fournisseur"),
-    el("p", { class: "texte-doux texte-petit" }, "Articles à chiffrer, sans prix ; l'en-tête reprend l'établissement saisi dans Paramètres › Projet."),
+    el("p", { class: "texte-doux texte-petit" }, "Articles à chiffrer, sans prix ; l'en-tête reprend la structure saisie dans Paramètres › Projet."),
     el(
       "div",
       { class: "formulaire-ligne" },
@@ -530,12 +530,12 @@ function recapStock() {
   return tableAjoutStock(etat.recap, { fermer });
 }
 
-// Livrée (par son statut ou d'après le suivi de l'établissement) avec des lignes non reçues.
+// Livrée (par son statut ou d'après le suivi du service achats) avec des lignes non reçues.
 function bandeauAReceptionner(c, receptionnable) {
   if (!c.a_receptionner || etat.reception) return "";
   const origine = c.statut === "Livre"
     ? "Commande au statut « Livrée »"
-    : `Arrivée annoncée par l'établissement le ${formatDate(c.date_reception_annoncee)}`;
+    : `Arrivée annoncée par le service achats le ${formatDate(c.date_reception_annoncee)}`;
   return el(
     "div",
     { class: "a-receptionner" },
@@ -546,14 +546,14 @@ function bandeauAReceptionner(c, receptionnable) {
 
 // --- Page -----------------------------------------------------------------------------------
 
-// Date d'une commande transmise au suivi de l'établissement : confirmée (police bleue dans
+// Date d'une commande transmise au suivi du service achats : confirmée (police bleue dans
 // son fichier) ou estimée. Hors suivi, la mention n'aurait pas de sens.
 function confirmation(date, confirmee) {
   if (!date || !etat.commande.date_transmission_suivi) return null;
   return el("span", { class: "texte-doux texte-petit" }, confirmee ? " (confirmée)" : " (estimée)");
 }
 
-// Ce que le suivi des achats de l'établissement a appris de la commande.
+// Ce que le suivi du service achats a appris de la commande (option du projet).
 function blocSuivi(c) {
   if (!c.date_transmission_suivi) {
     if (!modifiable() || !etat.lignes.length) return null;
@@ -569,8 +569,8 @@ function blocSuivi(c) {
     };
     return el(
       "p",
-      { class: "suivi-commande" },
-      el("span", { class: "texte-doux" }, "Pas encore transmise au suivi de l'établissement. "),
+      { class: "suivi-commande si-suivi" },
+      el("span", { class: "texte-doux" }, "Pas encore transmise au suivi du service achats. "),
       el("button", { type: "button", class: "bouton bouton--petit", onclick: transmettre }, "Transmettre au suivi"),
     );
   }

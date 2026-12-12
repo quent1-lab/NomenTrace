@@ -1,5 +1,5 @@
 """Paramètres de l'instance : nom du projet, préfixe d'identifiant, budget, TVA par défaut,
-champs obligatoires des composants, coordonnées de l'établissement (demandes de devis),
+champs obligatoires des composants, coordonnées de la structure (demandes de devis),
 taille maximale d'un document joint."""
 
 import sqlite3
@@ -23,9 +23,20 @@ CLES: frozenset[str] = frozenset(
         "contact_achats_nom",
         "contact_achats_mail",
         "contact_achats_tel",
+        "siret",
+        "numero_tva",
+        "mentions_facture",
+        "suivi_service_achats",
         "taille_max_document_mo",
     }
 )
+
+
+def suivi_actif(conn: sqlite3.Connection) -> bool:
+    """Suivi tenu par un service achats (classeur en aller-retour) : une option, activée tant
+    qu'elle n'est pas écrite (bases antérieures à la migration 040), désactivée sur un projet
+    créé ensuite."""
+    return get_parametre(conn, "suivi_service_achats") != "0"
 
 
 def list_parametres(conn: sqlite3.Connection) -> dict[str, str | None]:

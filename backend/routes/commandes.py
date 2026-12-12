@@ -127,7 +127,7 @@ TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 @router.post("/suivi-achats/analyse")
 async def analyse_suivi(fichier: Annotated[UploadFile, File()], conn: Conn) -> dict:
-    """Ce que le classeur de suivi de l'établissement ferait changer, sans rien écrire."""
+    """Ce que le classeur du service achats ferait changer, sans rien écrire."""
     contenu = await fichier.read()
     return round_output(await run_in_threadpool(suivi_achats.analyse, conn, contenu))
 

@@ -53,3 +53,15 @@ def test_filtre_a_commander(client_essai: TestClient) -> None:
     a_commander = client_essai.get("/api/composants", params={"a_commander": 1}).json()
     assert 0 < len(a_commander) < len(tous)
     assert all(c["avancement"] == "A commander" for c in a_commander)
+
+
+def test_libelle_au_singulier_pour_un_seul_element() -> None:
+    """« 1 commandes en retard » se lisait sur l'accueil : un seul élément, libellé au singulier."""
+    from backend.services import tableau_bord_a_traiter as a_traiter
+
+    un = a_traiter._point("retard", "alerte", "commandes en retard", "/achats", [], 1)
+    deux = a_traiter._point("retard", "alerte", "commandes en retard", "/achats", [], 2)
+    assert un["libelle"] == "commande en retard"
+    assert deux["libelle"] == "commandes en retard"
+    for pluriel in a_traiter.SINGULIERS:
+        assert a_traiter._point("x", "info", pluriel, "/", [], 1)["libelle"] != pluriel

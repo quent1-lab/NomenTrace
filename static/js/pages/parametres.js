@@ -12,7 +12,7 @@ import { afficherOngletHistorique } from "./parametres_historique.js";
 import { afficherOngletIa } from "./parametres_ia.js";
 import { afficherListes } from "./parametres_listes.js";
 import { afficherOngletUtilisateurs } from "./parametres_utilisateurs.js";
-import { aPermission, budgetLibre, dossierReference, estAdmin, familleImposee, familleLibre, modeLocal, nomLibre, reglagesImposes, saisieBudget, typeReference } from "../session.js";
+import { aPermission, budgetLibre, chargerSession, dossierReference, estAdmin, familleImposee, familleLibre, modeLocal, nomLibre, reglagesImposes, saisieBudget, typeReference } from "../session.js";
 
 // [code, titre, affichage, visible ?] : les onglets de réglage sont réservés à l'administrateur,
 // sauf Attributs, ouvert aussi aux contributeurs qui ont la permission.
@@ -49,24 +49,33 @@ const DESCRIPTION_PROJET = { nom_projet: "texte", prefixe_id: "texte", budget_ht
 const DESCRIPTION_REFERENCE = { taux_tva_defaut: "taux", taille_max_document_mo: "entier" };
 const LIBELLES_PROJET = { budget_ht: "Budget HT", budget_ttc: "Budget TTC", taux_tva_defaut: "TVA par défaut", taille_max_document_mo: "Taille maximale d'un document" };
 
-// Coordonnées reprises dans l'en-tête des demandes de devis envoyées aux fournisseurs.
+// Structure qui achète (école, association, entreprise…) : coordonnées reprises dans l'en-tête
+// des demandes de devis envoyées aux fournisseurs. Les clés stockées gardent leur nom d'origine.
 const CHAMPS_ETABLISSEMENT = [
-  ["etablissement_nom", "Nom de l'établissement", "texte"],
+  ["etablissement_nom", "Nom de la structure", "texte"],
+  ["siret", "SIRET", "texte"],
+  ["numero_tva", "N° de TVA intracommunautaire", "texte"],
   ["adresse_livraison", "Adresse de livraison", "zone"],
   ["adresse_facturation", "Adresse de facturation", "zone"],
   ["contact_achats_nom", "Contact achats", "texte"],
   ["contact_achats_mail", "Adresse mail du contact", "texte"],
   ["contact_achats_tel", "Téléphone du contact", "texte"],
+  ["mentions_facture", "Mentions pour la facture", "zone", "Ce que le fournisseur doit reporter sur sa facture : code service, numéro de commande, exonération de TVA…"],
 ];
+// Classeur de suivi tenu par un service achats, en aller-retour : option du projet.
+const OPTIONS_SUIVI = [["1", "Activé"], ["0", "Désactivé"]];
 
 function sectionEtablissement(parametres) {
   const retour = el("div");
   const formulaire = el(
     "form",
     { class: "formulaire formulaire--reglages", novalidate: true },
-    CHAMPS_ETABLISSEMENT.map(([cle, libelle, type]) =>
-      ligneChamp(libelle, type === "zone" ? champZone(cle, parametres[cle] ?? "") : champTexte(cle, parametres[cle] ?? "")),
+    CHAMPS_ETABLISSEMENT.map(([cle, libelle, type, aide]) =>
+      ligneChamp(libelle, type === "zone" ? champZone(cle, parametres[cle] ?? "") : champTexte(cle, parametres[cle] ?? ""), { aide }),
     ),
+    ligneChamp("Suivi du service achats", champChoix("suivi_service_achats", OPTIONS_SUIVI, parametres.suivi_service_achats === "0" ? "0" : "1"), {
+      aide: "Pour une structure dont un service achats passe les commandes et tient son propre classeur : Nomentrace le complète et en relit les dates et montants.",
+    }),
     el("div", { class: "actions-formulaire" }, el("button", { type: "submit", class: "bouton" }, "Enregistrer")),
     retour,
   );
@@ -77,19 +86,23 @@ function sectionEtablissement(parametres) {
       const valeur = formulaire.elements.namedItem(cle).value.trim() || null;
       if (valeur !== (parametres[cle] ?? null)) modifs[cle] = valeur;
     }
+    const suivi = formulaire.elements.namedItem("suivi_service_achats").value;
+    if (suivi !== (parametres.suivi_service_achats === "0" ? "0" : "1")) modifs.suivi_service_achats = suivi;
     if (!Object.keys(modifs).length) return retour.replaceChildren(message("Rien à enregistrer : aucune valeur n'a changé."));
     try {
       Object.assign(parametres, await api.patchParametres(modifs));
       masquerErreur();
       repartir();
       retour.replaceChildren(message("Coordonnées enregistrées.", "message-ok"));
+      // Le suivi montre ou masque des boutons dans tout le projet : la session le relit.
+      if ("suivi_service_achats" in modifs) await chargerSession();
     } catch (erreur) {
       afficherErreur(erreur);
     }
   });
   const repartir = suivreModifications(formulaire);
   if (!estAdmin()) formulaire.querySelectorAll("input, textarea, button").forEach((champ) => { champ.disabled = true; });
-  return el("section", { class: "panneau" }, el("h2", {}, "Établissement"), el("p", { class: "texte-doux texte-petit" }, "Repris dans l'en-tête des demandes de devis."), formulaire);
+  return el("section", { class: "panneau" }, el("h2", {}, "Structure"), el("p", { class: "texte-doux texte-petit" }, "La structure qui achète : école, association, entreprise… Ses coordonnées sont reprises dans l'en-tête des demandes de devis."), formulaire);
 }
 
 function sectionLogo() {
@@ -132,7 +145,7 @@ async function rendreLogo(zone) {
   zone.replaceChildren(
     el("h2", {}, "Logo"),
     infos.present
-      ? el("img", { class: "logo-etablissement__apercu", src: lienLogo(infos.modifie_le), alt: "Logo de l'établissement" })
+      ? el("img", { class: "logo-etablissement__apercu", src: lienLogo(infos.modifie_le), alt: "Logo de la structure" })
       : el("p", { class: "texte-doux texte-petit" }, "Aucun logo : les demandes de devis n'en portent pas."),
     estAdmin()
       ? el("div", { class: "actions-formulaire" },
@@ -284,11 +297,11 @@ async function afficherOngletProjet(cible) {
     sectionObligatoires(parametres),
   );
   // Tout cet onglet vient du dossier dans un projet rangé : nom, préfixe figé, budget, TVA,
-  // établissement, logo. Le cadre désactivé couvre aussi ce qui s'affiche ensuite (logo).
+  // structure, logo. Le cadre désactivé couvre aussi ce qui s'affiche ensuite (logo).
   // Le nom et le budget restent au projet quand le dossier ne les fixe pas.
   if (!reglagesImposes()) return cible.replaceChildren(grille);
   if (familleLibre("etablissement")) {
-    // Établissement libre (ACH-11) : TVA, coordonnées, logo, champs obligatoires au projet ;
+    // Structure libre (ACH-11) : TVA, coordonnées, logo, champs obligatoires au projet ;
     // le préfixe reste figé, le nom et le budget suivent leur propre règle.
     for (const nom of ["prefixe_id", "nom_projet", "budget_ht"]) {
       const champ = formulaire.elements.namedItem(nom);
@@ -306,7 +319,7 @@ async function afficherOngletProjet(cible) {
 
 // Paramètres communs : les familles laissées libres ne sont recopiées qu'aux projets neufs.
 function bandeauReference() {
-  const noms = { blocs: "blocs", listes: "listes de valeurs", attributs: "attributs", etablissement: "établissement" };
+  const noms = { blocs: "blocs", listes: "listes de valeurs", attributs: "attributs", etablissement: "structure" };
   const libres = Object.keys(noms).filter((f) => familleLibre(f)).map((f) => noms[f]);
   const base = `Paramètres communs du dossier « ${dossierReference()} » : chaque modification est recopiée dans tous ses projets.`;
   if (!libres.length) return base;
@@ -320,7 +333,7 @@ function bandeauImposes() {
     familleImposee("listes") ? "listes imposées" : null,
     familleImposee("attributs") ? "attributs" : null,
     "fournisseurs",
-    familleImposee("etablissement") ? "établissement, logo, TVA, taille des documents" : null,
+    familleImposee("etablissement") ? "structure, logo, TVA, taille des documents" : null,
     nomLibre() ? null : "nom",
     budgetLibre() ? null : "budget",
   ].filter(Boolean);

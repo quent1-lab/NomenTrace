@@ -618,7 +618,7 @@ def get_demande_devis(
     cible: tuple[str, str],
     reponse_avant: str | None,
 ) -> dict:
-    """Données du document de demande de devis : l'établissement, le logo et le nom du projet
+    """Données du document de demande de devis : la structure, le logo et le nom du projet
     du dossier, la fiche du fournisseur dans la liste de l'organisme, et les articles de tous
     les projets, regroupés."""
     code, numero = cible

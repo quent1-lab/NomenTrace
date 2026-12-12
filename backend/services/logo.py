@@ -1,4 +1,4 @@
-"""Logo de l'établissement : une image PNG ou JPEG, placée en tête des demandes de devis."""
+"""Logo de la structure : une image PNG ou JPEG, placée en tête des demandes de devis."""
 
 import io
 import logging

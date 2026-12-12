@@ -1,4 +1,4 @@
-"""Suivi de l'établissement pour les commandes communes d'un dossier (phase 16b).
+"""Suivi du service achats pour les commandes communes d'un dossier (phase 16b).
 
 Même classeur, même aller-retour que le suivi d'un projet (services/suivi_achats.py), mais
 pour les communes transmises du dossier. Une commune y figure par ses lignes de composants,

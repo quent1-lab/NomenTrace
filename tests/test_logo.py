@@ -1,4 +1,4 @@
-"""Logo de l'établissement : envoi, contrôle de l'image, reprise dans les demandes de devis."""
+"""Logo de la structure : envoi, contrôle de l'image, reprise dans les demandes de devis."""
 
 import io
 import zipfile

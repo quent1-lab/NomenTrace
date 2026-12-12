@@ -308,7 +308,7 @@ const FAMILLES = [
   ["blocs", "Blocs"],
   ["listes", "Listes de valeurs", "Mode d'appro, criticité, types de mouvement et de frais."],
   ["attributs", "Attributs"],
-  ["etablissement", "Établissement", "TVA, coordonnées, logo, champs obligatoires, taille des documents."],
+  ["etablissement", "Structure", "TVA, coordonnées, logo, suivi du service achats, champs obligatoires, taille des documents."],
 ];
 const AIDE_AUTONOMIE =
   "Imposé : réglé dans les paramètres communs et recopié dans chaque projet. Libre : chaque projet garde sa copie et la modifie lui-même. Revenir à « imposé » n'est possible que si aucun projet n'a modifié la sienne.";

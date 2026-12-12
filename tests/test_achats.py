@@ -362,7 +362,7 @@ def test_commande_a_receptionner(client_essai: TestClient) -> None:
 
     # Commandée, rien d'annoncé : en attente normale, pas à réceptionner.
     assert commande()["a_receptionner"] == 0 and commande()["nb_lignes_a_recevoir"] == 2
-    # Arrivée annoncée par le suivi de l'établissement (aujourd'hui) : à réceptionner.
+    # Arrivée annoncée par le suivi du service achats (aujourd'hui) : à réceptionner.
     jour = client_essai.get(f"/api/commandes/{numero}").json()["date_commande"]
     client_essai.patch(f"/api/commandes/{numero}", json={"date_reception_annoncee": jour})
     assert commande()["a_receptionner"] == 1

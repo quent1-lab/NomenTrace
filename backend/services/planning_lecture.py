@@ -8,8 +8,8 @@ Les vues donnent dates et avancement (sans arrondi) ; ce module ajoute :
 - pièces attendues : composants liés (directement, ou affectés à l'ensemble cité et à ses
   sous-ensembles) encore « A commander » ou « Commande », signalées quand le début est à
   7 jours ou moins et que la tâche n'est pas finie ;
-- réceptions prévues : commandes passées non reçues, à leur date annoncée (suivi de
-  l'établissement, sinon livraison annoncée), avec les tâches qu'elles servent.
+- réceptions prévues : commandes passées non reçues, à leur date annoncée (suivi
+  du service achats, sinon livraison annoncée), avec les tâches qu'elles servent.
 """
 
 import sqlite3

@@ -1,6 +1,6 @@
 """Document d'une demande de devis à envoyer au fournisseur, en Excel et en PDF.
 
-Il reprend l'établissement (Paramètres › Projet) et son logo, le demandeur, le fournisseur
+Il reprend la structure (Paramètres › Projet) et son logo, le demandeur, le fournisseur
 et, pour chaque ligne de la commande, la référence, la désignation, le fabricant, la
 quantité et le lien produit. Aucun prix : c'est au fournisseur de chiffrer.
 """
@@ -68,7 +68,7 @@ def assembler(
     demandeur: dict,
     reponse_avant: str | None,
 ) -> dict:
-    """Données du document : établissement, logo et nom du projet lus dans `conn` (un projet
+    """Données du document : structure, logo et nom du projet lus dans `conn` (un projet
     ou la référence d'un dossier), fiche du fournisseur dans `conn_fournisseurs`."""
     fournisseur = (
         db.fetch_one(
@@ -92,6 +92,9 @@ def assembler(
             "contact": reglages.get("contact_achats_nom") or "",
             "mail": reglages.get("contact_achats_mail") or "",
             "tel": reglages.get("contact_achats_tel") or "",
+            "siret": reglages.get("siret") or "",
+            "tva": reglages.get("numero_tva") or "",
+            "mentions": reglages.get("mentions_facture") or "",
         },
         "demandeur": demandeur,
         "fournisseur": {
@@ -142,7 +145,9 @@ def _entete(donnees: dict) -> list[tuple[str, str]]:
     e, d, f = donnees["etablissement"], donnees["demandeur"], donnees["fournisseur"]
     contact = " · ".join(v for v in (e["contact"], e["mail"], e["tel"]) if v)
     paires = [
-        ("Établissement", e["nom"]),
+        ("Structure", e["nom"]),
+        ("SIRET", e.get("siret", "")),
+        ("N° de TVA intracommunautaire", e.get("tva", "")),
         ("Projet", donnees["projet"]),
         ("Demande n°", donnees["numero"]),
         ("Date", _jjmmaaaa(donnees["date"])),
@@ -154,6 +159,7 @@ def _entete(donnees: dict) -> list[tuple[str, str]]:
         ("Réponse souhaitée avant le", _jjmmaaaa(donnees["reponse_avant"])),
         ("Adresse de livraison", e["livraison"]),
         ("Adresse de facturation", e["facturation"]),
+        ("Mentions pour la facture", e.get("mentions", "")),
     ]
     return [(libelle, valeur) for libelle, valeur in paires if valeur]
 

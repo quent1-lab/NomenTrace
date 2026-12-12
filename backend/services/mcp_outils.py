@@ -51,7 +51,7 @@ OUTILS: tuple[Outil, ...] = (
     Outil(
         "get_parametres",
         "Paramètres du projet : nom, préfixe des identifiants, budget, TVA"
-        " par défaut, établissement.",
+        " par défaut, structure qui achète.",
         "GET",
         "/api/parametres",
     ),

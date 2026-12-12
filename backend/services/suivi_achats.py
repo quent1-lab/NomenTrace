@@ -1,11 +1,11 @@
-"""Suivi des achats tenu par l'établissement : un classeur Excel imposé, en aller-retour.
+"""Suivi tenu par un service achats (option du projet) : son classeur Excel, en aller-retour.
 
-L'établissement fournit son modèle (en-tête, légende des couleurs, colonnes, ligne TOTAL).
+Le service achats fournit son modèle (en-tête, légende des couleurs, colonnes, ligne TOTAL).
 Nomentrace le lit et l'écrit sans en changer la forme :
 
 - aller : chaque devis transmis au suivi y ajoute une ligne par composant (fournisseur,
   référence, désignation, quantité, montant HT, date du devis) et une par frais ;
-- retour : les colonnes remplies par l'établissement (dates de commande et de livraison,
+- retour : les colonnes remplies par le service achats (dates de commande et de livraison,
   réception, montant de la commande, commentaire) et la couleur de chaque ligne (commandé,
   livré) deviennent des propositions, appliquées seulement si l'utilisateur les retient.
 
@@ -22,7 +22,7 @@ même fournisseur, puis même référence fabricant, désignation très proche o
 même montant (`associer`). Retenue, l'association écrit la référence dans la colonne
 masquée, et la commande n'est pas ajoutée une seconde fois.
 
-L'établissement fusionne volontiers les cases d'une commande (fournisseur, dates, montant
+Le service achats fusionne volontiers les cases d'une commande (fournisseur, dates, montant
 de la commande) sur toutes ses lignes : une cellule fusionnée n'est jamais écrite, et sa
 valeur se lit dans la première case du bloc.
 """
@@ -46,7 +46,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from backend import db
 from backend.erreurs import ErreurMetier
-from backend.services import commandes, tableur
+from backend.services import commandes, parametres, tableur
 from backend.services import import_doublons as doublons
 
 journal_log = logging.getLogger(__name__)
@@ -200,7 +200,7 @@ def ouvrir(contenu: bytes) -> tuple[Any, Modele]:
     return classeur, Modele(classeur.active)
 
 
-# --- Retour : ce que l'établissement a rempli ---------------------------------------------------
+# --- Retour : ce que le service achats a rempli ---------------------------------------------------
 
 
 def _iso(valeur: Any) -> str | None:
@@ -340,12 +340,20 @@ def _absentes(modele: Modele, transmises: list[dict]) -> list[dict]:
     return [ligne for ligne in transmises if ligne["ref"] not in presentes]
 
 
+def _check_actif(conn: sqlite3.Connection) -> None:
+    if not parametres.suivi_actif(conn):
+        raise ErreurMetier(
+            "Le suivi du service achats n'est pas activé : l'activer dans Paramètres › Projet."
+        )
+
+
 def analyse(conn: sqlite3.Connection, contenu: bytes) -> dict:
     """Propositions tirées du classeur, et nombre de lignes qu'il recevra en plus.
 
     Les associations proposées sont supposées retenues pour lire le classeur : une commande
     associée reçoit les propositions de ses lignes saisies à la main.
     """
+    _check_actif(conn)
     _, modele = ouvrir(contenu)
     transmises = lignes_a_transmettre(conn)
     associations = associer(modele, _absentes(modele, transmises))
@@ -395,6 +403,7 @@ def appliquer(
 ) -> bytes:
     """Associe les lignes saisies à la main des commandes retenues (`associations`), applique
     les changements retenus ({numéro: [champs]}), puis complète le classeur."""
+    _check_actif(conn)
     classeur, modele = ouvrir(contenu)
     transmises = lignes_a_transmettre(conn)
     voulues = set(associations or [])
@@ -705,7 +714,7 @@ def _vide(cellule: Cell | None) -> bool:
 def _cases_a_completer(modele: Modele, lignes: list[dict]) -> dict[int, dict[str, Any]]:
     """Lignes déjà écrites par Nomentrace : leurs cases vides qu'il sait maintenant remplir
     (une date de devis saisie après la transmission, par exemple). Une case remplie, par
-    l'établissement ou à la main, n'est jamais réécrite."""
+    le service achats ou à la main, n'est jamais réécrite."""
     par_ref = {ligne["ref"]: ligne for ligne in lignes}
     cases: dict[int, dict[str, Any]] = {}
     for rang in modele.lignes():

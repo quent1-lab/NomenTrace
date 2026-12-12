@@ -1,6 +1,6 @@
-"""Suivi des achats tenu par l'établissement : classeur imposé, en aller-retour.
+"""Suivi des achats tenu par le service achats : classeur imposé, en aller-retour.
 
-Le modèle est construit ici, fictif, sur la forme d'un modèle d'établissement : en-tête,
+Le modèle est construit ici, fictif, sur la forme d'un modèle de service achats : en-tête,
 légende des couleurs, titres de colonnes, lignes de données, ligne TOTAL avec ses sommes.
 """
 
@@ -136,7 +136,7 @@ def test_retour_propose_puis_applique_ce_qui_est_retenu(client_essai: TestClient
     numero = _commande(client_essai, ["ESSAI-ALI-001", "ESSAI-ALI-002"])
     classeur = load_workbook(io.BytesIO(_appliquer(client_essai, _modele())))
     feuille = classeur.active
-    # L'établissement colore la commande en « commandé », date la commande (bleu :
+    # Le service achats colore la commande en « commandé », date la commande (bleu :
     # confirmée), annonce une livraison et saisit le montant réel sur deux lignes.
     for rang in (10, 11, 12):
         for colonne in range(1, 12):
@@ -183,7 +183,7 @@ def test_livre_par_la_couleur_n_entraine_pas_de_reception(client_essai: TestClie
     _appliquer(client_essai, flux.getvalue(), {numero: ["date_reception_annoncee"]})
     commande = client_essai.get(f"/api/commandes/{numero}").json()
     assert commande["statut"] == "Commande" and commande["date_reception_annoncee"]
-    # Arrivée à l'établissement : la commande attend sa réception dans Nomentrace.
+    # Arrivée à la structure : la commande attend sa réception dans Nomentrace.
     assert commande["a_receptionner"] == 1
 
 
@@ -272,7 +272,7 @@ def _enregistrer(classeur: Workbook) -> bytes:
 
 
 def _fusionner_commande(feuille, premier: int, dernier: int) -> None:
-    """Ce que fait l'établissement : une case par commande pour le fournisseur, les dates et
+    """Ce que fait le service achats : une case par commande pour le fournisseur, les dates et
     le montant de la commande, fusionnée sur toutes ses lignes."""
     for colonne in ("A", "F", "G", "H", "J"):
         feuille.merge_cells(f"{colonne}{premier}:{colonne}{dernier}")
@@ -314,7 +314,7 @@ def test_lignes_ajoutees_decalent_les_fusions_sous_le_total(client_essai: TestCl
 
 
 def _saisie_a_la_main(feuille, lignes: list[tuple]) -> None:
-    """Lignes tapées par l'établissement, sans référence Nomentrace, à partir de la ligne 10."""
+    """Lignes tapées par le service achats, sans référence Nomentrace, à partir de la ligne 10."""
     for decalage, (fournisseur, reference, designation, qte, montant) in enumerate(lignes):
         rang = 10 + decalage
         for colonne, valeur in enumerate((fournisseur, reference, designation, qte, montant), 1):

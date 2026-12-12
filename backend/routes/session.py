@@ -88,6 +88,8 @@ def read_session(
         "nom_equipe": projets.get_nom_equipe(conn_comptes, get_projet(request)),
         **situation,
         "saisie_budget": budgets.saisie_du_dossier(conn_comptes, situation["dossier"]),
+        # Le suivi d'un service achats est une option du projet (migration 040).
+        "suivi_service_achats": parametres.suivi_actif(conn) if utilisateur.role else False,
         "voit_dossier": bool(dossier)
         and hierarchie.voit_dossier(conn_comptes, utilisateur, dossier),
         "mode_local": request.app.state.mode_local,

@@ -647,7 +647,7 @@ def test_reception_reservee_aux_acheteurs(app: FastAPI, client: TestClient, pass
     assert lecture.post(f"{URL}/{passee}/reception", json=corps).status_code == 403
 
 
-# --- 10. Suivi de l'établissement (16b, point 6 et montant réel) --------------------------------
+# --- 10. Suivi du service achats (16b, point 6 et montant réel) --------------------------------
 
 
 def _suivi(client: TestClient, url: str, contenu: bytes, retenues: dict | None = None):

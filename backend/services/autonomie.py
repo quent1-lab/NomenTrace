@@ -22,7 +22,7 @@ LIBELLES: dict[str, str] = {
     "blocs": "blocs",
     "listes": "listes de valeurs",
     "attributs": "attributs",
-    "etablissement": "établissement",
+    "etablissement": "structure",
 }
 # Colonnes de la table dossier, une par famille : liste blanche des noms interpolés.
 COLONNES: dict[str, str] = {f: f"{f}_libres" for f in propagation.FAMILLES}

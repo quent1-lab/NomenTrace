@@ -26,7 +26,8 @@ const DESCRIPTION = {
   lien_document: "texte",
   commentaire: "texte",
 };
-// Le suivi de l'établissement ne concerne qu'une commande existante : pas de ces champs à la création.
+// Le suivi du service achats et le montant réel ne concernent qu'une commande existante : pas de
+// ces champs à la création.
 const CHAMPS_SUIVI = ["date_transmission_suivi", "montant_commande_ht", "date_reception_annoncee", "commentaire_suivi"];
 const DESCRIPTION_CREATION = Object.fromEntries(Object.entries(DESCRIPTION).filter(([k]) => !CHAMPS_SUIVI.includes(k)));
 const LIBELLES = { taux_tva: "Taux de TVA", montant_commande_ht: "Montant de la commande" };
@@ -63,9 +64,10 @@ export async function ouvrirFormulaireCommande({ commande = null, fournisseurs, 
       ligneChamp("Réception réelle", champDate("date_reception_reelle", c.date_reception_reelle)),
     ),
     ligneChamp("Taux de TVA (%)", champNombre("taux_tva", tva * 100, 1), { aide: "Les frais (livraison, douane…) se saisissent sur la commande." }),
-    creation ? null : el("fieldset", {}, el("legend", {}, "Suivi de l'établissement"),
+    creation ? null : ligneChamp("Montant réel HT", champNombre("montant_commande_ht", c.montant_commande_ht ?? null, 2), { aide: "Montant facturé, frais compris ; il remplace l'estimation dans le montant engagé." }),
+    // Option du projet : masqué sans suivi du service achats, les champs restent lus tels quels.
+    creation ? null : el("fieldset", { class: "si-suivi" }, el("legend", {}, "Suivi du service achats"),
       ligneChamp("Transmise au suivi le", champDate("date_transmission_suivi", c.date_transmission_suivi)),
-      ligneChamp("Montant de la commande HT", champNombre("montant_commande_ht", c.montant_commande_ht ?? null, 2), { aide: "Saisi par l'établissement, frais compris ; il remplace l'estimation dans le montant engagé." }),
       ligneChamp("Réception annoncée", champDate("date_reception_annoncee", c.date_reception_annoncee)),
       ligneChamp("Commentaire", champTexte("commentaire_suivi", c.commentaire_suivi)),
     ),

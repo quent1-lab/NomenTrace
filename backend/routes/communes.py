@@ -230,7 +230,7 @@ async def analyse_suivi(
     compte: Compte,
     conn: ConnComptes,
 ) -> dict:
-    """Ce que le classeur de l'établissement ferait changer aux communes, sans rien écrire."""
+    """Ce que le classeur du service achats ferait changer aux communes, sans rien écrire."""
     contenu = await fichier.read()
     registre = request.app.state.registre
     resultat = await run_in_threadpool(
