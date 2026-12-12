@@ -127,8 +127,8 @@ zéro.
 ## Interface
 
 JavaScript en modules ES natifs, sans étape de construction, sans npm, sans framework, sans
-script chargé depuis un autre domaine. Une bibliothèque tierce se place dans
-`static/vendor/`, comme Chart.js. Tous les appels au serveur passent par
+script chargé depuis un autre domaine. Aucune bibliothèque tierce n'est livrée aujourd'hui ; si l'on en ajoute une, elle se place dans
+`static/vendor/` et l'ajout est signalé. Les graphiques sont dessinés à la main en SVG. Tous les appels au serveur passent par
 `static/js/api.js`, tout le formatage des nombres et des dates par `static/js/format.js`.
 
 Le CSS s'écrit dans `static/css/style.css`, avec des variables pour les couleurs et les

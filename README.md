@@ -27,8 +27,8 @@ répartit dans cet arbre, avec des montants verrouillables.
 Côté achats, l'outil prépare les demandes de devis par fournisseur à partir de ce qu'il
 reste à commander, suit les devis et les commandes jusqu'à la réception partielle ou
 complète, tient le stock et le montage. Une pièce vendue par lot s'achète en lots entiers
-et se compte en pièces partout ailleurs. Le tableau de bord confronte le coût estimé et le
-montant engagé au budget, et signale ce qui coince : composants à chiffrer, commandes en
+et se compte en pièces partout ailleurs. Le tableau de bord répond à la question du budget
+en une phrase et une barre (commandé, reste à commander estimé, marge prévue), et signale ce qui coince : composants à chiffrer, commandes en
 retard, composants bloquants pas encore commandés.
 
 Pour travailler avec une équipe qui n'ouvre pas l'outil, Nomentrace génère des modèles
@@ -99,4 +99,4 @@ licence fait foi.
 
 Les données que vous saisissez dans l'outil (base, exports, documents) vous appartiennent :
 la licence porte sur le code, pas sur elles. Les bibliothèques utilisées (FastAPI,
-Uvicorn, Pydantic, openpyxl, fpdf2, Chart.js) gardent leurs propres licences, compatibles.
+Uvicorn, Pydantic, openpyxl, fpdf2) gardent leurs propres licences, compatibles.

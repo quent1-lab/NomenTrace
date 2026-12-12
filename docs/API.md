@@ -36,7 +36,9 @@ physiques passent par les routes de nettoyage.
 Une erreur renvoie `{"erreur": "message en français"}` avec un code adapté : 400 pour un
 refus métier, 404 pour un élément introuvable ou archivé, 409 pour un conflit avec l'état
 de la base (code déjà pris, cycle, contrainte), 422 pour des données invalides, 500 pour
-un cas imprévu.
+un cas imprévu. Les caractères de contrôle (hors tabulation et retour à la ligne) sont retirés des
+textes d'un corps de requête, et un entier hors de ce que la base stocke (plus de 2^63 - 1 en
+valeur absolue) est refusé en 422.
 
 ## Connexion et droits
 
@@ -181,7 +183,8 @@ Les lignes d'une commande commune portent `emplacement_connu`, lu dans le projet
 | Méthode | Chemin | Rôle |
 |---|---|---|
 | GET | `/api/sante` | État du serveur, nom du projet, export en attente |
-| GET | `/api/pilotage` | Indicateurs du tableau de bord (vue `v_pilotage`) |
+| GET | `/api/pilotage` | Indicateurs du projet (vue `v_pilotage`), dont l'estimation finale et la marge prévue |
+| GET | `/api/tableau-bord` | Tout ce que lit l'écran d'accueil du projet, en un appel : `phase` (`demarrage`, `chiffrage`, `achats` ou `montage`), `pilotage`, `blocs` (vue `v_bloc`), `achats` (comptes par avancement, devis demandés et reçus, réceptions sous 7 jours), `a_traiter` (points non nuls, du plus grave au moins grave, avec leurs premières lignes et le lien de la liste filtrée), `planning` (prochaines échéances, tâches en retard ou en attente de pièces), `depenses` (commandé cumulé par date), et selon la phase `plus_gros`, `devis_attente`, `montage` ou `demarrage`. Lecture seule, ouverte à tout rôle |
 | GET, PATCH | `/api/parametres` | Paramètres du projet : nom, préfixe, budget (`budget_ht` ; `budget_ttc` accepté en saisie, converti en HT au taux par défaut, refusé avec `budget_ht`, et renvoyé en lecture), TVA par défaut, champs obligatoires et leur portée, taille maximale d'un document (`taille_max_document_mo`, entier de 1 au plafond d'envoi) |
 | GET | `/api/envoi` | Limites d'un envoi, que l'interface vérifie avant d'envoyer : `envoi_max_octets` (plafond du serveur, tous fichiers compris), `document_max_octets` (réglage du projet), `extensions` acceptées pour un document |
 | GET, POST, DELETE | `/api/parametres/logo` | Logo de l'établissement : l'image ; envoi (`fichier`, PNG ou JPEG, 2 Mo au plus) ; retrait |
@@ -232,7 +235,7 @@ Les lignes d'une commande commune portent `emplacement_connu`, lu dans le projet
 
 La liste accepte les filtres `q` (texte), `bloc`, `ensemble` (avec ses sous-ensembles,
 sauf si `ensemble_seul=true`), `mode_appro`, `statut_appro`, `statut_choix`,
-`criticite`, `fournisseur`, `a_chiffrer`, `non_affecte`, `ecart_affectation`, `a_voir`
+`criticite`, `fournisseur`, `a_chiffrer`, `a_commander` (avancement « A commander » : achat ni commandé ni reçu), `non_affecte`, `ecart_affectation`, `a_voir`
 (sans visa valable), `cree_par` (nom du créateur) et `cree_par_inconnu` (composants sans
 auteur connu), filtres que l'export accepte aussi, et le tri `tri` avec `ordre` (`asc` ou `desc`). Le paramètre `attr`, répétable, filtre sur un
 attribut : `attr=tension:egal:24`, `attr=materiau:vide`, `attr=materiau:renseigne`,

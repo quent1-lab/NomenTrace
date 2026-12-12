@@ -32,7 +32,7 @@ Le choix est délibérément sobre. Un projet suivi compte quelques centaines de
 et une poignée d'utilisateurs : SQLite suffit largement, une base est un fichier qu'on
 copie, et l'absence d'ORM et de framework front garde le code lisible par une seule
 personne. Les dépendances Python se limitent à FastAPI, Uvicorn, Pydantic, openpyxl et
-python-multipart ; Chart.js est livré dans `static/vendor/`.
+python-multipart. Aucune bibliothèque JavaScript n'est livrée : l'interface n'en emploie aucune.
 
 ## Organisation du dépôt
 
@@ -56,7 +56,7 @@ python-multipart ; Chart.js est livré dans `static/vendor/`.
 | `backend/migrations/` | Le schéma, en fichiers SQL numérotés |
 | `backend/migrations_comptes/` | Le schéma de la base commune (comptes, registre des projets) |
 | `static/js/` | Modules partagés (API, format, routeur, édition, panneau, récapitulatif « Ajouté au stock » de `recap_stock.js` partagé par les réceptions, bandeau des fiches archivées de `archivage.js`…) |
-| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser », et `planning_export.js` qui redessine la vue affichée en SVG, puis en PNG par un canevas, pour l'export en image) |
+| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser », et `planning_export.js` qui redessine la vue affichée en SVG, puis en PNG par un canevas, pour l'export en image ; le tableau de bord est `tableau.js`, avec `tableau_depenses.js` qui dessine en SVG la courbe des dépenses, sans bibliothèque de graphiques) |
 | `static/css/style.css` | Toute la feuille de style, écrite à la main |
 | `tests/` | Tests pytest et jeu d'essai fictif |
 | `lancer.bat` | Lancement Windows en double-clic |
@@ -282,7 +282,8 @@ les services.
 | `documents`, `corbeille` | Fichiers joints, corbeille et accord des fichiers après restauration |
 | `import_lecture`, `import_colonnes`, `import_analyse`, `import_doublons`, `import_application`, `import_depots`, `modeles` | Travail en équipe par Excel |
 | `export_excel`, `export_composants` | Export complet automatique, export de la liste filtrée |
-| `pilotage`, `sante` | Tableau de bord, état du serveur |
+| `pilotage`, `sante` | Indicateurs du projet, état du serveur |
+| `tableau_bord`, `tableau_bord_a_traiter` | Écran d'accueil du projet : `get_tableau_bord` en déduit la phase (démarrage, chiffrage, achats, montage) et réunit en un appel pilotage, blocs, avancement, planning et dépenses cumulées ; la liste « À traiter » est dans le second fichier. Aucun montant n'y est calculé : les vues font foi |
 | `historique`, `journal` | Frise d'un composant, journal global, écriture journalisée |
 | `recherche` | Recherche globale |
 | `authentification`, `comptes`, `droits` | Mots de passe et sessions, comptes et invitations, table des droits et vérifications |

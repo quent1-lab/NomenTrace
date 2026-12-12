@@ -43,6 +43,13 @@ coût matière de ce qu'il reste réellement à dépenser une fois le stock déd
 peut partir de son propre Excel : un modèle vierge et une consigne pour un outil d'IA,
 qui reprend le vocabulaire du projet, guident la conversion.
 
+Le tableau de bord a été refait autour d'une question, « le budget tient-il ? ». Il se
+règle sur l'état du projet (démarrage, chiffrage, achats, montage), répond en une phrase et une
+barre sur l'estimation finale (le commandé au prix du devis, plus le reste à commander au prix
+relevé), liste ce qui est à traiter et les prochaines échéances, et trace le commandé cumulé
+face au budget, avec une projection jusqu'à l'estimation finale. Il n'emploie plus aucune
+bibliothèque de graphiques.
+
 Un serveur suit maintenant plusieurs projets, rangés par organisme et par dossier, chacun
 avec sa base. On se connecte une fois ; l'accueil mène chacun à ses projets, la page d'un
 dossier présente le résumé de ses projets et en crée de nouveaux sans redémarrage, celle
@@ -110,10 +117,6 @@ faut sortir du stock, avec une case à cocher par ligne), état des achats, bon 
 Des jalons de projet : figer l'état du projet à une date, par exemple une revue de
 conception, pour comparer plus tard ce qui a dérivé en coût et en avancement. Les jalons du
 planning, eux, ne sont que des dates repères. Les branches du planning restent aussi à cadrer.
-
-Une courbe d'engagement dans le temps, sur le tableau de bord : le montant engagé cumulé
-mois par mois face au budget, qui montre le rythme de dépense et le risque de manquer
-d'argent avant la fin.
 
 La modification en masse des composants depuis l'écran Composants. L'import Excel couvre ce
 besoin pour l'instant.

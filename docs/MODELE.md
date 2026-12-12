@@ -106,9 +106,9 @@ l'export.
 
 | Vue | Contenu |
 |---|---|
-| `v_composant` | Chaque composant non archivé avec ses quantités calculées, prix HT/TTC, totaux, avancement et statut d'appro calculé (`statut_appro`, avec la saisie dans `statut_appro_saisi` ; migration 037). |
+| `v_composant` | Chaque composant non archivé avec ses quantités calculées, prix HT/TTC, totaux, avancement et statut d'appro calculé (`statut_appro`, avec la saisie dans `statut_appro_saisi` ; migration 037), puis l'estimation finale (`engage_ht`, `recu_ht`, `reste_a_commander_ht`, `estimation_finale_ht`, `sans_prix_a_commander` ; migration 038). |
 | `v_ligne_engagee` | Lignes non annulées des commandes engagées. |
-| `v_bloc` | Par bloc : nombre de composants, à chiffrer, coût HT/TTC, engagé, écart au budget cible, avancement. |
+| `v_bloc` | Par bloc : nombre de composants, à chiffrer, coût HT/TTC, engagé, écart au budget cible, avancement, et l'estimation finale (`engage_ht`, `reste_a_commander_ht`, `estimation_finale_ht`, `marge_prevue_ht`, `nb_sans_prix_a_commander` ; migration 038). |
 | `v_ensemble` | Par ensemble : composants distincts, pièces, coût, avancement d'appro et de montage, sur ses affectations seules (indicateurs « propres »). |
 | `v_ensemble_descendant` | Chaque ensemble face à lui-même et à tous ses descendants non archivés (requête récursive). |
 | `v_ensemble_cumul` | Mêmes indicateurs que `v_ensemble`, « cumulés » : l'ensemble et tous ses descendants, plus le nombre de sous-ensembles. |
@@ -119,8 +119,8 @@ l'export.
 | `v_commande` | Commandes avec montant des articles, totaux HT/TTC, indicateurs `engagee` et `en_retard`. |
 | `v_reception_attendue` | Par commande de type Commande (migration 033) : `nb_lignes_a_recevoir` (lignes non annulées dont la quantité reçue est inférieure à la quantité commandée) et `a_receptionner`, à 1 quand il reste de telles lignes et que la livraison est acquise : statut Livré, ou statut Commandé ou Livré partiel avec `date_reception_annoncee` atteinte (date posée par le suivi de l'établissement). Une commande qui attend seulement son colis n'est pas à réceptionner. |
 | `v_stock` | Composants dont le stock n'est pas nul, avec leur valeur. |
-| `v_repartition_liste` | Nombre de composants et coût par valeur de liste (graphiques). |
-| `v_pilotage` | Une ligne : tous les indicateurs du tableau de bord. |
+| `v_repartition_liste` | Nombre de composants et coût par valeur de liste. |
+| `v_pilotage` | Une ligne : tous les indicateurs du projet, lus par le tableau de bord, dont l'estimation finale et la marge prévue (migration 038). |
 | `v_attribut_composant` | Chaque composant non archivé face à chaque attribut, avec sa valeur ou rien : base de la répartition des valeurs (écran Attributs). |
 | `v_qualite_composant` | Chaque composant, archivés compris : contrôles de qualité (désignation trop courte, fonction vide, achat sans prix ou sans fournisseur, besoin nul, lien invalide, valeur de liste désactivée, fournisseur archivé) et traces qui interdisent sa suppression. Les doublons probables sont repérés à part, par le moteur de l'import. |
 | `v_tache_feuille` | Feuilles du planning (migration 036) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. Porte la durée prévue (`duree`, en jours de calendrier, bornes comprises) et `duree_faite`. |
@@ -273,12 +273,43 @@ reste_a_engager_ht   = budget_ht - montant_engage_ht       (peut être négatif)
 consommation_pct     = cout_ht / budget_ht * 100           (estimé, pas engagé)
 ecart_budget_ht      = cout_ht - budget_ht                 (positif = dépassement)
 ecart_budget_pct     = ecart_budget_ht / budget_ht * 100
-                       (l'interface affiche la marge, budget - coût = -ecart_budget_ht :
-                        « Marge restante » ou « Dépassement », marge signée en tableau)
+                       (l'interface n'affiche plus cet écart mais la marge prévue sur
+                        l'estimation finale, définie plus bas)
 bloquant ouvert      = criticite 'Bloquant' et avancement 'A commander' ou 'Commande'
 valeur_stock         = somme de MAX(stock_actuel, 0) * pu_ht
 avancement_appro_pct = nb 'Recu' / nb dont avancement <> 'Hors achat' * 100
 ```
+
+Estimation finale (migration 038, vues `v_composant`, `v_bloc` et `v_pilotage`). Le coût de la
+nomenclature (`cout_ht`) suppose tout acheté au prix relevé ; l'estimation finale prend le prix
+du devis pour ce qui est commandé et le prix relevé pour le reste :
+
+```
+engage_ht (composant)   = montant des lignes engagées au prix du devis
+                          + pièces commandées sans prix de devis * pu_ht
+recu_ht (composant)     = même calcul sur les quantités reçues
+reste_a_commander_ht    = nb de lots du reste à commander (arrondi au supérieur) * prix_lot_ht
+                          si mode_appro = 'Achat', sinon 0 ; sans prix relevé : 0
+estimation_finale_ht    = engage_ht + reste_a_commander_ht
+sans_prix_a_commander   = 1 si achat sans pu_releve dont il reste des pièces à commander
+                          (nb_sans_prix_a_commander : leur nombre ; ils sont comptés pour 0)
+marge_prevue_ht (bloc)  = budget_cible_ht - estimation_finale_ht
+global :
+engage_sans_devis_ht    = lignes engagées sans prix de devis d'une commande dont le
+                          montant réel n'est pas saisi, au prix relevé de la pièce
+                          (composants archivés compris)
+estimation_finale_ht    = montant_engage_ht + engage_sans_devis_ht + reste_a_commander_ht
+marge_prevue_ht         = budget_ht - estimation_finale_ht
+marge_prevue_pct        = marge_prevue_ht / budget_ht * 100          (NULL si budget nul)
+non_reparti_ht          = montant_engage_ht + engage_sans_devis_ht - somme des engage_ht
+                          des composants (frais, écart au montant réel, composants archivés)
+nb_commandes_engagees   = commandes engagées ayant au moins une ligne engagée
+```
+
+Comme `montant_engage_ht` retient le montant réel saisi par l'établissement quand il existe,
+la marge prévue ne peut pas dépasser le reste à engager (`budget_ht - montant_engage_ht`) :
+l'ancien écart sur le coût de la nomenclature pouvait la dépasser. Les colonnes `cout_ht`,
+`ecart_budget_ht` et `consommation_pct` sont conservées.
 
 Coût et dépense d'un ensemble (`v_ensemble_composant`, sommés dans `v_ensemble`,
 `v_ensemble_cumul` et les répartitions par bloc) :

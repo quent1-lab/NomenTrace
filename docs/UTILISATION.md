@@ -214,6 +214,10 @@ une phrase, est acceptée mais signalée dans l'écran Nettoyage par « Saisie �
 les erreurs saisies avant ce contrôle. Celles-ci ne bloquent pas la modification des autres
 champs du composant.
 
+Les caractères de contrôle invisibles, souvent collés depuis un PDF, sont retirés des textes à
+la saisie : ils faisaient échouer tout l'export Excel du projet. Un nombre entier trop grand
+pour la base est refusé avec un message, au lieu d'une erreur du serveur.
+
 Le prix se saisit tel qu'on l'a relevé, en HT ou en TTC. L'outil en déduit le PU HT avec le
 taux de TVA du composant. Les quantités se lisent ainsi : on achète le besoin plus la
 rechange, moins ce qui est déjà disponible sans achat (un stock existant, un prêt). Cette
@@ -225,8 +229,8 @@ composant en mode Achat sans prix apparaît « à chiffrer » ; son coût manque
 le tableau de bord le compte.
 
 Au-dessus de la table, les filtres se cumulent : texte libre, bloc, ensemble, mode
-d'approvisionnement, statuts, criticité, fournisseur, composants à chiffrer ou non
-affectés. Filtrer sur un ensemble qui a des sous-ensembles les inclut ; la case « avec ses
+d'approvisionnement, statuts, criticité, fournisseur, composants à chiffrer, composants à commander (achats ni commandés ni reçus), composants
+non affectés. Filtrer sur un ensemble qui a des sous-ensembles les inclut ; la case « avec ses
 sous-ensembles » permet de s'en tenir à ses affectations directes. La ligne des
 caractéristiques ajoute des filtres sur les attributs (égal à, vide, renseigné, intervalle
 pour un nombre) et le choix des colonnes d'attributs à afficher. Un clic sur un en-tête
@@ -621,7 +625,9 @@ pondéré par la durée ; un clic sur cette barre déplie la ligne. Dépliée, l
 barre et ses enfants apparaissent sur leurs propres lignes. Les pôles alternent deux fonds
 pour se distinguer. Une ligne d'en-tête
 « Réceptions prévues » porte une boîte à la date de chaque commande attendue, et « Jalons du
-projet » un losange par jalon ; une ligne marque la date du jour. Glisser la souris sur le Gantt, hors d'une barre, déplace la vue dans le temps ; la molette
+projet » un losange par jalon, dont le nom se range sur trois rangs pour que les noms
+voisins ne se chevauchent, raccourci au besoin (le nom complet apparaît au survol, et l'export
+en image suit la même disposition) ; une ligne marque la date du jour. Glisser la souris sur le Gantt, hors d'une barre, déplace la vue dans le temps ; la molette
 horizontale, ou la molette avec Maj, fait de même. Le bouton « Recentrer » apparaît alors et
 ramène la vue à celle du zoom. Changer de zoom ou de période repart de la vue d'origine, et le
 décalage n'est pas mémorisé. Trois boutons règlent le
@@ -727,7 +733,9 @@ liste inconnus à créer, ligne invalide. La page de revue présente ces proposi
 par champ pour les modifications ; on coche ce qu'on accepte, puis on applique.
 L'application se fait en une seule transaction, après une sauvegarde. Si la base a changé
 entre l'analyse et l'application sur un champ concerné, la ligne est refusée plutôt
-qu'écrasée. Au téléphone, la page de revue reste lisible : les deux fiches d'un doublon
+qu'écrasée. Une fois appliqué, le bilan (nombre de propositions appliquées, composants créés)
+s'affiche en vert ; l'orange ne reste que s'il y a des propositions refusées, listées avec leur
+raison. Au téléphone, la page de revue reste lisible : les deux fiches d'un doublon
 s'empilent sur une colonne, les textes libres (raison d'un rejet, valeur proposée) passent
 à la ligne au lieu d'élargir le tableau, et la barre d'application se replie sur deux lignes.
 
@@ -788,23 +796,54 @@ libellés qui ne diffèrent que par un nombre (« convertisseur 12 V » et « co
 
 ## Suivre le projet
 
-Le tableau de bord ne se saisit pas, il se lit : coût estimé, marge sur budget, lignes à
-chiffrer, montant engagé et reste à engager, une jauge de consommation du budget, le coût
-par bloc, les dix composants les plus coûteux, la répartition par mode d'approvisionnement
-et une série d'alertes cliquables (commandes en retard, composants bloquants non commandés,
-écarts d'affectation, fournisseurs à valider…).
+Le tableau de bord ne se saisit pas, il se lit. Il change d'allure selon l'état du projet, que
+l'outil déduit des données. Tant qu'aucun composant n'existe, c'est un pas à pas : découper
+le projet en blocs, fixer le budget, ajouter les composants, créer les ensembles, inviter
+l'équipe, chaque étape cochée quand elle est faite. Dès qu'il y a des composants mais
+aucune commande passée, c'est l'état de chiffrage ; dès qu'une commande est passée, l'état
+des achats ; quand plus aucun composant n'est à commander ni en commande, l'état de
+montage.
 
-La marge sur budget compare le budget au coût estimé de toute la nomenclature : elle dit si
-tout rentrera, une fois tout acheté. Son titre change avec la situation. « Marge
-restante », en vert, donne ce qui reste sous le budget ; « Dépassement », en rouge, ce qui
-le dépasse ; le montant est toujours positif, suivi de sa part du budget. Une marge nulle
-est en orange, comme, sur les cartes de bloc, une marge inférieure à 10 % du budget cible.
-Dans les tableaux, où la colonne garde un titre fixe, « Marge » est signée : positive en
-vert, négative en rouge quand le budget est dépassé. Le reste à engager, lui, compare le
-budget aux seules commandes passées : il dit combien on peut encore commander.
+Le premier panneau, « Budget », répond d'une phrase et d'une barre : combien reste sous le
+budget, ou combien le dépasse, si tout se passe comme prévu. La barre montre ce qui est
+commandé, puis ce qui reste à commander, estimé au prix relevé (en hachuré), face au trait
+du budget. Dessous, le montant reçu, le reste à commander estimé, le nombre de composants
+encore sans prix et, s'il y en a, les frais et écarts engagés mais qui ne se rattachent à
+aucun bloc. En chiffrage, rien n'est commandé : la phrase parle de l'estimation, et le
+panneau compte les devis demandés et reçus.
 
-L'écran Blocs donne une carte par bloc avec son coût, son budget cible
-modifiable sur place, sa marge restante ou son dépassement, et l'avancement des achats.
+Cette marge se calcule sur l'estimation finale : ce qui est commandé, au prix du devis, plus
+ce qui reste à commander, au prix relevé et en lots entiers. Une ligne commandée sans prix de
+devis compte au prix relevé de la pièce. Les composants sans prix relevé ne sont pas
+comptés, d'où l'alerte qui les dénombre : la marge est celle de ce qui est chiffré. Elle ne
+peut plus dépasser le reste à engager, ce que faisait l'ancienne marge calculée sur le coût
+de toute la nomenclature. Elle est en rouge quand le budget est dépassé, et sur les cartes
+de bloc en orange sous 10 % du budget cible. Dans les tableaux, où la colonne garde un titre
+fixe, « Marge » est signée : positive en vert, négative en rouge. Le reste à engager, lui,
+compare le budget aux seules commandes passées : il dit combien on peut encore commander.
+
+Le panneau « À traiter » (« Pour avancer » en chiffrage) ne liste que ce qui n'est pas à
+zéro, du plus grave au moins grave : commandes en retard, composants bloquants pas encore
+reçus, réceptions à valider, écarts d'affectation, composants sans prix relevé, composants à
+commander, fournisseurs à valider, devis reçus. Chaque point donne ses premières lignes et
+un lien vers la liste filtrée. Un composant sans ensemble n'y figure pas : c'est un état
+normal. « Prochaines échéances » range dans l'ordre les jalons du planning et les
+réceptions annoncées, avec le nombre de tâches en retard ou qui attendent des pièces.
+
+Le troisième panneau suit l'état : « Avancement des achats » (reçus, en commande, à commander,
+pris au stock, hors achat, puis la part reçue de chaque bloc), « Avancement du chiffrage »
+(composants chiffrés, sans prix, rattachés à un ensemble, devis en attente, avec les plus
+gros postes pour chercher une économie) ou « Avancement du montage » (statut et part des
+pièces montées de chaque ensemble). « Dépenses dans le temps » trace le commandé cumulé par
+date de commande, avec la ligne du budget et, en pointillé, la projection jusqu'à l'estimation
+finale. « Par bloc » met chaque bloc face à son budget cible : commandé, à commander, marge
+ou dépassement. Sur téléphone, le tableau de bord se réduit à quatre cartes dans une seule
+colonne (budget, à traiter, échéances, avancement) ; le reste se lit sur un écran large.
+
+L'écran Blocs donne une carte par bloc avec son estimation finale, la part déjà commandée,
+son budget cible modifiable sur place, sa marge restante ou son dépassement, et l'avancement
+des achats. La liste des composants affiche, au-dessus de la table, la même estimation
+finale et la même marge.
 
 Paramètres › Historique lit tout le journal du projet, cent lignes par page, les plus
 récentes en haut. La colonne « Par » donne l'auteur de chaque modification (les lignes
