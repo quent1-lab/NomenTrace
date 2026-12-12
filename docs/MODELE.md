@@ -63,7 +63,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `tache_dependance` | « Commence après » : la tâche ne commence qu'une fois la précédente finie. Le service refuse les cycles ; un déclencheur refuse un lien entre une tâche et sa propre sous-tâche. | `tache_id`, `precedente_id` |
 | `tache_piece` | Pièces attendues par une tâche : un composant (`composant_id`) ou un ensemble (`ensemble_code`), l'un ou l'autre. | `id` |
 | `periode` | Période nommée du projet, qui sert de zoom au planning : `nom`, `debut`, `fin`. | `id` (`PER-01`) |
-| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. | `id` (`JAL-001`) |
+| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. Depuis la migration 042 il peut porter un instantané : `instantane` (0 ou 1, demandé), `instantane_le` (horodatage réel de la prise, vide tant qu'elle est seulement prévue), `instantane_schema` (version du schéma de la copie) et `instantane_synthese` (chiffres du jour de la prise, en JSON, pleine précision). | `id` (`JAL-001`) |
 | `date_reference` | Une seule ligne (migration 041) : `jour`, vide dans la base d'un projet. Un instantané de jalon y inscrit sa date de prise, à laquelle ses calculs datés sont évalués. | `id` (1) |
 
 Composants, blocs, ensembles, commandes et fournisseurs portent une colonne `archive` qui
@@ -566,6 +566,32 @@ il est responsable ou intervenant. Les dates et l'avancement d'une tâche à sou
 se saisissent pas : le serveur refuse (400) et demande de modifier ses sous-tâches. Quand
 les intervenants, les tâches précédentes ou les pièces attendues d'une tâche changent, le
 journal garde l'ancienne et la nouvelle liste.
+
+**Instantané d'un jalon.** Un jalon peut garder une copie de la base du projet (migrations 041
+et 042). La copie est rangée à côté de la base, dans `jalons/<id>.db`, en journal `DELETE` et en
+lecture seule sur le disque. À la prise, la date de référence de la copie (`date_reference`) est
+fixée au jour de la prise : les retards et les réceptions attendues y restent évalués à cette
+date, quel que soit le jour où on la lit. Une table `instantane_contexte`, présente seulement
+dans le fichier d'instantané, garde une ligne : le jalon (identifiant, nom, date), l'horodatage
+de la prise, ce que le projet lit dans la base commune (nom d'équipe, dossier, organisme, mode de
+saisie du budget) et la synthèse du jour. Le jalon de la base vivante reçoit en plus `instantane_le`,
+`instantane_schema` et `instantane_synthese`. Une fois l'instantané pris, la date du jalon ne se
+modifie plus et la demande ne s'annule plus. Un instantané d'un schéma plus ancien que le code
+n'est jamais modifié : il est lu sur une copie de travail migrée par les mêmes migrations que la
+base vivante, avec la même date de référence.
+
+**Comparer deux états.** La comparaison lit chaque état dans sa propre base, par ses propres
+vues, sans arrondi. La synthèse reprend, de `v_pilotage`, le nombre de composants, le coût HT,
+l'engagé, le reçu, l'estimation finale et l'avancement des achats, et de `v_planning`
+l'avancement ; l'écart est la valeur après moins la valeur avant, et reste vide si l'une des deux
+manque. Les composants non archivés et les tâches (`v_tache`) sont rapprochés par identifiant :
+nouveau s'il n'est que dans l'état d'arrivée, retiré s'il n'est que dans l'état de départ (pour un
+composant, avec le motif « archive » s'il figure encore archivé dans l'état d'arrivée, « supprime »
+sinon), modifié si l'un des champs
+suivis diffère. Champs d'un composant : `designation`, `qte_besoin`, `qte_rechange`, `pu_ht`,
+`fournisseur_nom`, `mode_appro`, `statut_appro`, `avancement` ; champs d'une tâche : `nom`,
+`debut`, `fin`, `avancement`. Le prix unitaire HT se compare à 0,01 près, les autres champs à
+l'identique. L'arrondi à deux décimales se fait une seule fois, dans la réponse.
 
 ## Historique
 

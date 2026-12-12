@@ -295,6 +295,30 @@ dans [MODELE.md](MODELE.md#planning). Rien ne se supprime : un élément s'archi
 | PATCH | `/api/planning/{chemin}/{id}` | Modifie un élément |
 | POST | `/api/planning/{chemin}/{id}/archiver` | Archive ; 409 si un pôle contient encore des lots ou un lot des tâches non archivés |
 | POST | `/api/planning/{chemin}/{id}/desarchiver` | Remise en service ; 409 si le pôle du lot est archivé |
+| POST | `/api/planning/jalons/{id}/instantane` | Demande l'instantané d'un jalon (administrateur du projet) : pris tout de suite si la date du jalon est arrivée, prévu sinon. Renvoie le jalon, avec `instantane_le` renseigné s'il est pris. 409 si le jalon est archivé ou son instantané déjà pris |
+| POST | `/api/planning/jalons/{id}/instantane/annuler` | Retire un instantané prévu (administrateur du projet) ; 409 une fois pris |
+| GET | `/api/planning/comparaison` | Compare l'instantané `avant` (identifiant de jalon) à l'instantané `apres`, ou à l'état actuel s'il est omis. Renvoie `avant` et `apres` (les deux états), `synthese` (par indicateur : valeur avant, valeur après, écart), `composants` et `taches` (nouveaux, retirés, modifiés champ par champ). Lecture, sans droit particulier ; introuvable sous l'adresse d'un instantané |
+
+Changer la date d'un jalon dont l'instantané est pris est refusé (409). L'assistant IA n'a
+aucun outil pour les instantanés.
+
+### Lire un instantané
+
+L'instantané d'un jalon se lit sous `/p/<code>/j/<JAL-n>/api/...`, avec les mêmes routes de
+lecture que le projet : `GET /p/<code>/j/JAL-3/api/composants` renvoie les composants tels qu'ils
+étaient à la prise. Le préfixe entier est retiré avant tout traitement, et la page elle-même est
+servie à `/p/<code>/j/<JAL-n>/`. Les règles sont celles de la lecture du projet, avec ces
+différences.
+
+- Seules les méthodes GET et HEAD passent ; toute autre reçoit 403, avant même les règles de
+  droits.
+- Introuvables (404) : l'assistant IA (`/api/mcp`), les sauvegardes, les imports, le catalogue
+  des composants, la liste des utilisateurs, la comparaison, et toute route d'une référence de
+  dossier.
+- Un jalon sans instantané pris, ou un identifiant mal formé, reçoit 404.
+- Un instantané pris par une version plus récente de Nomentrace reçoit 409.
+- Un instantané d'un schéma plus ancien se lit sur une copie de travail migrée (voir
+  [ARCHITECTURE.md](ARCHITECTURE.md)) ; la réponse est la même.
 
 Un bloc cité par un pôle, et un ensemble cité par une tâche, ne se suppriment pas (écran
 Nettoyage) ; supprimer un composant retire ses liens avec les tâches et le journalise.

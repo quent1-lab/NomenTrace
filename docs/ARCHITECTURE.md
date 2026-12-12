@@ -43,7 +43,7 @@ python-multipart. Aucune bibliothèque JavaScript n'est livrée : l'interface n'
 | `backend/db.py` | Connexion, transactions, helpers de requête, migrations |
 | `backend/deps.py` | Dépendances FastAPI : utilisateur de la requête, connexions SQLite, contrôle des droits |
 | `backend/securite.py` | Contrôle d'origine des écritures, restriction du mode local, en-têtes de sécurité |
-| `backend/aiguillage.py` | Projet de la requête lu dans l'adresse `/p/<code>/` |
+| `backend/aiguillage.py` | Projet de la requête lu dans l'adresse `/p/<code>/`, et instantané de jalon lu dans `/p/<code>/j/<jalon>/` |
 | `backend/limite_envoi.py` | Plafond d'un envoi : corps trop gros refusé avant d'être reçu |
 | `backend/__main__.py` | Lancement par `python -m backend` : adresse, port, options d'Uvicorn |
 | `backend/comptes.py` | Ligne de commande : premier administrateur et secours |
@@ -56,7 +56,7 @@ python-multipart. Aucune bibliothèque JavaScript n'est livrée : l'interface n'
 | `backend/migrations/` | Le schéma, en fichiers SQL numérotés |
 | `backend/migrations_comptes/` | Le schéma de la base commune (comptes, registre des projets) |
 | `static/js/` | Modules partagés (API, format, routeur, édition, panneau, récapitulatif « Ajouté au stock » de `recap_stock.js` partagé par les réceptions, bandeau des fiches archivées de `archivage.js`…) |
-| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser », et `planning_export.js` qui redessine la vue affichée en SVG, puis en PNG par un canevas, pour l'export en image ; le tableau de bord est `tableau.js`, avec `tableau_depenses.js` qui dessine en SVG la courbe des dépenses, sans bibliothèque de graphiques) |
+| `static/js/pages/` | Un module par écran (la page de montage d'un ensemble est `ensemble_montage.js`, route `#/ensembles/CODE/montage` ; la sélection et les modifications en masse de la liste des composants sont dans `composants_lot.js` ; le planning est `planning.js` pour le Gantt et les filtres, `planning_fiche.js` pour la fiche d'une tâche, les formulaires d'élément et le panneau « Organiser », et `planning_export.js` qui redessine la vue affichée en SVG, puis en PNG par un canevas, pour l'export en image ; les jalons sont `jalons.js` et `jalons_comparaison.js` ; le tableau de bord est `tableau.js`, avec `tableau_depenses.js` qui dessine en SVG la courbe des dépenses, sans bibliothèque de graphiques) |
 | `static/css/style.css` | Toute la feuille de style, écrite à la main |
 | `tests/` | Tests pytest et jeu d'essai fictif |
 | `lancer.bat` | Lancement Windows en double-clic |
@@ -118,6 +118,20 @@ fichier. Une adresse sans préfixe porte le projet de l'instance, et `/` renvoie
 `/p/<code>/`. Côté navigateur, `api.js` lit le préfixe dans l'adresse de la page et le
 place devant chaque appel et chaque lien vers le serveur ; les fichiers de l'interface et la
 page de connexion restent à la racine, communs à tous les projets.
+
+L'instantané d'un jalon se lit sous `/p/<code>/j/<JAL-n>/`. Pour une adresse de cette forme,
+l'aiguillage retire le préfixe entier, pose le jalon dans `request.state.instantane` et ne laisse
+passer que GET et HEAD (403 sinon, avant toute autre couche) ; `/api/mcp` et tout ce qui n'est ni
+une page ni `/api/` y reçoivent 404. La dépendance `Emplacements` de `deps.py` sert alors
+`instantanes.ouvrir`, qui renvoie un `EmplacementsInstantane` : la base de l'instantané, les
+documents du projet, et des dossiers de travail propres au jalon (exports, modèles) sous
+`jalons/cache/<jalon>/`, jamais dans ceux du projet vivant. `ROUTES_HORS_INSTANTANE` (assistant
+IA, sauvegardes, imports, catalogue, utilisateurs, comparaison) et les références de dossier y
+sont refusées en 404. Toute base rangée dans `jalons/` ou `jalons/cache/` s'ouvre par
+`db.connect_lecture` : fichier immuable (`immutable=1`, donc ni verrou ni `-wal`) et `query_only`,
+quel que soit le service qui l'ouvre, de sorte qu'une route de lecture qui voudrait écrire échoue
+au lieu d'écrire. `api.js` lit le préfixe de l'instantané dans l'adresse comme celui du projet, si
+bien que chaque écran lit l'instantané sans modification.
 
 Les routes qui reçoivent des fichiers (documents joints, imports Excel, liste de
 fournisseurs) sont asynchrones pour lire l'envoi, puis confient le traitement
@@ -289,6 +303,7 @@ les services.
 | `authentification`, `comptes`, `droits` | Mots de passe et sessions, comptes et invitations, table des droits et vérifications |
 | `jetons_api`, `mcp`, `mcp_outils` | Assistant IA : ouverture par projet et jetons personnels ; protocole MCP (JSON-RPC, appel d'une route dans le processus sous l'identité du jeton) ; liste des outils, qui sert aussi de liste blanche de routes ; une sauvegarde du projet précède chaque série d'écritures de l'assistant (une série s'arrête après 30 minutes sans écriture) |
 | `tableur` | Outils communs aux classeurs produits (aucune cellule exportée n'est une formule) |
+| `instantanes`, `instantanes_comparaison` | Instantané d'un jalon : demande, prise (copie par l'API de sauvegarde, date de référence fixée, table `instantane_contexte`), prise du jour venu au démarrage et à la première requête de la journée, ouverture en lecture seule avec copie de travail migrée pour un schéma plus ancien, inventaire des empreintes de documents citées, rapprochement des fichiers et des jalons ; comparaison de deux états, chacun lu dans sa propre base |
 | `nettoyage`, `suppressions`, `sauvegardes` | Contrôles de qualité, suppressions physiques, sauvegardes (rotation : 20 dernières et la dernière de chacun des 30 derniers jours) et archive |
 
 Une fonction de service dépasse rarement cinquante lignes. Quand elle grossit, on la
@@ -373,15 +388,27 @@ cible. Retirer un document l'archive, le fichier reste. Seule la suppression d'u
 commande supprime des fiches de document ; leurs fichiers partent alors dans
 `_corbeille/`, nommés `<empreinte>_<nom>`. Après une restauration,
 `corbeille.verifier_documents()` compare la base et le disque, remet en place ce qui
-manque et range ce qui est de trop.
+manque et range ce qui est de trop. Les empreintes citées par les instantanés de jalon
+(`instantanes.empreintes_citees`) échappent à « Vider la corbeille », et `documents.get_fichier`
+retrouve par son empreinte, à la corbeille, le fichier d'une fiche supprimée depuis la prise.
+
+Les instantanés de jalon sont rangés à côté de la base, dans `data/projets/<code>/jalons/` :
+`JAL-n.db`, lecture seule sur le disque, `anciennes/` pour un fichier mis de côté, et `cache/`
+pour les copies de travail migrées (`JAL-n_<schéma>.db`), écrites dans un fichier temporaire
+renommé sous un verrou par fichier et régénérables à volonté. `instantanes.rapprocher` accorde
+au démarrage, et après la restauration d'une sauvegarde, les fichiers et les jalons : un fichier
+sans prise enregistrée et à la même date que son jalon lui est rattaché, sinon il est mis de côté ;
+une ligne sans fichier est gardée et journalisée ; les copies de travail d'un autre schéma ou d'un
+instantané disparu sont effacées.
 
 `sauvegardes.build_archive()` construit l'archive d'un projet : copie cohérente de sa
-base par l'API de sauvegarde de SQLite, documents et corbeille. `build_archive_serveur()`,
+base par l'API de sauvegarde de SQLite, documents, corbeille et instantanés de jalon (`jalons/` et
+`jalons/anciennes/`, pas `cache/`). `build_archive_serveur()`,
 appelée par la ligne de commande du serveur, y ajoute la base commune et range chaque
 projet sous `projets/<code>/`. `restauration.restore_archive()` remet en place l'un ou
 l'autre format, application arrêtée : elle refuse une archive au chemin suspect, sans base,
 mêlant les deux formats ou à la base illisible avant de rien toucher, sauvegarde les bases
-en place, met de côté les dossiers de documents au lieu de les effacer, et garde inscrits
+en place, met de côté les dossiers de documents et d'instantanés au lieu de les effacer, et garde inscrits
 les projets absents de l'archive.
 
 L'export Excel complet est confié à `PlanificateurExport`, un fil unique qui attend deux
@@ -411,6 +438,14 @@ dans le bandeau d'erreur par `ui.afficherErreur()`. Par défaut, le chemin d'une
 le préfixe `/p/<code>` du projet affiché ; l'option `nu` de `requete` l'envoie tel quel, pour
 une route du dossier appelée depuis une page de projet (`getCommuneDuDossier` et
 `patchCommuneDuDossier`, utilisées par la page d'une commande commune vue d'un projet).
+
+Sur la page d'un instantané, `instantane.js` pose le mode de consultation : classe
+`mode-instantane` sur `body` (fond teinté), bandeau collé sous l'en-tête, pastille dans le menu,
+« au JJ/MM/AAAA » à la fin du titre de chaque écran, écrans Imports et Jalons retirés du menu.
+La session n'y accorde aucun droit d'écriture. Les écrans des jalons sont `pages/jalons.js`
+(frise, liste, fiche, nouveau jalon) et `pages/jalons_comparaison.js` ; `api.js` y exporte
+`INSTANTANE` (le jalon lu dans l'adresse, vide sur le projet vivant) et `PREFIXE_VIVANT`, qui sert
+aux liens vers le projet actuel depuis un instantané.
 
 Le routage se fait par le hash de l'adresse (`#/composants?bloc=ALI`), dans
 `router.js`. `app.js` associe chaque chemin à la fonction d'affichage d'une page de

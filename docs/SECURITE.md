@@ -33,6 +33,17 @@ strict et à la liste des projets connus avant toute autre chose ; refusé, il r
 aucun fichier n'est ouvert ni créé. Chaque projet a sa propre base : une requête n'atteint
 que celle du projet de son adresse, ouverte sans jamais pouvoir la créer.
 
+L'instantané d'un jalon (`/p/<code>/j/<JAL-n>/`) est en lecture seule, garantie par le serveur
+et non par l'interface. L'aiguillage refuse toute méthode autre que GET et HEAD en 403, avant les
+contrôles d'origine et de droits ; la base de l'instantané est ouverte en fichier immuable avec
+`query_only`, quel que soit le service qui l'ouvre, et ses fichiers sont en lecture seule sur le
+disque, si bien qu'une route de lecture qui tenterait d'écrire échoue. Un test appelle toutes les
+routes de lecture de `REGLES` sur un instantané en lecture seule. L'assistant IA (`/api/mcp`),
+les sauvegardes, les imports, le catalogue et la liste des utilisateurs n'y existent pas : ils
+lisent des données vivantes hors de l'instantané. Les droits de lecture restent ceux du compte.
+Les fichiers joints cités par un instantané échappent à « Vider la corbeille » : ils s'y
+retrouvent par leur empreinte, même si la fiche a été supprimée depuis.
+
 Un profil d'organisme ne vaut que dans les projets rangés dans un dossier de cet
 organisme ; les routes des organismes et des dossiers vérifient le périmètre du compte sur
 le code visé, et un test les appelle toutes avec le code d'un autre organisme. Un

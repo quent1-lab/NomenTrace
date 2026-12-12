@@ -741,6 +741,66 @@ devient « Mes tâches » : les tâches non terminées de la personne choisie (l
 défaut), groupées en « En retard », « Échéance cette semaine », « Échéance ce mois-ci » et
 « Plus tard », chacune en carte qui ouvre sa fiche.
 
+## Garder l'état du projet à une date : les jalons
+
+L'écran Jalons (`#/jalons`, dans le menu) montre les jalons du projet sur une frise, puis en
+liste avec leur date et leur instantané. Un jalon est une date repère ; il peut en plus garder
+un instantané, c'est-à-dire une copie figée du projet tel qu'il est ce jour-là : composants,
+prix, commandes, stock, ensembles, planning. Le projet continue ensuite sans rien remettre à
+zéro, et l'instantané ne bougera plus. Sur la frise, un losange plein marque un jalon dont
+l'instantané est pris, un losange vide un jalon sans instantané ou dont l'instantané est à
+venir ; au téléphone, seul le nom du jalon choisi s'affiche.
+
+### Créer un jalon et prendre l'instantané
+
+« Nouveau jalon » demande un nom et une date. L'administrateur du projet voit en plus la case
+« Prendre un instantané du projet à cette date ». Si la date est déjà arrivée, la case devient
+« Prendre un instantané du projet maintenant » et la copie est faite tout de suite, avec le
+projet tel qu'il est aujourd'hui. Si la date est à venir, l'instantané est prévu : il est pris
+le jour venu, au démarrage du serveur ou à la première requête de la journée, sans que
+personne n'ait rien à faire. Sur la fiche d'un jalon sans instantané, l'administrateur peut le
+demander après coup (« Prendre un instantané maintenant » ou « du projet à cette date »), et
+annuler un instantané prévu tant qu'il n'est pas pris. Une fois pris, il ne s'annule plus, et
+la date du jalon ne se change plus : le serveur refuse la modification.
+
+### La fiche d'un jalon
+
+La fiche affiche la date de prise et l'écart avec la date du jalon, par exemple « 3 jours après
+la date du jalon » quand l'instantané a été pris en retard : l'instantané montre alors le
+projet de la prise, pas celui de la date du jalon. Elle donne aussi les chiffres du jour de la
+prise : nombre de composants, coût estimé, achats reçus, avancement du planning. Si les règles
+de calcul de l'outil ont changé depuis, une phrase le dit, et la comparaison montre alors les
+chiffres recalculés avec les règles d'aujourd'hui. Le menu « ⋯ » archive le jalon ; son
+instantané est gardé. Deux liens ouvrent l'instantané (« Voir le projet au JJ/MM/AAAA ») et la
+comparaison avec aujourd'hui.
+
+### Consulter un instantané
+
+L'instantané s'ouvre à l'adresse `/p/<code>/j/JAL-<n>/`, avec tous les écrans habituels
+(composants, achats, ensembles, planning, tableau de bord) qui lisent la copie au lieu du
+projet vivant. Rien ne s'y modifie : les boutons d'écriture n'existent pas et le serveur
+refuse toute écriture. Pour ne jamais confondre avec le projet actuel, un bandeau reste collé
+en haut (« Vous regardez le projet tel qu'il était le JJ/MM/AAAA »), le fond est teinté, le
+menu porte la pastille « Instantané du JJ/MM/AAAA » et chaque titre d'écran se termine par
+« au JJ/MM/AAAA ». Les écrans Imports et Jalons sont retirés du menu. Le bandeau propose
+« Comparer à aujourd'hui » et « Revenir au projet actuel ». Les documents joints se lisent
+comme dans le projet, même si leur fiche a été supprimée depuis, et les exports se téléchargent.
+
+### Comparer deux états
+
+La comparaison (`#/jalons/<id>/comparaison`) met en regard l'instantané d'un jalon, « Avant »,
+et l'état actuel du projet, « Maintenant » ; le paramètre `apres` d'un autre jalon compare deux
+instantanés. En tête, une synthèse donne pour chaque indicateur sa valeur avant, sa valeur
+après et la différence : nombre de composants, coût estimé, engagé, reçu, estimation finale,
+achats reçus, avancement du planning. Suivent les composants et les tâches classés en trois
+groupes. Les nouveaux n'existaient pas dans l'état de départ. Les retirés n'existent plus dans
+l'état d'arrivée ; pour un composant, le motif est donné : archivé ou supprimé. Les modifiés listent chaque champ
+changé, avec l'ancienne et la nouvelle valeur. Pour un composant, les champs comparés sont la
+désignation, le besoin, la rechange, le prix unitaire HT (un écart de moins d'un centime n'est
+pas une modification), le fournisseur, le mode d'approvisionnement, le statut d'appro et
+l'avancement ; pour une tâche, le nom, le début, la fin et l'avancement. Un composant dont
+l'identifiant a changé par un reclassement apparaît à la fois retiré et nouveau.
+
 ## Analyser les caractéristiques
 
 L'écran Attributs choisit une caractéristique et montre la répartition des composants par
