@@ -303,7 +303,7 @@ les services.
 | `authentification`, `comptes`, `droits` | Mots de passe et sessions, comptes et invitations, table des droits et vérifications |
 | `jetons_api`, `mcp`, `mcp_outils` | Assistant IA : ouverture par projet et jetons personnels ; protocole MCP (JSON-RPC, appel d'une route dans le processus sous l'identité du jeton) ; liste des outils, qui sert aussi de liste blanche de routes ; une sauvegarde du projet précède chaque série d'écritures de l'assistant (une série s'arrête après 30 minutes sans écriture) |
 | `tableur` | Outils communs aux classeurs produits (aucune cellule exportée n'est une formule) |
-| `instantanes`, `instantanes_comparaison` | Instantané d'un jalon : demande, prise (copie par l'API de sauvegarde, date de référence fixée, table `instantane_contexte`), prise du jour venu au démarrage et à la première requête de la journée, ouverture en lecture seule avec copie de travail migrée pour un schéma plus ancien, inventaire des empreintes de documents citées, rapprochement des fichiers et des jalons ; comparaison de deux états, chacun lu dans sa propre base |
+| `instantanes`, `instantanes_comparaison`, `instantanes_export` | Instantané d'un jalon : demande, prise (copie par l'API de sauvegarde, date de référence fixée, table `instantane_contexte`), prise du jour venu au démarrage et à la première requête de la journée, ouverture en lecture seule avec copie de travail migrée pour un schéma plus ancien, inventaire des empreintes de documents citées, rapprochement des fichiers et des jalons, nouvelle prise d'un instantané (`refaire`, l'ancien fichier part dans `jalons/anciennes/`) ; comparaison de deux états, chacun lu dans sa propre base ; export de la comparaison en classeur Excel (`instantanes_export`, trois feuilles, arrondi à l'écriture) |
 | `nettoyage`, `suppressions`, `sauvegardes` | Contrôles de qualité, suppressions physiques, sauvegardes (rotation : 20 dernières et la dernière de chacun des 30 derniers jours) et archive |
 
 Une fonction de service dépasse rarement cinquante lignes. Quand elle grossit, on la
@@ -393,7 +393,7 @@ manque et range ce qui est de trop. Les empreintes citées par les instantanés 
 retrouve par son empreinte, à la corbeille, le fichier d'une fiche supprimée depuis la prise.
 
 Les instantanés de jalon sont rangés à côté de la base, dans `data/projets/<code>/jalons/` :
-`JAL-n.db`, lecture seule sur le disque, `anciennes/` pour un fichier mis de côté, et `cache/`
+`JAL-n.db`, lecture seule sur le disque, `anciennes/` pour un fichier mis de côté (sans prise enregistrée, ou remplacé par « Refaire l'instantané »), et `cache/`
 pour les copies de travail migrées (`JAL-n_<schéma>.db`), écrites dans un fichier temporaire
 renommé sous un verrou par fichier et régénérables à volonté. `instantanes.rapprocher` accorde
 au démarrage, et après la restauration d'une sauvegarde, les fichiers et les jalons : un fichier

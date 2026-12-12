@@ -771,7 +771,7 @@ projet de la prise, pas celui de la date du jalon. Elle donne aussi les chiffres
 prise : nombre de composants, coût estimé, achats reçus, avancement du planning. Si les règles
 de calcul de l'outil ont changé depuis, une phrase le dit, et la comparaison montre alors les
 chiffres recalculés avec les règles d'aujourd'hui. Le menu « ⋯ » archive le jalon (réservé à l'administrateur quand l'instantané est pris) ; son
-instantané est gardé. Deux liens ouvrent l'instantané (« Voir le projet au JJ/MM/AAAA ») et la
+instantané est gardé. Pour l'administrateur, il propose aussi « Refaire l'instantané » sur un jalon dont l'instantané est pris, après confirmation : l'instantané montre alors le projet tel qu'il est maintenant, la date du jalon ne change pas, et la fiche ajoute « (refait ; première prise le JJ/MM/AAAA) ». L'ancien instantané n'est plus consultable à l'écran ; il reste dans les sauvegardes. Un jalon archivé ne se refait pas : on le désarchive d'abord. Deux liens ouvrent l'instantané (« Voir le projet au JJ/MM/AAAA ») et la
 comparaison avec aujourd'hui.
 
 ### Consulter un instantané
@@ -800,6 +800,8 @@ désignation, le besoin, la rechange, le prix unitaire HT (un écart de moins d'
 pas une modification), le fournisseur, le mode d'approvisionnement, le statut d'appro et
 l'avancement ; pour une tâche, le nom, le début, la fin et l'avancement. Un composant dont
 l'identifiant a changé par un reclassement apparaît à la fois retiré et nouveau.
+
+Le bouton « Exporter » télécharge la comparaison en classeur Excel, nommé `nomentrace_comparaison_<jalon>_AAAAMMJJ_HHMM.xlsx`. Il contient trois feuilles. La feuille Synthèse donne le projet, les deux états comparés, la date de l'export, puis chaque indicateur avec ses colonnes Avant, Maintenant (ou Après, si deux instantanés sont comparés) et Différence. Les feuilles Composants et Tâches portent l'identifiant, la désignation ou le nom, le changement (Nouveau, Retiré (archivé), Retiré (supprimé) ou Modifié), puis le champ, sa valeur avant et sa valeur après : une ligne par champ changé, une seule pour un élément nouveau ou retiré. Tout est exporté, quels que soient l'onglet et les filtres affichés ; aucune cellule n'est une formule.
 
 ## Analyser les caractéristiques
 

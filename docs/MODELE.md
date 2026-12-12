@@ -63,7 +63,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `tache_dependance` | « Commence après » : la tâche ne commence qu'une fois la précédente finie. Le service refuse les cycles ; un déclencheur refuse un lien entre une tâche et sa propre sous-tâche. | `tache_id`, `precedente_id` |
 | `tache_piece` | Pièces attendues par une tâche : un composant (`composant_id`) ou un ensemble (`ensemble_code`), l'un ou l'autre. | `id` |
 | `periode` | Période nommée du projet, qui sert de zoom au planning : `nom`, `debut`, `fin`. | `id` (`PER-01`) |
-| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. Depuis la migration 042 il peut porter un instantané : `instantane` (0 ou 1, demandé), `instantane_le` (horodatage réel de la prise, vide tant qu'elle est seulement prévue), `instantane_schema` (version du schéma de la copie) et `instantane_synthese` (chiffres du jour de la prise, en JSON, pleine précision). | `id` (`JAL-001`) |
+| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. Depuis la migration 042 il peut porter un instantané : `instantane` (0 ou 1, demandé), `instantane_le` (horodatage réel de la prise, vide tant qu'elle est seulement prévue), `instantane_schema` (version du schéma de la copie) et `instantane_synthese` (chiffres du jour de la prise, en JSON, pleine précision). Depuis la migration 043, `instantane_premier_le` garde l'horodatage de la toute première prise quand l'instantané a été refait, et reste vide sinon. | `id` (`JAL-001`) |
 | `date_reference` | Une seule ligne (migration 041) : `jour`, vide dans la base d'un projet. Un instantané de jalon y inscrit sa date de prise, à laquelle ses calculs datés sont évalués. | `id` (1) |
 
 Composants, blocs, ensembles, commandes et fournisseurs portent une colonne `archive` qui
@@ -576,7 +576,7 @@ dans le fichier d'instantané, garde une ligne : le jalon (identifiant, nom, dat
 de la prise, ce que le projet lit dans la base commune (nom d'équipe, dossier, organisme, mode de
 saisie du budget) et la synthèse du jour. Le jalon de la base vivante reçoit en plus `instantane_le`,
 `instantane_schema` et `instantane_synthese`. Une fois l'instantané pris, la date du jalon ne se
-modifie plus et la demande ne s'annule plus. Un instantané d'un schéma plus ancien que le code
+modifie plus et la demande ne s'annule plus. L'administrateur peut le refaire (migration 043) : une nouvelle prise de l'état actuel remplace l'ancienne, dont le fichier est rangé dans `jalons/anciennes/` ; `instantane_le`, `instantane_schema` et `instantane_synthese` prennent les valeurs de la nouvelle prise, la date du jalon ne change pas, et `instantane_premier_le` retient la première prise. Un instantané d'un schéma plus ancien que le code
 n'est jamais modifié : il est lu sur une copie de travail migrée par les mêmes migrations que la
 base vivante, avec la même date de référence.
 

@@ -126,8 +126,8 @@ lecture seule sur tous les écrans, à l'adresse `/p/<code>/j/<jalon>/`, avec un
 dans chaque titre. Une comparaison met l'instantané en regard du projet actuel, ou d'un autre
 instantané : synthèse chiffrée, composants et tâches nouveaux, retirés ou modifiés champ par
 champ. Les instantanés suivent les sauvegardes et les archives, et les fichiers joints qu'ils
-citent échappent à « Vider la corbeille ». Restent ouverts : refaire un instantané déjà pris, et
-exporter la comparaison.
+citent échappent à « Vider la corbeille ». L'administrateur peut refaire un instantané déjà pris (l'ancien
+fichier est gardé hors de l'écran), et la comparaison s'exporte en classeur Excel.
 
 Le statut d'appro se calcule depuis les devis, les commandes, les réceptions et le stock ; un
 choix manuel garde la main. Le planning se replie en barres de synthèse et se parcourt à la
