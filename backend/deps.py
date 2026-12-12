@@ -51,8 +51,10 @@ ROUTES_ORGANISME: tuple[str, ...] = (
 
 # Routes sans objet dans l'instantané d'un jalon : elles liraient des données vivantes hors de
 # la base du projet (sauvegardes, dépôts d'import, catalogue des autres projets, comptes) ou
-# ouvriraient l'assistant IA, réservé à l'état vivant.
+# ouvriraient l'assistant IA, réservé à l'état vivant. La comparaison ouvre elle-même ses deux
+# états depuis le projet vivant.
 ROUTES_HORS_INSTANTANE: tuple[str, ...] = (
+    "/api/planning/comparaison",
     "/api/mcp",
     "/api/sauvegardes",
     "/api/imports",

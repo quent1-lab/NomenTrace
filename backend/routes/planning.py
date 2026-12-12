@@ -15,6 +15,7 @@ from backend.services import (
     comptes,
     droits,
     instantanes,
+    instantanes_comparaison,
     planning,
     planning_lecture,
     planning_taches,
@@ -127,6 +128,12 @@ def read_decalage(identifiant: str, conn: Conn, jour: date | None = None) -> lis
 def apply_decalage(identifiant: str, conn: Conn, jour: date | None = None) -> list[dict]:
     """Applique le décalage des suivantes, tout ou rien."""
     return planning_taches.decaler_suivantes(conn, identifiant, jour or db.jour_reference(conn))
+
+
+@router.get("/comparaison")
+def read_comparaison(emp: Emplacements, avant: str, apres: str | None = None) -> dict:
+    """Différences entre l'instantané `avant` et l'instantané `apres`, ou l'état actuel."""
+    return round_output(instantanes_comparaison.compare(emp, avant, apres))
 
 
 @router.post("/jalons/{identifiant}/instantane")

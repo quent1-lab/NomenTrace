@@ -58,6 +58,7 @@ def _une(chemin: Path, sql: str, parametres: tuple = ()) -> str:
 # du projet (sauvegardes, dépôts d'import, autres projets, comptes) ou assistant IA.
 HORS_INSTANTANE = (
     "/api/mcp",
+    "/api/planning/comparaison",
     "/api/sauvegardes",
     "/api/imports",
     "/api/composants/catalogue",
@@ -321,3 +322,4 @@ def test_emplacements_de_travail_hors_du_projet_vivant(
     for dossier in (emp.exports, emp.modeles, emp.imports, emp.sauvegardes):
         assert vivant.echange not in dossier.parents
         assert vivant.jalons in dossier.parents
+
