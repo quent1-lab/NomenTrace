@@ -5329,3 +5329,435 @@ a.tb-ens:hover .tb-nom, a.tb-poste:hover .tb-nom, a.tb-nom:hover { color: var(--
   .tb-etape { grid-template-columns: 34px 1fr; }
   .tb-etape .bouton { grid-column: 2; justify-self: start; }
 }
+
+/* --- Jalons et instantanés (PLA-02) ------------------------------------------------------------ */
+
+.titre-page__groupe {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.defilement-x {
+  overflow-x: auto;
+}
+
+.identifiant {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--taille-petit);
+}
+
+.jalons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--espace-4);
+}
+
+.jalons__liste {
+  display: flex;
+  flex: 1 1 520px;
+  flex-direction: column;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+
+.jalons__liste > .panneau {
+  margin: 0;
+}
+
+.ligne-choisie td {
+  background: var(--couleur-ardoise-clair);
+}
+
+.ligne-choisie .bouton-lien {
+  font-weight: 600;
+}
+
+/* Frise : losanges placés en pourcentage de la période, noms au-dessus ou au-dessous. */
+.frise {
+  position: relative;
+  height: 76px;
+  margin: var(--espace-2) var(--espace-4) 0;
+  overflow: hidden;
+}
+
+.frise__ligne {
+  position: absolute;
+  top: 37px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--couleur-bordure);
+}
+
+.frise__losange {
+  position: absolute;
+  top: 31px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border: 2px solid var(--couleur-ardoise);
+  background: var(--couleur-surface);
+  transform: rotate(45deg);
+}
+
+.frise__losange--plein {
+  background: var(--couleur-ardoise);
+}
+
+.frise__losange--choisi {
+  outline: 3px solid var(--couleur-ardoise-clair);
+}
+
+.frise__nom {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  padding: 0 2px;
+  background: var(--couleur-surface);
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--couleur-texte-doux);
+  font-size: var(--taille-petit);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+}
+
+.frise__nom--bas {
+  top: 54px;
+}
+
+.frise__nom--masque {
+  display: none;
+}
+
+.frise__nom--debut {
+  margin-left: -7px;
+  transform: none;
+}
+
+.frise__nom--fin {
+  margin-left: 7px;
+  transform: translateX(-100%);
+}
+
+.frise__nom--choisi {
+  color: var(--couleur-texte);
+  font-weight: 600;
+}
+
+.frise__aujourdhui {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--couleur-alerte);
+}
+
+.frise__aujourdhui span {
+  position: absolute;
+  top: 40px;
+  left: 4px;
+  color: var(--couleur-alerte);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.frise__legende {
+  margin: var(--espace-2) var(--espace-4);
+}
+
+.fiche-jalon {
+  display: flex;
+  flex: 0 1 380px;
+  flex-direction: column;
+  gap: var(--espace-3);
+  min-width: 280px;
+  margin: 0;
+}
+
+.fiche-jalon h2 {
+  margin: 0;
+}
+
+.fiche-jalon p {
+  margin: 0;
+}
+
+.fiche-jalon__tete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.fiche-jalon__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-2);
+}
+
+.fiche-jalon__actions .bouton {
+  text-align: center;
+}
+
+.tuiles-jalon {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-2);
+}
+
+.tuile-jalon {
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+}
+
+.tuile-jalon__valeur {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.menu-jalon {
+  position: relative;
+}
+
+.menu-jalon summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu-jalon summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-jalon__liste {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  margin-top: var(--espace-1);
+  padding: var(--espace-1);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface);
+  white-space: nowrap;
+}
+
+.jalons-nouveau {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  margin: 0;
+}
+
+.jalons-nouveau h2 {
+  margin: 0;
+}
+
+.jalons-nouveau__champs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.jalons-nouveau__champ {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: var(--espace-1);
+  color: var(--couleur-texte-doux);
+  font-size: var(--taille-petit);
+}
+
+.jalons-nouveau__champ--date {
+  flex: 0 1 170px;
+}
+
+.jalons-nouveau__case {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espace-2);
+}
+
+.jalons-nouveau__case input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+}
+
+/* Comparaison avant et maintenant */
+.comparaison__tete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  margin-bottom: var(--espace-3);
+}
+
+.comparaison__tete p {
+  margin: 0;
+}
+
+.comparaison__titre {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+}
+
+.comparaison__titre h1 {
+  margin: 0;
+}
+
+.comparaison__choix-champs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  margin-top: var(--espace-2);
+}
+
+.comparaison__choix-champs label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  color: var(--couleur-texte-doux);
+  font-size: var(--taille-petit);
+}
+
+.comparaison__onglets {
+  margin-bottom: 0;
+}
+
+.comparaison__filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  padding: var(--espace-3) 0;
+}
+
+.comparaison__vide {
+  margin: var(--espace-3) 0;
+}
+
+.puce-filtre {
+  min-height: 30px;
+  padding: 0 var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 15px;
+  background: var(--couleur-surface);
+  color: var(--couleur-texte);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.puce-filtre--active {
+  border-color: var(--couleur-ardoise);
+  background: var(--couleur-ardoise-clair);
+  color: var(--couleur-ardoise-fonce);
+}
+
+/* Consultation d'un instantané : bandeau collé, fond teinté, date dans les titres. */
+body.mode-instantane {
+  background: var(--couleur-ardoise-clair);
+}
+
+.bandeau-instantane {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-3);
+  padding: var(--espace-2) var(--espace-5);
+  background: var(--couleur-ardoise);
+  color: #ffffff;
+}
+
+.bandeau-instantane__titre {
+  font-weight: 600;
+}
+
+.bandeau-instantane__detail {
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.bandeau-instantane__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  margin-left: auto;
+}
+
+.bandeau-instantane__lien {
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.bandeau-instantane__lien:hover {
+  color: var(--couleur-ardoise-clair);
+}
+
+.bouton.bandeau-instantane__retour {
+  background: #ffffff;
+  color: var(--couleur-ardoise-fonce);
+  font-weight: 600;
+}
+
+.menu__instantane {
+  margin: 0 var(--espace-3) var(--espace-3);
+  padding: var(--espace-1) var(--espace-2);
+  border-radius: var(--rayon);
+  background: var(--couleur-ardoise-clair);
+  color: var(--couleur-ardoise-fonce);
+  font-size: var(--taille-petit);
+  font-weight: 600;
+}
+
+.titre-instantane {
+  color: var(--couleur-ardoise);
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .bandeau-instantane {
+    padding: var(--espace-2) var(--espace-3);
+  }
+
+  .bandeau-instantane__actions {
+    margin-left: 0;
+  }
+
+  .fiche-jalon {
+    flex-basis: 100%;
+  }
+
+  /* Frise étroite : seul le nom du jalon choisi est écrit, les autres sont dans la liste. */
+  .frise__nom:not(.frise__nom--choisi) {
+    display: none;
+  }
+
+  .frise__nom--choisi.frise__nom--masque {
+    display: block;
+  }
+
+  /* Différences : le composant puis ce qui a changé, l'un sous l'autre. */
+  .table--differences thead {
+    display: none;
+  }
+
+  .table--differences tr,
+  .table--differences td {
+    display: block;
+  }
+
+  .table--differences td + td {
+    padding-top: 0;
+  }
+}

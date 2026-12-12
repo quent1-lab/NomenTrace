@@ -14,6 +14,8 @@ une seule page, `accueil.html`, qui lit son adresse ; leur existence est vérifi
 L'instantané d'un jalon se lit sous `/p/<code>/j/<jalon>/api/…` (PLA-02) : le préfixe entier
 est retiré, le jalon posé dans `request.state.instantane`. Seules les lectures (GET, HEAD) y
 passent, refusées ici avant toute autre couche ; l'assistant IA (`/api/mcp`) y est introuvable.
+La page elle-même est servie à `/p/<code>/j/<jalon>/` : son module d'appels lit le préfixe
+dans l'adresse, si bien que chaque écran lit l'instantané sans le savoir.
 """
 
 import json
@@ -81,10 +83,14 @@ class AiguillageProjet:
     async def _instantane(
         self, scope: Scope, receive: Receive, send: Send, code: str, reste: str
     ) -> None:
-        """Lecture d'un instantané : l'API seule, sans l'assistant IA, en GET seulement."""
-        jalon, _, suite = reste[len(PREFIXE_INSTANTANE) :].partition("/")
+        """Lecture d'un instantané : la page et l'API, sans l'assistant IA, en GET seulement."""
+        jalon, barre, suite = reste[len(PREFIXE_INSTANTANE) :].partition("/")
+        if MOTIF_JALON.fullmatch(jalon) and not barre:
+            await _redirection(send, f"{PREFIXE}{code}/{PREFIXE_INSTANTANE}{jalon}/")
+            return
         mcp = suite == "api/mcp" or suite.startswith("api/mcp/")
-        if not MOTIF_JALON.fullmatch(jalon) or not suite.startswith("api/") or mcp:
+        page = suite == ""
+        if not MOTIF_JALON.fullmatch(jalon) or not (suite.startswith("api/") or page) or mcp:
             await _introuvable(send, "Adresse introuvable dans un instantané.")
             return
         if scope["method"] not in METHODES_LECTURE:

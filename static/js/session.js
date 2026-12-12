@@ -2,7 +2,7 @@
 // L'interface s'en sert pour masquer ce qui est interdit ; le serveur, lui, vérifie chaque
 // requête : masquer un bouton n'est jamais la protection.
 
-import { api } from "./api.js";
+import { api, INSTANTANE } from "./api.js";
 
 let courante = null;
 
@@ -116,12 +116,18 @@ export function libelleRole(role) {
   return ROLES[role] ?? role;
 }
 
+// Jalon dont la page montre l'instantané, ou null. Dans un instantané, rien ne s'écrit : tous les
+// droits d'écriture sont retirés à l'affichage (le serveur refuse de toute façon).
+export function instantane() {
+  return INSTANTANE;
+}
+
 export function estAdmin() {
-  return utilisateur()?.role === "administrateur";
+  return !INSTANTANE && utilisateur()?.role === "administrateur";
 }
 
 export function peutEcrire() {
-  return ["contributeur", "administrateur"].includes(utilisateur()?.role);
+  return !INSTANTANE && ["contributeur", "administrateur"].includes(utilisateur()?.role);
 }
 
 // Permission supplémentaire d'un contributeur : « achats », « ensembles » ou « attributs ».

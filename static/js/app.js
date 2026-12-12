@@ -1,6 +1,7 @@
 // Point d'entrée du front : en-tête, état de l'export, menu et routage.
 
 import { allerConnexion, api, surEcriture } from "./api.js";
+import { installerInstantane, marquerTitre } from "./instantane.js";
 import { installerMenu } from "./menu.js";
 import { fermerPanneau } from "./panneau.js";
 import { installerRecherche } from "./recherche.js";
@@ -14,6 +15,8 @@ import { afficherMontageEnsemble } from "./pages/ensemble_montage.js";
 import { afficherEnsembles } from "./pages/ensembles.js";
 import { afficherRevueImport } from "./pages/import_revue.js";
 import { afficherImports } from "./pages/imports.js";
+import { afficherJalons } from "./pages/jalons.js";
+import { afficherComparaison } from "./pages/jalons_comparaison.js";
 import { afficherNettoyage } from "./pages/nettoyage.js";
 import { afficherParametres } from "./pages/parametres.js";
 import { afficherPlanning } from "./pages/planning.js";
@@ -27,6 +30,7 @@ import {
   codeDossier,
   codeOrganisme,
   dossierReference,
+  instantane,
   libelleRole,
   modeLocal,
   nomEquipe,
@@ -44,6 +48,7 @@ const ROUTES = {
   "/achats": afficherAchats,
   "/stock": afficherStock,
   "/planning": afficherPlanning,
+  "/jalons": afficherJalons,
   "/attributs": afficherAttributs,
   "/parametres": afficherParametres,
   "/imports": afficherImports,
@@ -52,6 +57,8 @@ const ROUTES = {
 
 // Routes à paramètre : #/ensembles/CODE, #/ensembles/CODE/montage et #/achats/NUMERO.
 function routeParametree(chemin) {
+  const comparaison = chemin.match(/^\/jalons\/(JAL-\d+)\/comparaison$/);
+  if (comparaison) return (conteneur, parametres) => afficherComparaison(conteneur, parametres, comparaison[1]);
   const montage = chemin.match(/^\/ensembles\/([^/]+)\/montage$/);
   if (montage) {
     const code = decodeURIComponent(montage[1]);
@@ -110,6 +117,7 @@ async function afficherRoute({ chemin, parametres }) {
   try {
     if (page) {
       await page(contenu, parametres);
+      marquerTitre(contenu);
     } else {
       pageIntrouvable(contenu);
     }
@@ -129,6 +137,10 @@ async function rafraichirEntete() {
       : [sante.nom_projet, nomEquipe()].filter(Boolean).join(" · ");
     document.getElementById("nom-projet").textContent = projet;
     document.title = projet ? `Nomentrace · ${projet}` : "Nomentrace";
+    if (instantane()) {
+      etatExport.textContent = "Instantané en lecture seule";
+      return;
+    }
     etatExport.textContent = sante.export_en_attente
       ? "Export Excel en attente : fichier ouvert dans Excel"
       : "Export Excel à jour";
@@ -230,6 +242,7 @@ async function demarrer() {
     return;
   }
   afficherUtilisateur();
+  await installerInstantane();
   installerMenu();
   installerRecherche(document.getElementById("recherche-globale"));
   try {

@@ -11,7 +11,14 @@ const ecouteursEcriture = new Set();
 
 // Projet de la page, lu dans son adresse (/p/<code>/) : chaque appel et chaque lien vers le
 // serveur en porte le préfixe. Sans préfixe (page de connexion), l'adresse reste nue.
-const PREFIXE_PROJET = window.location.pathname.match(/^\/p\/[a-z0-9][a-z0-9-]*(?=\/)/)?.[0] ?? "";
+// Sous /p/<code>/j/<jalon>/, la page montre l'instantané d'un jalon : tous ses appels vont à
+// l'instantané, en lecture seule (le serveur refuse toute écriture).
+const ADRESSE_PAGE = window.location.pathname.match(/^(\/p\/[a-z0-9][a-z0-9-]*)(?:\/j\/(JAL-\d+))?(?=\/)/);
+const PREFIXE_PROJET = ADRESSE_PAGE?.[0] ?? "";
+// Préfixe du projet vivant, pour revenir de l'instantané ou en lire les jalons.
+export const PREFIXE_VIVANT = ADRESSE_PAGE?.[1] ?? "";
+// Jalon dont la page montre l'instantané, ou null.
+export const INSTANTANE = ADRESSE_PAGE?.[2] ?? null;
 
 function adresse(chemin) {
   return PREFIXE_PROJET + chemin;
@@ -393,6 +400,11 @@ export const api = {
   deleteAffectation: (id) => requete("DELETE", `/api/affectations/${id}`),
 
   getPlanning: () => requete("GET", "/api/planning"),
+  // Planning du projet vivant, même depuis un instantané (jalons et leurs instantanés).
+  getPlanningVivant: () => requete("GET", `${PREFIXE_VIVANT}/api/planning`, undefined, { nu: true }),
+  getComparaison: (avant, apres = null) => requete("GET", avecParametres("/api/planning/comparaison", { avant, apres })),
+  demanderInstantane: (id) => requete("POST", `/api/planning/jalons/${encodeURIComponent(id)}/instantane`),
+  annulerInstantane: (id) => requete("POST", `/api/planning/jalons/${encodeURIComponent(id)}/instantane/annuler`),
   getJournalPlanning: (table, cle) => requete("GET", avecParametres("/api/journal", { table_cible: table, cle_cible: cle })),
   getTache: (id) => requete("GET", `/api/planning/taches/${encodeURIComponent(id)}`),
   createTache: (valeurs) => requete("POST", "/api/planning/taches", valeurs),

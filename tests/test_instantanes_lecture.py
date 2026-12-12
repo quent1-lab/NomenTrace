@@ -323,3 +323,17 @@ def test_emplacements_de_travail_hors_du_projet_vivant(
         assert vivant.echange not in dossier.parents
         assert vivant.jalons in dossier.parents
 
+
+def test_page_servie_a_l_adresse_de_l_instantane(
+    client_essai: TestClient, code_projet: str
+) -> None:
+    """La page de l'application se sert sous /p/<code>/j/<jalon>/ : ses appels y prennent le
+    préfixe de l'instantané. Le reste de l'adresse, hors API, reste introuvable."""
+    jalon = _jalon_pris(client_essai)
+    reponse = client_essai.get(f"/p/{code_projet}/j/{jalon}/")
+    assert reponse.status_code == 200
+    assert "/js/app.js" in reponse.text
+    sans_barre = client_essai.get(f"/p/{code_projet}/j/{jalon}", follow_redirects=False)
+    assert sans_barre.status_code in (301, 302, 307, 308)
+    assert sans_barre.headers["location"].endswith(f"/p/{code_projet}/j/{jalon}/")
+    assert client_essai.get(f"/p/{code_projet}/j/{jalon}/js/app.js").status_code == 404
