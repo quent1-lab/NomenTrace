@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from backend import db
 from backend.arrondi import round_output
@@ -16,12 +16,14 @@ from backend.services import (
     droits,
     instantanes,
     instantanes_comparaison,
+    instantanes_export,
     planning,
     planning_lecture,
     planning_taches,
 )
 
 router = APIRouter(prefix="/api/planning", tags=["planning"])
+TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
 ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 
@@ -136,6 +138,20 @@ def read_comparaison(emp: Emplacements, avant: str, apres: str | None = None) ->
     return round_output(instantanes_comparaison.compare(emp, avant, apres))
 
 
+# Déclarée avant /{chemin}/{identifiant}, sinon « comparaison/export » y serait lu.
+@router.get("/comparaison/export")
+def export_comparaison(emp: Emplacements, avant: str, apres: str | None = None) -> Response:
+    """Classeur Excel de la comparaison : synthèse, composants et tâches, tout compris."""
+    contenu = instantanes_export.build_export(emp, avant, apres)
+    return Response(
+        contenu,
+        media_type=TYPE_XLSX,
+        headers={
+            "Content-Disposition": f'attachment; filename="{instantanes_export.nom_fichier(avant)}"'
+        },
+    )
+
+
 @router.post("/jalons/{identifiant}/instantane")
 def request_instantane(
     identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements
@@ -147,6 +163,14 @@ def request_instantane(
 @router.post("/jalons/{identifiant}/instantane/annuler")
 def cancel_instantane(identifiant: str, conn: Conn) -> dict:
     return instantanes.annuler(conn, identifiant)
+
+
+@router.post("/jalons/{identifiant}/instantane/refaire")
+def redo_instantane(
+    identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements
+) -> dict:
+    """Remplace l'instantané pris d'un jalon par une prise de l'état actuel."""
+    return instantanes.refaire(conn, emp, comptes_conn, identifiant)
 
 
 @router.post("/{chemin}", status_code=201)

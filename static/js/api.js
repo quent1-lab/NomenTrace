@@ -405,6 +405,8 @@ export const api = {
   getComparaison: (avant, apres = null) => requete("GET", avecParametres("/api/planning/comparaison", { avant, apres })),
   demanderInstantane: (id) => requete("POST", `/api/planning/jalons/${encodeURIComponent(id)}/instantane`),
   annulerInstantane: (id) => requete("POST", `/api/planning/jalons/${encodeURIComponent(id)}/instantane/annuler`),
+  refaireInstantane: (id) => requete("POST", `/api/planning/jalons/${encodeURIComponent(id)}/instantane/refaire`),
+  exporterComparaison: (avant, apres = null) => requeteFichier(avecParametres("/api/planning/comparaison/export", { avant, apres })),
   getJournalPlanning: (table, cle) => requete("GET", avecParametres("/api/journal", { table_cible: table, cle_cible: cle })),
   getTache: (id) => requete("GET", `/api/planning/taches/${encodeURIComponent(id)}`),
   createTache: (valeurs) => requete("POST", "/api/planning/taches", valeurs),

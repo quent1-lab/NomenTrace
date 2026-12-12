@@ -5611,6 +5611,10 @@ a.tb-ens:hover .tb-nom, a.tb-poste:hover .tb-nom, a.tb-nom:hover { color: var(--
   margin: 0;
 }
 
+.comparaison__exporter {
+  margin-left: auto;
+}
+
 .comparaison__choix-champs {
   display: flex;
   flex-wrap: wrap;

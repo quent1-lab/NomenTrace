@@ -4,7 +4,7 @@
 import { api } from "../api.js";
 import { formatDate, formatMontant, formatNombre, formatPourcent, libelle } from "../format.js";
 import { lienRoute, naviguer, remplacerRoute } from "../router.js";
-import { el } from "../ui.js";
+import { afficherErreur, el, enregistrerFichier, masquerErreur } from "../ui.js";
 
 let etat = null;
 
@@ -187,6 +187,20 @@ function choixEtats(jalons) {
   );
 }
 
+// Classeur de toute la comparaison, quels que soient l'onglet et le filtre affichés.
+async function exporter(evenement) {
+  const bouton = evenement.currentTarget;
+  bouton.disabled = true;
+  try {
+    enregistrerFichier(await api.exporterComparaison(etat.avant, etat.apres));
+    masquerErreur();
+  } catch (erreur) {
+    afficherErreur(erreur);
+  } finally {
+    bouton.disabled = false;
+  }
+}
+
 export async function afficherComparaison(conteneur, parametres, avant) {
   const apres = parametres.get("apres") || null;
   const [donnees, planning] = await Promise.all([api.getComparaison(avant, apres), api.getPlanning()]);
@@ -201,6 +215,7 @@ export async function afficherComparaison(conteneur, parametres, avant) {
       el("div", { class: "comparaison__titre" },
         el("h1", {}, `Ce qui a changé depuis « ${donnees.avant.nom} »`),
         choixEtats(instantanes),
+        el("button", { type: "button", class: "bouton bouton--discret comparaison__exporter", title: "Classeur Excel : synthèse, composants et tâches", onclick: exporter }, "Exporter"),
       ),
       el("p", { class: "texte-doux" }, `Avant : ${nomEtat(donnees.avant)}. ${titreApres} : ${nomEtat(donnees.apres)}.`),
     ),

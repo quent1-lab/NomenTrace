@@ -151,9 +151,12 @@ function lignePrise(jalon) {
   const heure = jalon.instantane_le.slice(11, 16);
   const ecart = joursEntre(jalon.date, jalon.instantane_le);
   const texte = ecart > 0 ? `(${ecart === 1 ? "un jour" : `${formatNombre(ecart)} jours`} après la date du jalon)` : null;
+  // Instantané refait : la date de la toute première prise reste dite.
+  const refait = jalon.instantane_premier_le ? `refait ; première prise le ${formatDate(jalon.instantane_premier_le)}` : null;
   return el("p", { class: "texte-petit" },
     `Instantané pris le ${formatDate(jalon.instantane_le)}${heure ? ` à ${heure.replace(":", " h ")}` : ""} `,
     texte ? el("span", { class: "texte-surveiller" }, texte) : null,
+    refait ? el("span", { class: "texte-doux" }, ` (${refait})`) : null,
   );
 }
 
@@ -207,9 +210,22 @@ function menuActions(jalon) {
       afficherErreur(erreur);
     }
   };
+  const refaire = async () => {
+    const question = `Refaire l'instantané du jalon « ${jalon.nom} » ?\n\nIl montrera le projet tel qu'il est maintenant. `
+      + `L'instantané du ${formatDate(jalon.instantane_le)} ne sera plus consultable ; il reste gardé dans les sauvegardes.`;
+    if (!confirm(question)) return;
+    try {
+      await api.refaireInstantane(jalon.id);
+      afficherInformation("Instantané refait.");
+      await recharger();
+    } catch (erreur) {
+      afficherErreur(erreur);
+    }
+  };
   return el("details", { class: `menu-jalon ${pris(jalon) ? "si-admin" : "si-planning"}` },
     el("summary", { class: "bouton-icone", "aria-label": "Autres actions", title: "Autres actions" }, "⋯"),
     el("div", { class: "menu-jalon__liste" },
+      pris(jalon) ? el("button", { type: "button", class: "bouton bouton--discret", onclick: refaire }, "Refaire l'instantané") : null,
       el("button", { type: "button", class: "bouton bouton--discret", onclick: archiver }, "Archiver le jalon"),
     ),
   );

@@ -77,6 +77,7 @@ def test_reserve_a_l_administrateur(app: FastAPI) -> None:  # noqa: F811
     assert plan.post(f"/api/planning/jalons/{jalon}/instantane").status_code == 403
     assert admin.post(f"/api/planning/jalons/{jalon}/instantane").status_code == 200
     assert plan.post(f"/api/planning/jalons/{jalon}/instantane/annuler").status_code == 403
+    assert plan.post(f"/api/planning/jalons/{jalon}/instantane/refaire").status_code == 403
     # Les champs de l'instantané ne passent pas par la modification ordinaire.
     reponse = plan.patch(f"/api/planning/jalons/{jalon}", json={"instantane": 0})
     assert reponse.status_code == 422

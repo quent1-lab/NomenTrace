@@ -94,18 +94,36 @@ def synthese(conn: sqlite3.Connection) -> dict:
     }
 
 
-def _mettre_de_cote(fichier: Path) -> None:
-    """Un fichier laissé sans prise enregistrée (arrêt brutal) part dans jalons/anciennes/."""
+def _mettre_de_cote(fichier: Path, motif: str = "sans prise enregistrée") -> Path:
+    """Range un instantané dans jalons/anciennes/, sans jamais écraser un fichier déjà rangé :
+    un fichier laissé sans prise enregistrée (arrêt brutal), ou l'ancien d'un instantané refait.
+    """
     anciennes = fichier.parent / "anciennes"
     anciennes.mkdir(parents=True, exist_ok=True)
-    cible = anciennes / f"{fichier.stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.db"
+    base = f"{fichier.stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    cible = anciennes / f"{base}.db"
+    rang = 1
+    while cible.exists():
+        rang += 1
+        cible = anciennes / f"{base}_{rang}.db"
     os.chmod(fichier, stat.S_IREAD | stat.S_IWRITE)
     os.replace(fichier, cible)
-    journal_log.warning("Instantané sans prise enregistrée mis de côté : %s", cible)
+    os.chmod(cible, stat.S_IREAD)
+    journal_log.warning("Instantané %s mis de côté : %s", motif, cible)
+    return cible
 
 
-def _copier(emp: EmplacementsProjet, jalon: dict, pris_le: str, contexte: dict) -> tuple[int, dict]:
-    """Écrit le fichier de l'instantané ; renvoie sa version de schéma et sa synthèse."""
+def _copier(
+    emp: EmplacementsProjet,
+    jalon: dict,
+    pris_le: str,
+    contexte: dict,
+    motif_ancien: str = "sans prise enregistrée",
+) -> tuple[int, dict]:
+    """Écrit le fichier de l'instantané ; renvoie sa version de schéma et sa synthèse.
+
+    Un fichier déjà en place part dans jalons/anciennes/ (`motif_ancien` pour le journal).
+    """
     fichier = chemin_instantane(emp, jalon["id"])
     fichier.parent.mkdir(parents=True, exist_ok=True)
     temporaire = fichier.with_name(f".{fichier.name}.tmp")
@@ -144,7 +162,7 @@ def _copier(emp: EmplacementsProjet, jalon: dict, pris_le: str, contexte: dict) 
     finally:
         copie.close()
     if fichier.exists():
-        _mettre_de_cote(fichier)
+        _mettre_de_cote(fichier, motif_ancien)
     os.replace(temporaire, fichier)
     os.chmod(fichier, stat.S_IREAD)
     return version, resume
@@ -175,6 +193,64 @@ def prendre(
             journal.write_journal(conn, "jalon", jalon_id, "instantane_le", None, pris_le)
     journal_log.info("Instantané du jalon %s pris (projet %s)", jalon_id, emp.code)
     return _jalon(conn, jalon_id)
+
+
+def refaire(
+    conn: sqlite3.Connection,
+    emp: EmplacementsProjet,
+    conn_comptes: sqlite3.Connection,
+    jalon_id: str,
+) -> dict:
+    """Remplace l'instantané pris d'un jalon par une prise de l'état actuel.
+
+    L'ancien fichier part dans jalons/anciennes/ (gardé dans les sauvegardes, jamais
+    consultable à l'écran) ; la date du jalon ne change pas ; `instantane_premier_le` garde la
+    toute première prise. Refusé sur un jalon archivé ou sans instantané pris.
+    """
+    with _verrou:
+        jalon = _jalon(conn, jalon_id)
+        if jalon["instantane_le"] is None:
+            raise Conflit(f"Le jalon « {jalon_id} » n'a pas encore d'instantané à refaire.")
+        if jalon["archive"]:
+            raise Conflit(f"Jalon « {jalon_id} » est archivé : désarchivez-le d'abord.")
+        pris_le = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+        contexte = contexte_commun(conn_comptes, emp.code)
+        version, resume = _copier(emp, jalon, pris_le, contexte, "refait, ancien")
+        _effacer_copies(emp.jalons, jalon_id)
+        with db.transaction(conn):
+            conn.execute(
+                "UPDATE jalon SET instantane_le = ?, instantane_schema = ?,"
+                " instantane_synthese = ?,"
+                " instantane_premier_le = COALESCE(instantane_premier_le, ?) WHERE id = ?",
+                (
+                    pris_le,
+                    version,
+                    json.dumps(resume, ensure_ascii=False),
+                    jalon["instantane_le"],
+                    jalon_id,
+                ),
+            )
+            journal.write_journal(
+                conn, "jalon", jalon_id, "instantane_le", jalon["instantane_le"], pris_le
+            )
+    journal_log.info("Instantané du jalon %s refait (projet %s)", jalon_id, emp.code)
+    return _jalon(conn, jalon_id)
+
+
+def _effacer_copies(dossier: Path, jalon_id: str) -> None:
+    """Efface les copies de travail migrées d'un instantané remplacé (elles se régénèrent)."""
+    cache = dossier / "cache"
+    if not cache.is_dir():
+        return
+    for fichier in cache.glob(f"{jalon_id}_*.db"):
+        trouve = MOTIF_COPIE.match(fichier.name)
+        if trouve is None or trouve.group(1) != jalon_id:
+            continue
+        try:
+            os.chmod(fichier, stat.S_IREAD | stat.S_IWRITE)
+            fichier.unlink()
+        except OSError as erreur:
+            journal_log.warning("Copie de travail %s non effacée : %s", fichier, erreur)
 
 
 def demander(

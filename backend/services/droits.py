@@ -374,6 +374,7 @@ REGLES: dict[tuple[str, str], Regle] = {
     # responsable ou ses intervenants (dates, avancement, intervenants : contrôle dans la route).
     ("GET", "/api/planning"): LECTURE,
     ("GET", "/api/planning/comparaison"): LECTURE,
+    ("GET", "/api/planning/comparaison/export"): LECTURE,
     ("POST", "/api/planning/{chemin}"): PLAN,
     ("PATCH", "/api/planning/{chemin}/{identifiant}"): PLAN,
     ("POST", "/api/planning/{chemin}/{identifiant}/archiver"): PLAN,
@@ -381,6 +382,7 @@ REGLES: dict[tuple[str, str], Regle] = {
     # Instantané d'un jalon (PLA-02) : demandé ou annulé par l'administrateur du projet.
     ("POST", "/api/planning/jalons/{identifiant}/instantane"): ADMIN,
     ("POST", "/api/planning/jalons/{identifiant}/instantane/annuler"): ADMIN,
+    ("POST", "/api/planning/jalons/{identifiant}/instantane/refaire"): ADMIN,
     ("POST", "/api/planning/taches"): PLAN,
     ("GET", "/api/planning/taches/{identifiant}"): LECTURE,
     ("PATCH", "/api/planning/taches/{identifiant}"): ECRITURE,
