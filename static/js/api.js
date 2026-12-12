@@ -235,6 +235,7 @@ export const api = {
   getTablesHistorique: () => requete("GET", "/api/historique/tables"),
   telechargerHistorique: (filtres) => requeteFichier(avecParametres("/api/historique/export", filtres)),
   getPilotage: () => requete("GET", "/api/pilotage"),
+  getTableauBord: () => requete("GET", "/api/tableau-bord"),
   getParametres: () => requete("GET", "/api/parametres"),
   // Sans projet : celui de la page. Avec un projet (page d'un dossier, sans préfixe) : le sien.
   getLimitesEnvoi: (projet = null) => requete("GET", projet ? `/p/${projet}/api/envoi` : "/api/envoi"),

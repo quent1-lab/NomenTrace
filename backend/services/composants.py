@@ -83,6 +83,8 @@ class FiltresComposants:
     criticite: str | None = None
     fournisseur: str | None = None
     a_chiffrer: bool = False
+    # Achat ni commandé ni reçu (avancement « A commander »).
+    a_commander: bool = False
     non_affecte: bool = False
     ecart_affectation: bool = False
     # Composants sans visa valable d'un responsable.
@@ -162,6 +164,8 @@ def _where(conn: sqlite3.Connection, filtres: FiltresComposants) -> tuple[str, l
         params.append(filtres.ensemble)
     if filtres.a_chiffrer:
         clauses.append("a_chiffrer = 1")
+    if filtres.a_commander:
+        clauses.append("avancement = 'A commander'")
     if filtres.non_affecte:
         clauses.append("qte_affectee = 0")
     if filtres.ecart_affectation:

@@ -343,6 +343,7 @@ REGLES: dict[tuple[str, str], Regle] = {
     # Authentifiée par son jeton (routes/mcp.py), pas par la session.
     ("POST", "/api/mcp"): PUBLIC,
     ("GET", "/api/pilotage"): LECTURE,
+    ("GET", "/api/tableau-bord"): LECTURE,
     ("GET", "/api/parametres"): LECTURE,
     ("GET", "/api/envoi"): LECTURE,
     ("PATCH", "/api/parametres"): ADMIN,

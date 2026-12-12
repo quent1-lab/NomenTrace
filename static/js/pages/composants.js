@@ -16,7 +16,7 @@ import { ouvrirAffectationLot, ouvrirModificationLot } from "./composants_lot.js
 import { lienFournisseur, statutsFournisseurs } from "./fournisseurs_commun.js";
 
 const FILTRES_TEXTE = ["q", "bloc", "ensemble", "mode_appro", "statut_appro", "statut_choix", "criticite", "fournisseur", "cree_par"];
-const FILTRES_CASES = ["a_chiffrer", "non_affecte", "ecart_affectation", "ensemble_seul", "a_voir", "cree_par_inconnu"];
+const FILTRES_CASES = ["a_chiffrer", "a_commander", "non_affecte", "ecart_affectation", "ensemble_seul", "a_voir", "cree_par_inconnu"];
 // Colonne facultative « Créé par », rangée dans le paramètre cols avec les caractéristiques.
 const COL_CREE_PAR = "_cree_par";
 
@@ -228,6 +228,7 @@ function barreFiltres() {
     selectFiltre("fournisseur", "Tous les fournisseurs", etat.fournisseurs.map((f) => [f.nom, f.nom])),
     selectCreePar(),
     caseFiltre("a_chiffrer", "À chiffrer uniquement"),
+    caseFiltre("a_commander", "À commander uniquement"),
     caseFiltre("non_affecte", "Non affecté à un ensemble"),
     caseFiltre("a_voir", "À voir (sans visa)"),
     etat.filtres.ecart_affectation ? caseFiltre("ecart_affectation", "Écart d'affectation") : null,
@@ -533,9 +534,10 @@ async function viserListe() {
 
 async function rendreIndicateurs() {
   const p = await api.getPilotage();
-  const situation = situationBudget(p.ecart_budget_ht, p.budget_ht);
+  // Même marge que le tableau de bord : budget moins l'estimation finale.
+  const situation = situationBudget(p.marge_prevue_ht === null ? null : -p.marge_prevue_ht, p.budget_ht);
   etat.indicateurs.replaceChildren(
-    el("span", {}, "Coût estimé HT ", el("strong", {}, formatMontant(p.cout_ht))),
+    el("span", {}, "Estimation finale HT ", el("strong", {}, formatMontant(p.estimation_finale_ht))),
     p.budget_ht !== null ? el("span", {}, `${situation.titre} `, el("strong", { class: `ecart--${situation.niveau}` }, situation.montant)) : "",
     el("span", {}, "À chiffrer ", el("strong", { class: p.nb_a_chiffrer ? "texte-surveiller" : "" }, formatNombre(p.nb_a_chiffrer))),
     el("span", {}, "Composants ", el("strong", {}, formatNombre(p.nb_composants))),

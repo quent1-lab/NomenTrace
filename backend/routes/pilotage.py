@@ -11,7 +11,16 @@ from backend.deps import Emplacements, Export, get_conn
 from backend.erreurs import Introuvable
 from backend.limite_envoi import MO
 from backend.models import ParametresModif
-from backend.services import budgets, export_excel, historique, journal, logo, parametres, pilotage
+from backend.services import (
+    budgets,
+    export_excel,
+    historique,
+    journal,
+    logo,
+    parametres,
+    pilotage,
+    tableau_bord,
+)
 from backend.services.historique import FiltresJournal
 
 router = APIRouter(prefix="/api", tags=["pilotage"])
@@ -22,6 +31,12 @@ TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 @router.get("/pilotage")
 def read_pilotage(conn: Conn) -> dict:
     return round_output(pilotage.get_pilotage(conn))
+
+
+@router.get("/tableau-bord")
+def read_tableau_bord(conn: Conn) -> dict:
+    """Écran d'accueil du projet : état du projet et panneaux qui le lisent."""
+    return round_output(tableau_bord.get_tableau_bord(conn))
 
 
 @router.get("/parametres")
