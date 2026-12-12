@@ -209,8 +209,15 @@ function ligneTemps(m, defs, ligne, x0, y) {
   for (const j of ligne.jalons) {
     const x = m.e.X(m.jr(j.date));
     if (x < 0 || x > m.e.largeur) continue;
-    g.append(losange(x0 + x, y + 14.5, ligne.type === "tete" ? couleurCss("--couleur-texte") : ligne.couleur));
-    if (ligne.type === "tete") g.append(texte(x0 + x + 10, y + 18, j.nom, { taille: 11, max: m.e.largeur - x - 12 }));
+    g.append(losange(x0 + x, y + 14.5, ligne.couleur));
+  }
+  // Rangs et largeurs calculés par le planning à la largeur de l'export.
+  for (const p of ligne.places ?? []) {
+    const dy = 18 * p.rang;
+    g.append(losange(x0 + p.x, y + 14.5 + dy, couleurCss("--couleur-texte")));
+    if (p.max < 16) continue;
+    if (p.gauche) g.append(texte(x0 + p.x - 10, y + 18 + dy, p.j.nom, { taille: 11, ancre: "end", max: p.max + 2 }));
+    else g.append(texte(x0 + p.x + 10, y + 18 + dy, p.j.nom, { taille: 11, max: p.max + 2 }));
   }
   return g;
 }

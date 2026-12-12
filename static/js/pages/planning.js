@@ -186,6 +186,43 @@ function livraisonsDe(ids) {
   return etat.donnees.receptions.filter((r) => ids === null || r.taches.some((t) => ids.includes(t)));
 }
 
+// Noms des jalons du projet sur des rangs successifs pour qu'ils ne se chevauchent pas en vue
+// large ; passé le dernier rang, le nom précédent du rang le plus libre est raccourci.
+const RANGS_JALONS = 3;
+const PAS_RANG_JALON = 18;
+let mesureJalon = null;
+
+function largeurNomJalon(nom) {
+  mesureJalon ??= document.createElement("canvas").getContext("2d");
+  mesureJalon.font = `11px ${getComputedStyle(document.body).fontFamily}`;
+  return Math.ceil(mesureJalon.measureText(nom).width);
+}
+
+function placerJalons(jalons) {
+  const { X, largeur } = etat.e;
+  const places = jalons.map((j) => ({ j, x: X(jr(j.date)) })).filter((p) => p.x >= 0 && p.x <= largeur).sort((a, b) => a.x - b.x);
+  const fins = [];
+  const derniers = [];
+  for (const p of places) {
+    const w = largeurNomJalon(p.j.nom);
+    // Nom à gauche du losange quand il ne tient pas à droite, au bord de la vue.
+    p.gauche = largeur - p.x - 12 < w && p.x - 12 >= w;
+    const debut = p.gauche ? p.x - 9 - w : p.x - 6;
+    let rang = fins.findIndex((f) => f <= debut);
+    if (rang < 0 && fins.length < RANGS_JALONS) rang = fins.length;
+    if (rang < 0) {
+      rang = fins.indexOf(Math.min(...fins));
+      const prec = derniers[rang];
+      if (!prec.gauche) prec.max = Math.max(0, debut - 4 - (prec.x + 9));
+    }
+    p.rang = rang;
+    p.max = p.gauche ? w : Math.min(w, Math.max(0, largeur - p.x - 12));
+    fins[rang] = p.gauche ? p.x + 6 : p.x + 9 + p.max + 8;
+    derniers[rang] = p;
+  }
+  return { places, rangs: Math.max(1, fins.length) };
+}
+
 function construireLignes() {
   const lignes = [];
   const filtre = etat.filtres.pole || etat.filtres.personne || etat.filtres.surveiller || etat.filtres.sansTerminees;
@@ -197,7 +234,8 @@ function construireLignes() {
   }
   const jalonsProjet = etat.donnees.jalons.filter((j) => !j.pole_id);
   if (jalonsProjet.some((j) => etat.e.clip(etat.e.X(jr(j.date)) - 6, etat.e.X(jr(j.date)) + 6))) {
-    lignes.push({ type: "tete", nom: "Jalons du projet", hauteur: 30, segments: [], livraisons: [], jalons: jalonsProjet });
+    const { places, rangs } = placerJalons(jalonsProjet);
+    lignes.push({ type: "tete", nom: "Jalons du projet", hauteur: 30 + PAS_RANG_JALON * (rangs - 1), segments: [], livraisons: [], jalons: [], places });
   }
   poles.forEach((pole, rang) => ajouter(lignes, pole, 0, pole.couleur, rang % 2 === 1));
   return lignes;
@@ -434,12 +472,21 @@ function ligneTemps(ligne) {
     if (x < 0 || x > etat.e.largeur) continue;
     const losange = el("span", { class: "planning-losange planning-losange--gantt", title: `${j.nom}, ${formatDate(j.date)}` });
     losange.style.left = `${x - 5}px`;
+    losange.style.background = ligne.couleur;
     div.append(losange);
-    if (ligne.type === "tete") {
-      const nom = el("span", { class: "planning-jalon__nom" }, j.nom);
-      nom.style.left = `${x + 9}px`;
-      div.append(nom);
-    } else losange.style.background = ligne.couleur;
+  }
+  for (const p of ligne.places ?? []) {
+    const titre = `${p.j.nom}, ${formatDate(p.j.date)}`;
+    const losange = el("span", { class: "planning-losange planning-losange--gantt", title: titre });
+    losange.style.left = `${p.x - 5}px`;
+    losange.style.top = `${9 + PAS_RANG_JALON * p.rang}px`;
+    div.append(losange);
+    if (p.max < 16) continue;
+    const nom = el("span", { class: "planning-jalon__nom", title: titre }, p.j.nom);
+    Object.assign(nom.style, { top: `${7 + PAS_RANG_JALON * p.rang}px`, maxWidth: `${p.max}px` });
+    if (p.gauche) nom.style.right = `${etat.e.largeur - p.x + 9}px`;
+    else nom.style.left = `${p.x + 9}px`;
+    div.append(nom);
   }
   return div;
 }

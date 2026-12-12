@@ -4994,7 +4994,10 @@ body.peut-ecrire .table--composants .colonne-fixe {
   position: absolute;
   top: 7px;
   font-size: 11px;
+  line-height: 15px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   z-index: 3;
 }
 
