@@ -137,7 +137,7 @@ def _receptions(conn: sqlite3.Connection, taches: dict[str, dict], jour: date) -
 
 def get_planning(conn: sqlite3.Connection, jour: date | None = None) -> dict:
     """Tout le planning non archivé, en arbre, avec les calculs datés au `jour` donné."""
-    jour = jour or date.today()
+    jour = jour or db.jour_reference(conn)
     taches = _taches(conn)
     _listes(conn, taches)
     _calculer(conn, taches, jour)

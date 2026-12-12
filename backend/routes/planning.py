@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
 
+from backend import db
 from backend.arrondi import round_output
 from backend.deps import Connecte, Projet, get_conn, get_conn_comptes
 from backend.erreurs import ErreurMetier
@@ -110,13 +111,13 @@ def unarchive_tache(identifiant: str, conn: Conn) -> dict:
 @router.get("/taches/{identifiant}/decalage")
 def read_decalage(identifiant: str, conn: Conn, jour: date | None = None) -> list[dict]:
     """Aperçu : nouvelles dates des tâches suivantes, en chaîne, sans rien écrire."""
-    return planning_lecture.decalage_suivantes(conn, identifiant, jour or date.today())
+    return planning_lecture.decalage_suivantes(conn, identifiant, jour or db.jour_reference(conn))
 
 
 @router.post("/taches/{identifiant}/decalage")
 def apply_decalage(identifiant: str, conn: Conn, jour: date | None = None) -> list[dict]:
     """Applique le décalage des suivantes, tout ou rien."""
-    return planning_taches.decaler_suivantes(conn, identifiant, jour or date.today())
+    return planning_taches.decaler_suivantes(conn, identifiant, jour or db.jour_reference(conn))
 
 
 @router.post("/{chemin}", status_code=201)

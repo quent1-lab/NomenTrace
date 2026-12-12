@@ -5,6 +5,7 @@ import re
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -97,6 +98,16 @@ def table_existe(conn: sqlite3.Connection, nom: str) -> bool:
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (nom,)
     ).fetchone()
     return ligne is not None
+
+
+def jour_reference(conn: sqlite3.Connection) -> date:
+    """Date à laquelle les calculs datés sont évalués : aujourd'hui, ou la date d'un instantané.
+
+    Lue dans `v_aujourdhui` (migration 041) ; une base plus ancienne vaut aujourd'hui.
+    """
+    if not table_existe(conn, "date_reference"):
+        return date.today()
+    return date.fromisoformat(conn.execute("SELECT jour FROM v_aujourdhui").fetchone()[0])
 
 
 def get_version_schema(conn: sqlite3.Connection) -> int:

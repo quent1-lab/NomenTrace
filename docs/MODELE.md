@@ -64,6 +64,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `tache_piece` | Pièces attendues par une tâche : un composant (`composant_id`) ou un ensemble (`ensemble_code`), l'un ou l'autre. | `id` |
 | `periode` | Période nommée du projet, qui sert de zoom au planning : `nom`, `debut`, `fin`. | `id` (`PER-01`) |
 | `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. | `id` (`JAL-001`) |
+| `date_reference` | Une seule ligne (migration 041) : `jour`, vide dans la base d'un projet. Un instantané de jalon y inscrit sa date de prise, à laquelle ses calculs datés sont évalués. | `id` (1) |
 
 Composants, blocs, ensembles, commandes et fournisseurs portent une colonne `archive` qui
 les retire des listes et des calculs ; l'historique reste. Un bloc archivé n'accepte plus
@@ -104,8 +105,11 @@ Les calculs métier vivent dans des vues, en pleine précision : **aucune vue n'
 L'arrondi à deux décimales se fait une seule fois, dans la réponse de l'API ou dans
 l'export.
 
+Aucune vue ne lit non plus la date du jour directement : celles qui comparent une date à aujourd'hui (`en_retard` de `v_commande`, `nb_commandes_retard` de `v_pilotage`, `a_receptionner` de `v_reception_attendue`) lisent `v_aujourdhui` (migration 041), qui vaut `date_reference.jour` s'il est renseigné, la date du jour sinon. Les services qui datent un calcul (tableau de bord, planning) partent de la même date.
+
 | Vue | Contenu |
 |---|---|
+| `v_aujourdhui` | Une ligne, `jour` : la date de référence des calculs datés. |
 | `v_composant` | Chaque composant non archivé avec ses quantités calculées, prix HT/TTC, totaux, avancement et statut d'appro calculé (`statut_appro`, avec la saisie dans `statut_appro_saisi` ; migration 037), puis l'estimation finale (`engage_ht`, `recu_ht`, `reste_a_commander_ht`, `estimation_finale_ht`, `sans_prix_a_commander` ; migration 038). |
 | `v_ligne_engagee` | Lignes non annulées des commandes engagées. |
 | `v_bloc` | Par bloc : nombre de composants, à chiffrer, coût HT/TTC, engagé, écart au budget cible, avancement, et l'estimation finale (`engage_ht`, `reste_a_commander_ht`, `estimation_finale_ht`, `marge_prevue_ht`, `nb_sans_prix_a_commander` ; migration 038). |
@@ -527,7 +531,8 @@ est la durée : 10 jours à 50 % et 30 jours à 0 % donnent 12,5 %.
 
 **Ce que calcule le service.** Tout ce qui dépend de la date du jour est fait par
 `services/planning_lecture.py`, qui reçoit la date en paramètre (le paramètre `jour` de la
-route permet de relire le planning à une autre date) :
+route permet de relire le planning à une autre date ; par défaut, la date de référence de
+`v_aujourdhui`) :
 
 ```
 en retard            = fin < aujourd'hui et avancement < 100

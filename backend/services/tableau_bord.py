@@ -152,7 +152,7 @@ def _demarrage(conn: sqlite3.Connection, p: dict) -> dict:
 
 def get_tableau_bord(conn: sqlite3.Connection, jour: date | None = None) -> dict:
     """Tout ce que lit l'écran d'accueil du projet."""
-    jour = jour or date.today()
+    jour = jour or db.jour_reference(conn)
     p = pilotage.get_pilotage(conn)
     p["nb_achats_ouverts"] = conn.execute(
         "SELECT COUNT(*) FROM v_composant WHERE avancement IN ('A commander', 'Commande')"
