@@ -1239,7 +1239,8 @@ claude mcp add --transport http nomentrace <adresse>/p/<code>/api/mcp --header "
 
 L'adresse est celle du serveur et le code celui du projet. L'assistant lit le projet
 (pilotage, composants, ensembles, commandes, fournisseurs, stock) et peut y créer ou modifier
-composants, affectations, ensembles, fournisseurs, commandes, réceptions et mouvements de stock, avec les droits exacts du compte : un lecteur n'écrit pas, un contributeur reste
+composants, affectations, ensembles, fournisseurs, commandes, réceptions et mouvements de stock, range des composants dans un emplacement et
+enregistre un inventaire, avec les droits exacts du compte : un lecteur n'écrit pas, un contributeur reste
 limité à ses blocs. Il monte des pièces dans un ensemble ou annule un montage, comme la
 page de montage. Il lit le planning, crée et modifie les pôles, lots, tâches, périodes,
 jalons et membres, règle l'avancement, archive ou désarchive, et décale les tâches

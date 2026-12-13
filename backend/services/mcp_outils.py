@@ -131,8 +131,21 @@ OUTILS: tuple[Outil, ...] = (
         "GET",
         "/api/commandes/{numero}/frais",
     ),
-    Outil("list_stock", "Stock par composant.", "GET", "/api/stock"),
+    Outil(
+        "list_stock",
+        "Stock par composant avec son emplacement (composants en stock, et ceux à stock nul qui"
+        " ont un emplacement).",
+        "GET",
+        "/api/stock",
+    ),
     Outil("list_mouvements", "Mouvements de stock.", "GET", "/api/mouvements"),
+    Outil(
+        "list_rangements",
+        "Changements d'emplacement des composants (sans mouvement de stock), lus au journal et"
+        " regroupés par saisie ; filtre facultatif `composant`.",
+        "GET",
+        "/api/stock/rangements",
+    ),
     Outil(
         "get_journal",
         "Journal des modifications (qui a changé quoi, quand), le plus récent d'abord. Volumineux :"
@@ -310,9 +323,26 @@ OUTILS: tuple[Outil, ...] = (
     ),
     Outil(
         "create_mouvement",
-        "Enregistre un mouvement de stock (entrée, sortie, inventaire).",
+        "Enregistre un mouvement de stock (entrée, sortie, inventaire). Une entrée qui porte un"
+        " `emplacement` y range le composant ; une sortie ne le déplace pas. Réception et retour"
+        " fournisseur passent par la commande.",
         "POST",
         "/api/mouvements",
+    ),
+    Outil(
+        "ranger_composants",
+        "Range des composants dans un emplacement, sans mouvement de stock (tracé au journal) ;"
+        " `emplacement` vide le retire. Tout ou rien.",
+        "POST",
+        "/api/stock/ranger",
+    ),
+    Outil(
+        "inventorier_stock",
+        "Inventaire : pour chaque composant, `qte_comptee` et `stock_lu` (stock actuel lu juste"
+        " avant, par list_stock). Chaque écart devient un mouvement « Inventaire » ; refusé en"
+        " entier (409) si un stock a changé depuis la lecture.",
+        "POST",
+        "/api/stock/inventaire",
     ),
     Outil(
         "create_demande_devis",

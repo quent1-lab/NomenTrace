@@ -321,6 +321,36 @@ def test_montage_par_l_assistant(app: FastAPI, admin: TestClient) -> None:  # no
     ) == [("Sortie montage", 2), ("Retour montage", 1)]
 
 
+def test_stock_par_l_assistant(app: FastAPI, admin: TestClient) -> None:  # noqa: F811
+    ouvrir(admin, "admin")
+    client = assistant(app, jeton(admin))
+    piece = outil(client, "create_composant", {**COMPOSANT, "qte_disponible": 5})
+    identifiant = piece["structuredContent"]["id"]
+
+    range = outil(
+        client, "ranger_composants", {"composants": [identifiant], "emplacement": "Bac A"}
+    )
+    assert range["isError"] is False, range
+    compte = {"composant_id": identifiant, "qte_comptee": 4, "stock_lu": 5}
+    inventaire = {"date": "2026-12-13", "comptes": [compte]}
+    assert outil(client, "inventorier_stock", inventaire)["isError"] is False
+    # Stock lu périmé : tout est refusé.
+    assert outil(client, "inventorier_stock", inventaire)["isError"] is True
+
+    stock = json.loads(outil(client, "list_stock", {})["content"][0]["text"])
+    ligne = next(s for s in stock if s["id"] == identifiant)
+    assert (ligne["stock_actuel"], ligne["emplacement"]) == (4, "Bac A")
+    rangements = json.loads(
+        outil(client, "list_rangements", {"composant": identifiant})["content"][0]["text"]
+    )
+    assert rangements[0]["emplacement"] == "Bac A"
+    assert lire(
+        app,
+        "SELECT utilisateur FROM journal WHERE cle_cible = ? AND champ = 'emplacement'",
+        (identifiant,),
+    )[0][0].endswith("(IA)")
+
+
 def test_planning_par_l_assistant(app: FastAPI, admin: TestClient) -> None:  # noqa: F811
     ouvrir(admin, "admin")
     client = assistant(app, jeton(admin))

@@ -410,7 +410,9 @@ référence.
 Chaque outil correspond à une route existante (lecture du pilotage, des composants, des
 ensembles, des commandes, des fournisseurs et du stock ; écriture des composants, des
 affectations, des ensembles hors budgets, des fournisseurs, des commandes et de leurs lignes,
-frais, réceptions et retours de pièces, des mouvements de stock et des demandes de devis) que le serveur appelle
+frais, réceptions et retours de pièces, des mouvements de stock, du rangement
+(`ranger_composants`), de l'inventaire (`inventorier_stock`, avec le stock lu) et des
+demandes de devis ; les rangements se lisent par `list_rangements`) que le serveur appelle
 lui-même avec l'identité du compte : mêmes validations, mêmes droits, même journal. Le
 schéma d'entrée d'un outil est tiré de la description OpenAPI de sa route. La liste fait
 foi dans `backend/services/mcp_outils.py` ; aucune suppression et aucune route réservée à
