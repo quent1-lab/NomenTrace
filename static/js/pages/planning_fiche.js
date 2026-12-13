@@ -7,6 +7,7 @@ import { api } from "../api.js";
 import { formatDate } from "../format.js";
 import { champChoix, champTexte, ligneChamp } from "../formulaire.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
+import { cadenas } from "./ensembles_commun.js";
 import { aPermission, peutEcrire } from "../session.js";
 import { afficherErreur, afficherInformation, el, masquerErreur } from "../ui.js";
 
@@ -360,8 +361,10 @@ function lireElement(formulaire, chemin) {
 export async function ouvrirElement(chemin, noeud, ctx, defauts = {}) {
   const nouveau = !noeud;
   const formulaire = el("form", { class: "formulaire" }, await champsElement(chemin, noeud, ctx, defauts));
-  const planning = aPermission("planning");
+  // Un élément posé par le dossier se lit seulement : il se règle dans les paramètres communs.
+  const planning = aPermission("planning") && !noeud?.du_dossier;
   if (!planning) formulaire.querySelectorAll("input, select").forEach((c) => (c.disabled = true));
+  if (noeud?.du_dossier) formulaire.prepend(el("p", { class: "texte-doux texte-petit" }, "Posé par le dossier : il se règle dans ses paramètres communs, pour tous ses projets."));
   formulaire.append(
     el(
       "div",
@@ -468,6 +471,42 @@ function sectionArchives(ctx) {
   );
 }
 
+// Périodes : celles du dossier en tête, à lire seulement, puis celles du projet (PLA-04, piste B).
+function dates(p) {
+  return el("span", { class: "texte-doux texte-petit planning-periodes__dates" }, `${formatDate(p.debut)} › ${formatDate(p.fin)}`);
+}
+
+function sectionPeriodes(ctx) {
+  const d = ctx.donnees;
+  const duDossier = d.periodes.filter((p) => p.du_dossier);
+  const duProjet = d.periodes.filter((p) => !p.du_dossier);
+  const groupeDossier = duDossier.length
+    ? el(
+        "div",
+        { class: "planning-periodes__dossier" },
+        el("div", { class: "planning-periodes__titre" }, cadenas("Posées par le dossier : elles se règlent dans ses paramètres communs"), "Posées par le dossier"),
+        el("ul", { class: "planning-organisation__liste" }, duDossier.map((p) => el("li", { class: "planning-periodes__ligne" }, el("span", {}, p.nom), dates(p)))),
+      )
+    : null;
+  const lignesProjet = duProjet.map((p) =>
+    el(
+      "li",
+      {},
+      el("div", { class: "planning-periodes__ligne" }, lienElement("periodes", p, ctx), dates(p)),
+      p.doublon_dossier ? el("p", { class: "planning-periodes__doublon" }, "Même nom qu'une période du dossier. Si c'est la même, archivez la vôtre.") : null,
+    ),
+  );
+  return el(
+    "section",
+    { class: "planning-fiche__section" },
+    el("h3", {}, "Périodes"),
+    groupeDossier,
+    groupeDossier ? el("div", { class: "planning-periodes__titre" }, "Du projet") : null,
+    lignesProjet.length ? el("ul", { class: "planning-organisation__liste" }, lignesProjet) : el("p", { class: "texte-doux texte-petit" }, groupeDossier ? "Aucune période propre au projet." : "Aucune période : le zoom « Période » reste fermé."),
+    el("button", { type: "button", class: "bouton bouton--petit", onclick: () => ouvrirElement("periodes", null, ctx) }, "+ Période"),
+  );
+}
+
 export function ouvrirOrganisation(ctx) {
   const d = ctx.donnees;
   const contenu = el(
@@ -482,13 +521,7 @@ export function ouvrirOrganisation(ctx) {
         : el("p", { class: "texte-doux texte-petit" }, "Aucun pôle."),
       el("button", { type: "button", class: "bouton bouton--petit", onclick: () => ouvrirElement("poles", null, ctx) }, "+ Pôle"),
     ),
-    el(
-      "section",
-      { class: "planning-fiche__section" },
-      el("h3", {}, "Périodes"),
-      d.periodes.length ? el("ul", { class: "planning-organisation__liste" }, d.periodes.map((p) => el("li", {}, lienElement("periodes", p, ctx), el("span", { class: "texte-doux texte-petit" }, ` ${formatDate(p.debut)} › ${formatDate(p.fin)}`)))) : el("p", { class: "texte-doux texte-petit" }, "Aucune période : le zoom « Période » reste fermé."),
-      el("button", { type: "button", class: "bouton bouton--petit", onclick: () => ouvrirElement("periodes", null, ctx) }, "+ Période"),
-    ),
+    sectionPeriodes(ctx),
     el(
       "section",
       { class: "planning-fiche__section" },

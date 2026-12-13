@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from backend import db
 from backend.arrondi import round_output
@@ -18,8 +18,10 @@ from backend.services import (
     instantanes_comparaison,
     instantanes_export,
     planning,
+    planning_dossier,
     planning_lecture,
     planning_taches,
+    reference,
 )
 
 router = APIRouter(prefix="/api/planning", tags=["planning"])
@@ -45,6 +47,19 @@ OBLIGATOIRES: dict[str, tuple[str, ...]] = {
 }
 
 
+def _dossier_de_reference(projet: str) -> str | None:
+    """Code du dossier quand la requête porte sur sa référence (paramètres communs)."""
+    if projet.startswith(reference.PREFIXE_REFERENCE):
+        return projet[len(reference.PREFIXE_REFERENCE) :]
+    return None
+
+
+def _exiger_cadre(chemin: str, projet: str) -> None:
+    """Dans la référence d'un dossier, seules les périodes et les jalons se règlent."""
+    if _dossier_de_reference(projet) and chemin not in ("periodes", "jalons"):
+        raise ErreurMetier("Le dossier ne pose que des périodes et des jalons.", 403)
+
+
 def _valeurs(table: str, corps: ElementPlanning) -> dict:
     valeurs = corps.model_dump(exclude_unset=True)
     hors = sorted(set(valeurs) - planning.COLONNES[table])
@@ -66,7 +81,7 @@ def read_planning(
 ) -> dict:
     """Planning calculé au jour donné (date de référence par défaut) ; les membres suivent les
     comptes, sauf dans un instantané, qui garde ceux du jour de la prise."""
-    if not utilisateur.local and not emp.lecture_seule:
+    if not utilisateur.local and not emp.lecture_seule and not _dossier_de_reference(projet):
         liste = [
             {"id": u["id"], "nom": u["nom"]}
             for u in comptes.list_utilisateurs(comptes_conn, projet)
@@ -74,6 +89,7 @@ def read_planning(
         ]
         planning.sync_membres(conn, liste)
     resultat = planning_lecture.get_planning(conn, jour)
+    planning_dossier.marquer(conn, resultat)
     resultat["moi"] = planning.membre_du_compte(conn, utilisateur.id)
     return round_output(resultat)
 
@@ -160,32 +176,49 @@ def export_comparaison(emp: Emplacements, avant: str, apres: str | None = None) 
 
 @router.post("/jalons/{identifiant}/instantane")
 def request_instantane(
-    identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements
+    identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements, projet: Projet
 ) -> dict:
-    """Demande l'instantané d'un jalon : pris tout de suite si sa date est arrivée."""
+    """Demande l'instantané d'un jalon : pris tout de suite si sa date est arrivée. Dans la
+    référence d'un dossier, coche seulement la case : chaque projet le prendra à sa date."""
+    if _dossier_de_reference(projet):
+        return planning_dossier.demander(conn, identifiant)
     return instantanes.demander(conn, emp, comptes_conn, identifiant)
 
 
 @router.post("/jalons/{identifiant}/instantane/annuler")
-def cancel_instantane(identifiant: str, conn: Conn) -> dict:
+def cancel_instantane(identifiant: str, conn: Conn, projet: Projet) -> dict:
+    if _dossier_de_reference(projet):
+        return planning_dossier.annuler(conn, identifiant)
     return instantanes.annuler(conn, identifiant)
 
 
 @router.post("/jalons/{identifiant}/instantane/refaire")
 def redo_instantane(
-    identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements
+    identifiant: str, conn: Conn, comptes_conn: ConnComptes, emp: Emplacements, projet: Projet
 ) -> dict:
     """Remplace l'instantané pris d'un jalon par une prise de l'état actuel."""
+    if _dossier_de_reference(projet):
+        raise ErreurMetier("Les paramètres communs ne prennent pas d'instantané.", 403)
     return instantanes.refaire(conn, emp, comptes_conn, identifiant)
 
 
 @router.post("/{chemin}", status_code=201)
-def create_element(chemin: TableChemin, corps: ElementPlanning, conn: Conn) -> dict:
+def create_element(
+    chemin: TableChemin,
+    corps: ElementPlanning,
+    conn: Conn,
+    comptes_conn: ConnComptes,
+    projet: Projet,
+) -> dict:
+    _exiger_cadre(chemin, projet)
     table = TABLES[chemin]
     valeurs = _valeurs(table, corps)
     manquants = [c for c in OBLIGATOIRES[table] if valeurs.get(c) is None]
     if manquants:
         raise ErreurMetier(f"Champ(s) obligatoire(s) : {', '.join(manquants)}.")
+    dossier = _dossier_de_reference(projet)
+    if dossier:
+        return planning_dossier.create(conn, comptes_conn, dossier, table, valeurs)
     return planning.create(conn, table, valeurs)
 
 
@@ -197,9 +230,19 @@ def update_element(
     conn: Conn,
     comptes_conn: ConnComptes,
     emp: Emplacements,
+    projet: Projet,
+    request: Request,
 ) -> dict:
+    _exiger_cadre(chemin, projet)
     table = TABLES[chemin]
-    resultat = planning.patch(conn, table, identifiant, _valeurs(table, corps))
+    valeurs = _valeurs(table, corps)
+    dossier = _dossier_de_reference(projet)
+    if dossier:
+        planning_dossier.verifier_patch(
+            conn, comptes_conn, request.app.state.registre, dossier, table, identifiant, valeurs
+        )
+        return planning.patch(conn, table, identifiant, valeurs)
+    resultat = planning.patch(conn, table, identifiant, valeurs)
     if table == "jalon" and resultat["instantane"] and resultat["instantane_le"] is None:
         # Date avancée au jour ou avant : l'instantané prévu est pris maintenant.
         instantanes.prendre_dus(emp, comptes_conn, conn=conn)
@@ -220,8 +263,9 @@ def _exiger_admin_si_instantane(
 
 @router.post("/{chemin}/{identifiant}/archiver")
 def archive_element(
-    chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte
+    chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte, projet: Projet
 ) -> dict:
+    _exiger_cadre(chemin, projet)
     _exiger_admin_si_instantane(chemin, identifiant, conn, utilisateur)
     planning.archiver(conn, TABLES[chemin], identifiant)
     return {"statut": "archivé"}
@@ -229,8 +273,9 @@ def archive_element(
 
 @router.post("/{chemin}/{identifiant}/desarchiver")
 def unarchive_element(
-    chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte
+    chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte, projet: Projet
 ) -> dict:
+    _exiger_cadre(chemin, projet)
     _exiger_admin_si_instantane(chemin, identifiant, conn, utilisateur)
     planning.desarchiver(conn, TABLES[chemin], identifiant)
     return {"statut": "désarchivé"}

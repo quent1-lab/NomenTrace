@@ -208,7 +208,7 @@ def _ajouter_instantanes(archive: zipfile.ZipFile, chemin_base: Path, prefixe: s
     for sous_dossier in (dossier, dossier / "anciennes"):
         if not sous_dossier.is_dir():
             continue
-        for chemin in sorted(sous_dossier.glob("JAL-*.db")):
+        for chemin in sorted(sous_dossier.glob("*JAL-*.db")):
             archive.write(chemin, f"{prefixe}/{chemin.relative_to(dossier).as_posix()}")
             nombre += 1
     return nombre

@@ -5007,6 +5007,76 @@ body.peut-ecrire .table--composants .colonne-fixe {
   overflow-wrap: anywhere;
 }
 
+/* Organisation : périodes du dossier en tête, à lire seulement, puis celles du projet (PLA-04). */
+.planning-periodes__dossier {
+  margin-bottom: var(--espace-3);
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon);
+  background: var(--couleur-fond);
+}
+
+.planning-periodes__dossier .planning-organisation__liste,
+.planning-periodes__dossier + .planning-periodes__titre + .planning-organisation__liste {
+  margin-bottom: var(--espace-2);
+  padding-left: 0;
+  list-style: none;
+}
+
+.planning-periodes__titre {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-1);
+  margin-bottom: var(--espace-1);
+  color: var(--couleur-texte-doux);
+  font-size: var(--taille-petit);
+  font-weight: 600;
+}
+
+.planning-periodes__titre .icone--cadenas {
+  margin-left: 0;
+}
+
+.planning-periodes__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espace-1) var(--espace-2);
+  padding: var(--espace-1) 0;
+}
+
+.planning-periodes__dates {
+  margin-left: auto;
+}
+
+.planning-periodes__doublon {
+  margin: 0 0 var(--espace-1);
+  padding: var(--espace-1) var(--espace-2);
+  border-radius: var(--rayon);
+  background: var(--couleur-surveiller-fond);
+  color: var(--couleur-texte);
+  font-size: var(--taille-petit);
+}
+
+/* Jalon posé par le dossier : petite étiquette « Dossier » avec son cadenas. */
+.etiquette-dossier {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px var(--espace-2);
+  border-radius: 10px;
+  background: var(--couleur-ardoise-clair);
+  color: var(--couleur-ardoise-fonce);
+  font-size: var(--taille-petit);
+  white-space: nowrap;
+}
+
+.etiquette-dossier .icone--cadenas {
+  width: 12px;
+  height: 12px;
+  margin-left: 0;
+  color: inherit;
+}
+
 /* Téléphone : « Mes tâches ». */
 .planning-mobile__groupe {
   display: flex;

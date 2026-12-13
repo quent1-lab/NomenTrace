@@ -36,12 +36,12 @@ from pathlib import Path
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier, Introuvable
-from backend.services import budgets, journal, sauvegardes
+from backend.services import budgets, journal, planning, sauvegardes
 from backend.services.projets import EmplacementsInstantane, EmplacementsProjet
 
 journal_log = logging.getLogger(__name__)
 
-MOTIF_ID = re.compile(r"^JAL-\d+$")
+MOTIF_ID = re.compile(rf"^{db.MOTIF_ID_JALON}$")
 AUTEUR_AUTOMATIQUE = "Nomentrace (prise automatique)"
 # Une prise à la fois dans le processus : la demande d'un administrateur et le contrôle du
 # jour ne copient pas deux fois le même jalon.
@@ -265,6 +265,7 @@ def demander(
     jalon = _jalon(conn, jalon_id)
     if jalon["archive"]:
         raise Conflit(f"Jalon « {jalon_id} » est archivé.")
+    planning.exiger_du_projet(conn, "jalon", jalon)
     if jalon["instantane_le"] is not None:
         raise Conflit(f"L'instantané du jalon « {jalon_id} » a déjà été pris.")
     if not jalon["instantane"]:
@@ -280,6 +281,7 @@ def annuler(conn: sqlite3.Connection, jalon_id: str) -> dict:
     """Retire un instantané prévu ; refusé une fois pris."""
     with db.transaction(conn):
         jalon = _jalon(conn, jalon_id)
+        planning.exiger_du_projet(conn, "jalon", jalon)
         if jalon["instantane_le"] is not None:
             raise Conflit(
                 f"L'instantané du jalon « {jalon_id} » est déjà pris : il ne s'annule plus."
@@ -398,17 +400,17 @@ def _migrer(fichier: Path, copie: Path, jour: str) -> None:
 
 # --- Protection : documents cités, rapprochement des fichiers et des lignes ------------------
 
-MOTIF_COPIE = re.compile(r"^(JAL-\d+)_(\d{3})\.db$")
+MOTIF_COPIE = re.compile(rf"^({db.MOTIF_ID_JALON})_(\d{{3}})\.db$")
 
 
 def fichiers(dossier: Path) -> list[Path]:
     """Instantanés d'un projet, ceux mis de côté compris (`jalons/anciennes/`)."""
     if not dossier.is_dir():
         return []
-    trouves = [f for f in dossier.glob("JAL-*.db") if MOTIF_ID.match(f.stem)]
+    trouves = [f for f in dossier.glob("*JAL-*.db") if MOTIF_ID.match(f.stem)]
     anciennes = dossier / "anciennes"
     if anciennes.is_dir():
-        trouves.extend(anciennes.glob("JAL-*.db"))
+        trouves.extend(anciennes.glob("*JAL-*.db"))
     return sorted(trouves)
 
 

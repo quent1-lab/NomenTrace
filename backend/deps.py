@@ -37,6 +37,13 @@ ROUTES_REFERENCE: tuple[str, ...] = (
     "/api/journal",
     "/api/historique",
 )
+# Planning sous la référence d'un dossier (PLA-04) : sa lecture, ses périodes et ses jalons, rien
+# d'autre (ni tâches, ni pôles, ni comparaison) ; les routes refusent le reste par elles-mêmes.
+ROUTES_PLANNING_REFERENCE: tuple[str, ...] = (
+    "/api/planning/periodes",
+    "/api/planning/jalons",
+    "/api/planning/archives",
+)
 # Sous la référence d'un organisme : la liste des fournisseurs, et les listes en lecture
 # (l'écran les charge au démarrage).
 ROUTES_ORGANISME: tuple[str, ...] = (
@@ -68,6 +75,8 @@ def _route_de_reference(request: Request, code: str) -> bool:
     if code.startswith("org-"):
         lecture_listes = request.method == "GET" and chemin.startswith("/api/listes")
         return chemin.startswith(ROUTES_ORGANISME) or lecture_listes
+    if chemin == "/api/planning" or chemin.startswith(ROUTES_PLANNING_REFERENCE):
+        return True
     return chemin.startswith(ROUTES_REFERENCE)
 
 

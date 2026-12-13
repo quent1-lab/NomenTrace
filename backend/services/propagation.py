@@ -18,12 +18,13 @@ import json
 import logging
 import sqlite3
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier
-from backend.services import attributs, journal, sauvegardes
+from backend.services import attributs, journal, planning_dossier, sauvegardes
 
 journal_log = logging.getLogger(__name__)
 
@@ -162,6 +163,10 @@ def empreinte(
             [_canonique(ligne[c]) for c in (*table.cle, *table.colonnes)]
             for _, ligne in sorted(lignes.items(), key=lambda paire: json.dumps(paire[0]))
         ]
+    # Cadre de planning du dossier (PLA-04) : toujours imposé, absent tant qu'il est vide.
+    planning = planning_dossier.contenu(conn, schema)
+    if planning:
+        contenu["planning_dossier"] = planning
     texte = json.dumps(contenu, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(texte.encode()).hexdigest()
 
@@ -498,6 +503,8 @@ def synchroniser(
             _sous_verrou_leve(conn)
             for famille in FAMILLES:
                 _synchroniser_famille(conn, famille, courant, entree, libres, bascule, rapport)
+            # Hors FAMILLES : jamais libre, accordé à chaque passage (pré-mortem PLA-04, point 1).
+            planning_dossier.synchroniser(conn, dossier, date.today().isoformat(), rapport)
             _nom_projet(conn, nom_projet, rapport)
             if organisme is not None:
                 _synchroniser_fournisseurs(

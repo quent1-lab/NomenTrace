@@ -26,7 +26,10 @@ class Connexion(sqlite3.Connection):
 # projet, copies de travail migrées dans `jalons/cache/<id>_<schéma>.db`. Une telle base ne
 # s'ouvre jamais qu'en lecture.
 DOSSIER_INSTANTANES = "jalons"
-_MOTIF_INSTANTANE = re.compile(r"^JAL-\d+(_\d{3})?\.db$")
+# Identifiant d'un jalon : `JAL-n` pour un jalon du projet, `D-JAL-n` pour un jalon posé par
+# le dossier (PLA-04). Seul motif ; tout code qui reconnaît un jalon le reprend.
+MOTIF_ID_JALON = r"(?:D-)?JAL-\d{1,9}"
+_MOTIF_INSTANTANE = re.compile(rf"^{MOTIF_ID_JALON}(_\d{{3}})?\.db$")
 
 
 def est_instantane(chemin: Path) -> bool:

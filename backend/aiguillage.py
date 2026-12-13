@@ -24,13 +24,15 @@ from typing import Any
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from backend import db
+
 # Code d'adresse : minuscules, chiffres et tirets, figé à la création du projet.
 MOTIF_CODE = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 
 PREFIXE = "/p/"
 # Instantané d'un jalon : /p/<code>/j/<jalon>/api/…
 PREFIXE_INSTANTANE = "j/"
-MOTIF_JALON = re.compile(r"JAL-\d{1,9}")
+MOTIF_JALON = re.compile(db.MOTIF_ID_JALON)
 METHODES_LECTURE: frozenset[str] = frozenset({"GET", "HEAD"})
 PREFIXES_COMMUNS: tuple[str, ...] = ("/d/", "/o/")
 PAGE_ACCUEIL = "/accueil.html"

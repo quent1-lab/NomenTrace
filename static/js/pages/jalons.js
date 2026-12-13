@@ -7,6 +7,7 @@ import { lienInstantane } from "../instantane.js";
 import { lienRoute, remplacerRoute } from "../router.js";
 import { estAdmin } from "../session.js";
 import { afficherErreur, afficherInformation, el } from "../ui.js";
+import { cadenas } from "./ensembles_commun.js";
 
 let etat = null;
 
@@ -74,6 +75,11 @@ function frise(jalons) {
 
 // --- Liste ------------------------------------------------------------------------------------
 
+// Jalon posé par le dossier (PLA-04) : lu dans le projet, réglé dans les paramètres communs.
+export function etiquetteDossier() {
+  return el("span", { class: "etiquette-dossier" }, cadenas("Posé par le dossier : il se règle dans ses paramètres communs"), "Dossier");
+}
+
 function nomPole(jalon) {
   return etat.poles.find((p) => p.id === jalon.pole_id)?.nom ?? null;
 }
@@ -85,14 +91,16 @@ function tableJalons(jalons) {
       el("td", {},
         el("button", { type: "button", class: "bouton-lien", onclick: () => choisir(j.id) }, j.nom),
         pole ? el("span", { class: "texte-doux texte-petit" }, ` · ${pole}`) : null,
+        j.doublon_dossier ? el("div", { class: "planning-periodes__doublon" }, "Même nom qu'un jalon du dossier. Si c'est le même, archivez le vôtre.") : null,
       ),
       el("td", {}, formatDate(j.date)),
+      el("td", {}, j.du_dossier ? etiquetteDossier() : el("span", { class: "texte-doux" }, "Projet")),
       el("td", {}, pastilleInstantane(j)),
     );
   });
   return el("div", { class: "defilement-x" },
     el("table", { class: "table" },
-      el("thead", {}, el("tr", {}, el("th", {}, "Jalon"), el("th", {}, "Date"), el("th", {}, "Instantané"))),
+      el("thead", {}, el("tr", {}, el("th", {}, "Jalon"), el("th", {}, "Date"), el("th", {}, "Origine"), el("th", {}, "Instantané"))),
       el("tbody", {}, lignes),
     ),
   );
@@ -226,16 +234,25 @@ function menuActions(jalon) {
       afficherErreur(erreur);
     }
   };
+  // Un jalon du dossier ne s'archive que dans les paramètres communs ; son instantané se refait.
+  if (jalon.du_dossier && !pris(jalon)) return null;
   return el("details", { class: `menu-jalon ${pris(jalon) ? "si-admin" : "si-planning"}` },
     el("summary", { class: "bouton-icone", "aria-label": "Autres actions", title: "Autres actions" }, "⋯"),
     el("div", { class: "menu-jalon__liste" },
       pris(jalon) ? el("button", { type: "button", class: "bouton bouton--discret", onclick: refaire }, "Refaire l'instantané") : null,
-      el("button", { type: "button", class: "bouton bouton--discret", onclick: archiver }, "Archiver le jalon"),
+      jalon.du_dossier ? null : el("button", { type: "button", class: "bouton bouton--discret", onclick: archiver }, "Archiver le jalon"),
     ),
   );
 }
 
 function actionsSansInstantane(jalon) {
+  if (jalon.du_dossier) {
+    return el("div", { class: "fiche-jalon__actions" },
+      el("p", { class: "texte-petit" }, jalon.instantane
+        ? `Instantané prévu le ${formatDate(jalon.date)} dans chaque projet du dossier. Le projet continue normalement.`
+        : "Pas d'instantané prévu dans ce projet à ce jalon."),
+    );
+  }
   const passe = jalon.date <= aujourdhui();
   const demander = async () => {
     try {
@@ -271,7 +288,7 @@ function fiche(jalon) {
   const recalcul = el("div");
   const corps = [
     el("div", { class: "fiche-jalon__tete" },
-      el("div", {}, el("h2", {}, jalon.nom), el("div", { class: "texte-doux" }, `${formatDate(jalon.date)} · ${pole ? `jalon du pôle ${pole}` : "jalon du projet"}`)),
+      el("div", {}, el("h2", {}, jalon.nom), el("div", { class: "texte-doux" }, `${formatDate(jalon.date)} · ${jalon.du_dossier ? "jalon posé par le dossier" : pole ? `jalon du pôle ${pole}` : "jalon du projet"}`)),
       menuActions(jalon),
     ),
   ];

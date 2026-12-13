@@ -13,7 +13,7 @@ const ecouteursEcriture = new Set();
 // serveur en porte le préfixe. Sans préfixe (page de connexion), l'adresse reste nue.
 // Sous /p/<code>/j/<jalon>/, la page montre l'instantané d'un jalon : tous ses appels vont à
 // l'instantané, en lecture seule (le serveur refuse toute écriture).
-const ADRESSE_PAGE = window.location.pathname.match(/^(\/p\/[a-z0-9][a-z0-9-]*)(?:\/j\/(JAL-\d+))?(?=\/)/);
+const ADRESSE_PAGE = window.location.pathname.match(/^(\/p\/[a-z0-9][a-z0-9-]*)(?:\/j\/((?:D-)?JAL-\d+))?(?=\/)/);
 const PREFIXE_PROJET = ADRESSE_PAGE?.[0] ?? "";
 // Préfixe du projet vivant, pour revenir de l'instantané ou en lire les jalons.
 export const PREFIXE_VIVANT = ADRESSE_PAGE?.[1] ?? "";

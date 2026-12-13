@@ -11,6 +11,7 @@ import { afficherOngletAttributs } from "./parametres_attributs.js";
 import { afficherOngletHistorique } from "./parametres_historique.js";
 import { afficherOngletIa } from "./parametres_ia.js";
 import { afficherListes } from "./parametres_listes.js";
+import { afficherOngletPlanning } from "./parametres_planning.js";
 import { afficherOngletUtilisateurs } from "./parametres_utilisateurs.js";
 import { aPermission, budgetLibre, chargerSession, dossierReference, estAdmin, familleImposee, familleLibre, modeLocal, nomLibre, reglagesImposes, saisieBudget, typeReference } from "../session.js";
 
@@ -29,6 +30,7 @@ const ONGLETS = [
   ["attributs", "Attributs", afficherOngletAttributs, () => aPermission("attributs") && horsOrganisme()],
   ["utilisateurs", "Utilisateurs", afficherOngletUtilisateurs, () => estAdmin() && !modeLocal() && horsReference()],
   ["ia", "Assistant IA", afficherOngletIa, () => horsReference() && horsOrganisme()],
+  ["planning", "Planning", afficherOngletPlanning, () => Boolean(dossierReference()) && horsOrganisme() && estAdmin()],
   ["historique", "Historique", afficherOngletHistorique, () => true],
   ["sauvegardes", "Export et sauvegardes", afficherOngletSauvegardes, horsReference],
 ];

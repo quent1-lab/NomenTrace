@@ -8,7 +8,7 @@
 import { api } from "../api.js";
 import { formatDate } from "../format.js";
 import { remplacerRoute } from "../router.js";
-import { aPermission, nomEquipe, nomProjet, peutEcrire } from "../session.js";
+import { aPermission, nomEquipe, nomProjet, peutEcrire, reglagesImposes } from "../session.js";
 import { afficherErreur, couleurCss, el, masquerErreur } from "../ui.js";
 import { TAILLES, construireSvg, gabarit, telecharger } from "./planning_export.js";
 import { ouvrirFicheTache, ouvrirNouvelleTache, ouvrirOrganisation, ouvrirElement } from "./planning_fiche.js";
@@ -470,13 +470,13 @@ function ligneTemps(ligne) {
   for (const j of ligne.jalons) {
     const x = etat.e.X(jr(j.date));
     if (x < 0 || x > etat.e.largeur) continue;
-    const losange = el("span", { class: "planning-losange planning-losange--gantt", title: `${j.nom}, ${formatDate(j.date)}` });
+    const losange = el("span", { class: "planning-losange planning-losange--gantt", title: `${j.nom}, ${formatDate(j.date)}${origine(j)}` });
     losange.style.left = `${x - 5}px`;
     losange.style.background = ligne.couleur;
     div.append(losange);
   }
   for (const p of ligne.places ?? []) {
-    const titre = `${p.j.nom}, ${formatDate(p.j.date)}`;
+    const titre = `${p.j.nom}, ${formatDate(p.j.date)}${origine(p.j)}`;
     const losange = el("span", { class: "planning-losange planning-losange--gantt", title: titre });
     losange.style.left = `${p.x - 5}px`;
     losange.style.top = `${9 + PAS_RANG_JALON * p.rang}px`;
@@ -516,12 +516,17 @@ function decoupage() {
   return liste;
 }
 
+// Bulle d'un jalon ou d'une période posé par le dossier (PLA-04) : même dessin, origine dite.
+function origine(element) {
+  return element.du_dossier ? `\nPosé par le dossier « ${reglagesImposes() ?? etat.donnees.dossier_planning} »` : "";
+}
+
 function entete() {
   const bandes = el("div", { class: "planning-entete__bandes" });
   etat.donnees.periodes.forEach((p, i) => {
     const c = etat.e.clip(etat.e.X(jr(p.debut)), etat.e.X(jr(p.fin) + 1));
     if (!c) return;
-    const b = el("div", { class: `planning-entete__periode${i % 2 ? "" : " planning-entete__periode--paire"}` }, p.nom);
+    const b = el("div", { class: `planning-entete__periode${i % 2 ? "" : " planning-entete__periode--paire"}`, title: `${p.nom}, du ${formatDate(p.debut)} au ${formatDate(p.fin)}${origine(p)}` }, p.nom);
     Object.assign(b.style, { left: `${c.x}px`, width: `${c.w}px` });
     bandes.append(b);
   });

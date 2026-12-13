@@ -75,6 +75,28 @@ def lire(conn: sqlite3.Connection, table: str, identifiant: str, actif: bool = T
     return ligne
 
 
+# --- Cadre posé par le dossier (PLA-04, services/planning_dossier.py) ---------------------
+
+
+def dossier_courant(conn: sqlite3.Connection) -> str | None:
+    """Dossier dont le projet reçoit le cadre (verrou posé), sinon None."""
+    ligne = conn.execute("SELECT actif, dossier FROM reglages_imposes WHERE id = 1").fetchone()
+    return ligne[1] if ligne and ligne[0] else None
+
+
+def exiger_du_projet(conn: sqlite3.Connection, table: str, ligne: dict) -> None:
+    """Refus clair (avant le déclencheur) d'écrire un élément posé par le dossier courant."""
+    if table not in ("periode", "jalon") or not ligne.get("dossier"):
+        return
+    if ligne["dossier"] == dossier_courant(conn):
+        quoi = "La période" if table == "periode" else "Le jalon"
+        raise Conflit(
+            f"{quoi} « {ligne['nom']} » est posé{'e' if table == 'periode' else ''} par le"
+            f" dossier : {'elle' if table == 'periode' else 'il'} se règle dans les paramètres"
+            " communs du dossier."
+        )
+
+
 def verifier_dates(debut: str, fin: str) -> None:
     if fin < debut:
         raise ErreurMetier(f"La fin ({fin}) précède le début ({debut}).")
@@ -117,6 +139,7 @@ def patch(
     """Modifie un élément de structure, champ par champ, journalisé."""
     with db.transaction(conn):
         actuel = lire(conn, table, identifiant)
+        exiger_du_projet(conn, table, actuel)
         _verifier_references(conn, table, modifications)
         if (
             table == "jalon"
@@ -161,7 +184,7 @@ _PARENTS: dict[str, tuple[str, str]] = {
 def archiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
     """Archive un élément ; un pôle ou un lot qui a encore des enfants actifs est refusé."""
     with db.transaction(conn):
-        lire(conn, table, identifiant)
+        exiger_du_projet(conn, table, lire(conn, table, identifiant))
         if table in _ENFANTS:
             enfant, colonne, libelle = _ENFANTS[table]
             nombre = conn.execute(
@@ -184,6 +207,7 @@ def desarchiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
     """Remet un élément en service ; refusé si son parent est archivé."""
     with db.transaction(conn):
         ligne = lire(conn, table, identifiant, actif=False)
+        exiger_du_projet(conn, table, ligne)
         if table in _PARENTS:
             parent, colonne = _PARENTS[table]
             lire(conn, parent, ligne[colonne])
@@ -194,6 +218,8 @@ def desarchiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
             toucher(conn, table, identifiant)
 
 
+# Les éléments archivés par le dossier courant ne se désarchivent que dans ses paramètres communs :
+# ils ne sont pas listés dans le projet (PLA-04).
 _ARCHIVES: dict[str, str] = {
     "membres": "SELECT id, nom, NULL AS parent FROM membre WHERE archive = 1",
     "poles": "SELECT id, nom, NULL AS parent FROM pole WHERE archive = 1",
@@ -202,8 +228,12 @@ _ARCHIVES: dict[str, str] = {
     "taches": "SELECT t.id, t.nom, COALESCE(m.nom, l.nom) AS parent, t.debut, t.fin FROM tache t"
     " LEFT JOIN tache m ON m.id = t.parent_id"
     " LEFT JOIN lot_planning l ON l.id = COALESCE(t.lot_id, m.lot_id) WHERE t.archive = 1",
-    "periodes": "SELECT id, nom, NULL AS parent, debut, fin FROM periode WHERE archive = 1",
-    "jalons": "SELECT id, nom, NULL AS parent, date, instantane_le FROM jalon WHERE archive = 1",
+    "periodes": "SELECT id, nom, NULL AS parent, debut, fin FROM periode WHERE archive = 1"
+    " AND COALESCE(dossier, '') <> COALESCE((SELECT dossier FROM reglages_imposes"
+    " WHERE id = 1 AND actif = 1), '#')",
+    "jalons": "SELECT id, nom, NULL AS parent, date, instantane_le FROM jalon WHERE archive = 1"
+    " AND COALESCE(dossier, '') <> COALESCE((SELECT dossier FROM reglages_imposes"
+    " WHERE id = 1 AND actif = 1), '#')",
 }
 
 

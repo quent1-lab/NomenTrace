@@ -57,7 +57,7 @@ const ROUTES = {
 
 // Routes à paramètre : #/ensembles/CODE, #/ensembles/CODE/montage et #/achats/NUMERO.
 function routeParametree(chemin) {
-  const comparaison = chemin.match(/^\/jalons\/(JAL-\d+)\/comparaison$/);
+  const comparaison = chemin.match(/^\/jalons\/((?:D-)?JAL-\d+)\/comparaison$/);
   if (comparaison) return (conteneur, parametres) => afficherComparaison(conteneur, parametres, comparaison[1]);
   const montage = chemin.match(/^\/ensembles\/([^/]+)\/montage$/);
   if (montage) {
