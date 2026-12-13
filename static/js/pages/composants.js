@@ -13,6 +13,7 @@ import { choixStatutAppro, statutApproSaisi, valeursListe } from "../valeurs.js"
 import { ouvrirCreation } from "./composants_creation.js";
 import { ouvrirFiche } from "./composants_fiche.js";
 import { ouvrirAffectationLot, ouvrirModificationLot } from "./composants_lot.js";
+import { vueRemplir } from "./composants_remplir.js";
 import { lienFournisseur, statutsFournisseurs } from "./fournisseurs_commun.js";
 
 const FILTRES_TEXTE = ["q", "bloc", "ensemble", "mode_appro", "statut_appro", "statut_choix", "criticite", "fournisseur", "cree_par"];
@@ -105,6 +106,8 @@ function lireFiltres(parametres) {
   for (const cle of FILTRES_CASES) filtres[cle] = ["1", "true"].includes(parametres.get(cle));
   filtres.attr = parametres.getAll("attr");
   filtres.cols = (parametres.get("cols") || "").split(",").filter(Boolean);
+  filtres.mode = parametres.get("mode") === "remplir" ? "remplir" : "";
+  filtres.incomplets = parametres.get("incomplets") !== "0";
   return filtres;
 }
 
@@ -117,6 +120,8 @@ function parametresUrl() {
   if (etat.filtres.attr.length) p.attr = etat.filtres.attr;
   if (etat.filtres.cols.length) p.cols = etat.filtres.cols.join(",");
   if (etat.ficheOuverte) p.fiche = etat.ficheOuverte;
+  if (etat.filtres.mode) p.mode = etat.filtres.mode;
+  if (etat.filtres.mode && !etat.filtres.incomplets) p.incomplets = 0;
   return p;
 }
 
@@ -447,9 +452,52 @@ function rendreLigne(id) {
 }
 
 function rendreCorps() {
+  const remplir = etat.filtres.mode === "remplir";
+  etat.zoneListe.hidden = remplir;
+  etat.zoneRemplir.hidden = !remplir;
+  if (remplir) {
+    rendreRemplir();
+    return;
+  }
   etat.corps.replaceChildren(...etat.composants.map(ligne));
   rendrePied();
   rendreSelection();
+}
+
+// --- Remplir les attributs (DON-05) -----------------------------------------------------------
+
+// Les attributs choisis en colonnes, sinon tous les attributs actifs.
+function attributsARemplir() {
+  const actifs = attributsActifs();
+  const choisis = actifs.filter((a) => etat.filtres.cols.includes(a.code));
+  return choisis.length ? choisis : actifs;
+}
+
+function rendreRemplir() {
+  const incomplets = el("input", { type: "checkbox", checked: etat.filtres.incomplets });
+  incomplets.addEventListener("change", () => {
+    etat.filtres.incomplets = incomplets.checked;
+    majUrl();
+    rendreRemplir();
+  });
+  etat.compteur.textContent = `${formatNombre(etat.composants.length)} résultat(s)`;
+  etat.zoneRemplir.replaceChildren(
+    el("div", { class: "barre-resultats" }, el("label", { class: "filtre-case" }, incomplets, "À compléter seulement"), el("span", { class: "texte-doux texte-petit" }, "Colonnes : les attributs choisis dans « Colonnes », sinon tous.")),
+    vueRemplir(etat.composants, attributsARemplir(), { seulementIncomplets: etat.filtres.incomplets }),
+  );
+}
+
+function changerMode(mode) {
+  etat.filtres.mode = mode;
+  majUrl();
+  etat.zoneMode.replaceWith((etat.zoneMode = barreMode()));
+  rendreCorps();
+}
+
+function barreMode() {
+  const onglet = (code, titre, classe = "") =>
+    el("button", { type: "button", role: "tab", class: `${code === etat.filtres.mode ? "onglet onglet--actif" : "onglet"} ${classe}`.trim(), "aria-selected": String(code === etat.filtres.mode), onclick: () => changerMode(code) }, titre);
+  return el("nav", { class: "onglets", role: "tablist" }, onglet("", "Consulter"), onglet("remplir", "Remplir les attributs", "si-ecriture"));
 }
 
 // --- Sélection et modifications en masse ------------------------------------------------------
@@ -643,10 +691,19 @@ export async function afficherComposants(conteneur, parametres) {
     compteur: el("span", { class: "compteur" }),
     boutonViser: el("button", { type: "button", class: "bouton bouton--petit", hidden: true, onclick: viserListe }),
     indicateurs: el("div", { class: "indicateurs" }),
+    zoneRemplir: el("div", { hidden: true }),
   };
+  etat.zoneMode = barreMode();
   etat.zoneFiltres = barreFiltres();
   etat.zoneAttributs = barreAttributs();
   etat.table = el("table", { class: "table table--dense table--composants" }, entete(), etat.corps, etat.pied);
+  etat.zoneListe = el(
+    "div",
+    {},
+    el("div", { class: "barre-resultats" }, etat.compteur, etat.boutonViser, el("span", { class: "texte-doux" }, "Les colonnes soulignées se modifient sur place.")),
+    etat.barreSelection,
+    el("div", { class: "table-defilante" }, etat.table),
+  );
   conteneur.replaceChildren(
     el(
       "div",
@@ -662,9 +719,9 @@ export async function afficherComposants(conteneur, parametres) {
     etat.indicateurs,
     etat.zoneFiltres,
     etat.zoneAttributs,
-    el("div", { class: "barre-resultats" }, etat.compteur, etat.boutonViser, el("span", { class: "texte-doux" }, "Les colonnes soulignées se modifient sur place.")),
-    etat.barreSelection,
-    el("div", { class: "table-defilante" }, etat.table),
+    etat.zoneMode,
+    etat.zoneListe,
+    etat.zoneRemplir,
   );
   await Promise.all([rechargerListe(), rendreIndicateurs()]);
   if (etat.ficheOuverte) ouvrirFicheComposant(etat.ficheOuverte);

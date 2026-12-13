@@ -2918,6 +2918,7 @@ body:not(.peut-ecrire) .si-ecriture,
 body:not(.est-admin) .si-admin,
 body:not(.peut-achats) .si-achats,
 body:not(.peut-ensembles) .si-ensembles,
+body:not(.peut-attributs) .si-attributs,
 body:not(.peut-planning) .si-planning,
 body:not(.avec-suivi) .si-suivi {
   display: none !important;
@@ -6362,4 +6363,113 @@ body.mode-instantane {
 .retrait-niveau--3,
 .retrait-niveau--4 {
   display: inline-block;
+}
+
+/* Remplir les attributs (DON-05) : grille au bureau, cartes au téléphone. */
+.remplir__progression {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  margin-bottom: var(--espace-2);
+}
+
+.remplir__progression .barre {
+  width: 180px;
+}
+
+.remplir__grille .champ {
+  width: 9rem;
+}
+
+.remplir__cellule {
+  white-space: nowrap;
+}
+
+.remplir__designation {
+  max-width: 28rem;
+}
+
+.remplir__etat {
+  display: inline-block;
+  min-width: 1.2em;
+  margin-left: var(--espace-1);
+  font-size: 12px;
+  white-space: normal;
+}
+
+.remplir__ok {
+  color: var(--couleur-conforme);
+}
+
+.remplir__erreur {
+  color: var(--couleur-alerte);
+}
+
+.remplir__reste {
+  color: var(--couleur-surveiller);
+  font-size: 12px;
+}
+
+.remplir__cartes {
+  display: none;
+}
+
+.remplir__carte {
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  padding: var(--espace-3);
+  margin-bottom: var(--espace-2);
+}
+
+.remplir__carte-tete {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+
+.remplir__carte-designation {
+  margin: var(--espace-1) 0 var(--espace-2);
+}
+
+.remplir__attribut {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: var(--espace-1) var(--espace-2);
+  align-items: center;
+  padding: var(--espace-1) 0;
+  border-top: 1px dashed var(--couleur-bordure);
+}
+
+.remplir__attribut .remplir__etat {
+  grid-column: 2;
+  margin-left: 0;
+}
+
+.remplir__attribut .champ-attribut {
+  display: flex;
+}
+
+.remplir__attribut .champ-attribut .champ {
+  flex: 1;
+}
+
+.remplir__libelle {
+  font-size: 13px;
+}
+
+.remplir__attendu {
+  display: block;
+  font-size: 11px;
+  color: var(--couleur-texte-doux);
+}
+
+@media (max-width: 800px) {
+  .remplir__grille {
+    display: none;
+  }
+
+  .remplir__cartes {
+    display: block;
+  }
 }

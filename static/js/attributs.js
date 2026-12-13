@@ -79,39 +79,78 @@ export function optionsListe(a, valeurCourante = null, { inclureInactives = fals
 }
 
 /**
- * Champ de saisie d'un attribut, avec son bouton « Sans objet » ; renvoie { element, lire }
- * où lire() donne { valeur } (null = vide, SANS_OBJET) ou { erreur }. Taper « - » met aussi
- * l'attribut sans objet.
+ * Champ de saisie d'un attribut ; renvoie { element, lire } où lire() donne { valeur }
+ * (null = vide, SANS_OBJET) ou { erreur }. Taper « - » met l'attribut sans objet.
+ *
+ * Avec le bouton (fiche, téléphone) : « Sans objet » et « Rétablir » à côté du champ. Sans le
+ * bouton (grille) : une liste propose « Sans objet » ; un champ texte sans objet se remplit
+ * directement, et Suppr ou Retour arrière sur ce champ vide le rend à remplir.
+ * surChangement est appelé à chaque changement de valeur ou d'état.
  */
-export function champAttribut(a, valeur) {
+export function champAttribut(a, valeur, { bouton: avecBouton = true, surChangement = null } = {}) {
   let sansObjet = estSansObjet(valeur);
   const base = champBrut(a, sansObjet ? null : valeur);
   const champ = base.element;
-  const bouton = el("button", { type: "button", class: "bouton-lien texte-petit champ-attribut__so" });
+  const estListe = champ.tagName === "SELECT";
+  if (estListe && !avecBouton) champ.append(el("option", { value: CODE_SANS_OBJET }, "Sans objet"));
+  const bouton = avecBouton ? el("button", { type: "button", class: "bouton-lien texte-petit champ-attribut__so" }) : null;
+  const signaler = () => surChangement?.();
   const majEtat = () => {
-    champ.disabled = sansObjet;
+    champ.disabled = avecBouton && sansObjet;
     champ.classList.toggle("champ--sans-objet", sansObjet);
-    if (champ.tagName === "INPUT") champ.placeholder = sansObjet ? TEXTE_SANS_OBJET : a.unite ?? "";
-    bouton.textContent = sansObjet ? "Rétablir" : "Sans objet";
-    bouton.title = sansObjet ? "Rendre cet attribut à saisir" : "Cet attribut ne concerne pas ce composant";
+    if (!estListe) champ.placeholder = sansObjet ? TEXTE_SANS_OBJET : a.unite ?? "";
+    if (estListe && !avecBouton && sansObjet) champ.value = CODE_SANS_OBJET;
+    if (bouton) {
+      bouton.textContent = sansObjet ? "Rétablir" : "Sans objet";
+      bouton.title = sansObjet ? "Rendre cet attribut à saisir" : "Cet attribut ne concerne pas ce composant";
+    }
   };
-  bouton.addEventListener("click", () => {
+  bouton?.addEventListener("click", () => {
     sansObjet = !sansObjet;
-    if (sansObjet) champ.value = "";
+    if (sansObjet && !estListe) champ.value = "";
+    if (sansObjet && estListe) champ.value = "";
     majEtat();
+    signaler();
   });
   champ.addEventListener("change", () => {
-    if (champ.tagName === "INPUT" && champ.value.trim() === "-") {
+    if (estListe) {
+      sansObjet = champ.value === CODE_SANS_OBJET;
+    } else if (champ.value.trim() === "-") {
       champ.value = "";
       sansObjet = true;
-      majEtat();
+    } else if (champ.value.trim() !== "") {
+      sansObjet = false;
     }
+    majEtat();
+    signaler();
   });
+  if (!avecBouton && !estListe) {
+    champ.addEventListener("keydown", (e) => {
+      if (sansObjet && champ.value === "" && (e.key === "Delete" || e.key === "Backspace")) {
+        sansObjet = false;
+        majEtat();
+        signaler();
+      }
+    });
+  }
   majEtat();
   return {
-    element: el("span", { class: "champ-attribut" }, champ, bouton),
+    element: avecBouton ? el("span", { class: "champ-attribut" }, champ, bouton) : champ,
     lire: () => (sansObjet ? { valeur: SANS_OBJET } : base.lire()),
   };
+}
+
+const CODE_SANS_OBJET = "__sans_objet";
+
+// Ce qui est attendu pour un attribut : « nombre, en g », « liste : Acier, Inox », « oui ou non ».
+export function attenduAttribut(a) {
+  if (a.type === "nombre") return a.unite ? `nombre, en ${a.unite}` : "nombre";
+  if (a.type === "booleen") return "oui ou non";
+  if (a.type === "liste") {
+    const actives = a.valeurs.filter((v) => v.actif).map((v) => v.libelle);
+    return actives.length > 4 ? `liste : ${actives.slice(0, 4).join(", ")}…` : `liste : ${actives.join(", ")}`;
+  }
+  return "texte";
 }
 
 function champBrut(a, valeur) {
