@@ -471,6 +471,26 @@ def _rapprocher_fichier(conn: sqlite3.Connection, fichier: Path) -> str:
     return "de_cote"
 
 
+def _remettre(dossier: Path, jalon_id: str, pris_le: str) -> bool:
+    """Remet en place l'instantané rangé dans jalons/anciennes/ qui porte la prise enregistrée
+    du jalon (base restaurée d'avant un « Refaire ») ; False s'il n'y en a aucun."""
+    anciennes = dossier / "anciennes"
+    if not anciennes.is_dir():
+        return False
+    for fichier in sorted(anciennes.glob(f"{jalon_id}_*.db")):
+        lu = _contexte(fichier)
+        if lu is None or lu[0]["jalon_id"] != jalon_id or lu[0]["pris_le"] != pris_le:
+            continue
+        cible = dossier / f"{jalon_id}.db"
+        os.chmod(fichier, stat.S_IREAD | stat.S_IWRITE)
+        os.replace(fichier, cible)
+        os.chmod(cible, stat.S_IREAD)
+        _effacer_copies(dossier, jalon_id)  # copies migrées du fichier refait, plus valables
+        journal_log.warning("Instantané %s remis en place pour le jalon %s", fichier, jalon_id)
+        return True
+    return False
+
+
 def _purger_copies(dossier: Path) -> int:
     """Efface les copies de travail d'un autre schéma, d'un instantané disparu, ou interrompues."""
     cache = dossier / "cache"
@@ -499,11 +519,18 @@ def rapprocher(emp: EmplacementsProjet) -> dict:
 
     Un fichier dont le jalon n'a pas de prise enregistrée (base restaurée d'avant la prise) y est
     rattaché si le jalon porte la même date qu'à la prise ; sinon il part dans
-    `jalons/anciennes/`, jamais effacé. Un jalon dont l'instantané manque garde sa prise
-    enregistrée (il ne se reprend pas) : c'est journalisé.
+    `jalons/anciennes/`, jamais effacé. Un jalon dont l'instantané manque reprend le fichier de
+    `jalons/anciennes/` qui porte sa prise (base restaurée d'avant un « Refaire ») ; à défaut,
+    il garde sa prise enregistrée (il ne se reprend pas) : c'est journalisé.
     """
     dossier = emp.jalons
-    resultat: dict = {"rattaches": [], "mis_de_cote": [], "absents": [], "copies_effacees": 0}
+    resultat: dict = {
+        "rattaches": [],
+        "mis_de_cote": [],
+        "remis": [],
+        "absents": [],
+        "copies_effacees": 0,
+    }
     conn = db.connect(emp.base, AUTEUR_AUTOMATIQUE, creer=False)
     try:
         with _verrou:
@@ -515,10 +542,14 @@ def rapprocher(emp: EmplacementsProjet) -> dict:
                     resultat["rattaches"].append(fichier.stem)
                 elif issue == "de_cote":
                     resultat["mis_de_cote"].append(fichier.stem)
-            for (jalon_id,) in conn.execute(
-                "SELECT id FROM jalon WHERE instantane_le IS NOT NULL ORDER BY id"
+            for jalon_id, pris_le in conn.execute(
+                "SELECT id, instantane_le FROM jalon WHERE instantane_le IS NOT NULL ORDER BY id"
             ).fetchall():
-                if not (dossier / f"{jalon_id}.db").is_file():
+                if (dossier / f"{jalon_id}.db").is_file():
+                    continue
+                if _remettre(dossier, jalon_id, pris_le):
+                    resultat["remis"].append(jalon_id)
+                else:
                     resultat["absents"].append(jalon_id)
                     journal_log.error("Instantané du jalon %s absent (%s)", jalon_id, emp.code)
     finally:

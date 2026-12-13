@@ -9,6 +9,7 @@ après la restauration d'une sauvegarde, fichiers et lignes de jalon sont rappro
 import os
 import sqlite3
 import stat
+import time
 import zipfile
 from datetime import date, timedelta
 from pathlib import Path
@@ -257,3 +258,40 @@ def test_rapprochement_sans_dossier_de_jalons(
 ) -> None:
     conn_essai.close()
     _redemarrer(dossier_data, dossier_echange)
+
+
+def test_restauration_d_avant_un_refaire_remet_l_ancien_instantane(
+    client_essai: TestClient, dossier_data: Path, chemin_base: Path, code_projet: str
+) -> None:
+    """Sauvegarde prise entre la prise et « Refaire » : une fois restaurée, le jalon retrouve
+    son premier fichier, rangé dans jalons/anciennes/ par le « refaire », et le fichier refait
+    y part à son tour (jamais effacé)."""
+    jalon = _jalon_pris(client_essai)
+    premiere = _ligne(chemin_base, jalon)["instantane_le"]
+    sauvegarde = client_essai.post("/api/sauvegardes").json()["nom"]
+    time.sleep(1.1)  # l'heure de prise est à la seconde : deux prises distinctes
+    reponse = client_essai.post(f"/api/planning/jalons/{jalon}/instantane/refaire")
+    assert reponse.status_code == 200, reponse.text
+    refaite = reponse.json()["instantane_le"]
+    assert refaite != premiere
+
+    reponse = client_essai.post(f"/api/sauvegardes/{sauvegarde}/restaurer")
+    assert reponse.status_code == 200, reponse.text
+
+    dossier = _jalons(dossier_data, code_projet)
+    fichier = dossier / f"{jalon}.db"
+    assert _ligne(chemin_base, jalon)["instantane_le"] == premiere
+    assert fichier.is_file()
+    lecture = db.connect_lecture(fichier)
+    try:
+        assert lecture.execute("SELECT pris_le FROM instantane_contexte").fetchone()[0] == premiere
+    finally:
+        lecture.close()
+    rangees = list((dossier / "anciennes").glob(f"{jalon}_*.db"))
+    assert len(rangees) == 1
+    lecture = db.connect_lecture(rangees[0])
+    try:
+        assert lecture.execute("SELECT pris_le FROM instantane_contexte").fetchone()[0] == refaite
+    finally:
+        lecture.close()
+    assert client_essai.get(f"/p/{code_projet}/j/{jalon}/api/session").status_code == 200
