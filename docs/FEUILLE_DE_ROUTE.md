@@ -120,7 +120,7 @@ A3 paysage ou à la largeur de l'écran. Le détail est dans [UTILISATION.md](UT
 les formules dans [MODELE.md](MODELE.md). Les branches d'un planning restent à venir (voir
 « Plus tard »).
 
-Un dossier peut poser le cadre du planning de ses projets : des périodes et des jalons saisis une fois dans ses paramètres communs, recopiés en lecture seule dans chaque projet sous des codes propres (`D-PER-01`, `D-JAL-001`), avec un instantané pris le même jour par chaque projet pour un jalon à venir. Cette fonctionnalité est faite, pas encore publiée.
+Un dossier peut poser le cadre du planning de ses projets : des périodes et des jalons saisis une fois dans ses paramètres communs, recopiés en lecture seule dans chaque projet sous des codes propres (`D-PER-01`, `D-JAL-001`), avec un instantané pris le même jour par chaque projet pour un jalon à venir.
 
 Les jalons gardent l'état du projet. Un jalon peut porter un instantané : une copie figée du
 projet, prise le jour de sa date ou tout de suite si elle est passée, qu'on consulte ensuite en
