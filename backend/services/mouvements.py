@@ -5,7 +5,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import ErreurMetier, Introuvable
-from backend.services import composants, ensembles, listes
+from backend.services import composants, ensembles, listes, rangement
 
 # Types système : leur code est figé dans valeur_liste et dans les vues.
 TYPES_MONTAGE: frozenset[str] = frozenset({"Sortie montage", "Retour montage"})
@@ -31,7 +31,7 @@ def list_mouvements(
 
 
 def list_stock(conn: sqlite3.Connection) -> list[dict]:
-    """Composants dont le stock est non nul (négatif compris), avec leur emplacement."""
+    """Composants en stock, et ceux à stock nul qui ont un emplacement (pour le comptage)."""
     return db.fetch_all(conn, "SELECT * FROM v_stock ORDER BY stock_actuel < 0 DESC, id")
 
 
@@ -108,12 +108,16 @@ def _check_stock(conn: sqlite3.Connection, composant: str, qte: int) -> None:
 def insert_mouvement(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> tuple[int, list[str]]:
     """Contrôle et insère un mouvement au sens déjà fixé, dans la transaction de l'appelant.
 
-    Un mouvement de montage remet à jour le statut de montage de son ensemble.
+    Un mouvement de montage remet à jour le statut de montage de son ensemble ; une entrée
+    qui porte un emplacement y range le composant (une sortie ne le déplace pas).
     """
     avertissements = _check_mouvement(conn, valeurs)
     if valeurs["sens"] == "Sortie":
         _check_stock(conn, valeurs["composant_id"], valeurs["qte"])
+    valeurs = {**valeurs, "emplacement": rangement.normalize(valeurs.get("emplacement"))}
     identifiant = db.insert_row(conn, "mouvement_stock", valeurs)
+    if valeurs["sens"] == "Entree":
+        rangement.apply_entree(conn, valeurs["composant_id"], valeurs["emplacement"])
     if valeurs["type_mouvement"] in TYPES_MONTAGE:
         ensembles.update_statut_montage(conn, valeurs["ensemble_code"])
     return identifiant, avertissements

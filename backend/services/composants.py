@@ -257,6 +257,9 @@ def get_fiche(conn: sqlite3.Connection, identifiant: str) -> dict:
             " WHERE a.composant_id = ? ORDER BY a.ensemble_code"
         )
     cle = (identifiant,)
+    if "emplacement" not in composant:
+        ligne = db.fetch_one(conn, "SELECT emplacement FROM composant WHERE id = ?", cle)
+        composant = {**composant, "emplacement": ligne["emplacement"] if ligne else None}
     valeurs = attributs.get_valeurs(conn, identifiant)
     if composant.get("archive"):
         composant = {**composant, **journal.get_archivage(conn, "composant", identifiant)}

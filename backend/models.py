@@ -510,6 +510,26 @@ class MouvementCreation(Modele):
     commentaire: str | None = None
 
 
+class Rangement(Modele):
+    """Composants rangés dans un emplacement, sans mouvement de stock ; vide le retire."""
+
+    composants: list[str] = Field(min_length=1, max_length=2000)
+    emplacement: str | None = Field(default=None, max_length=120)
+
+
+class CompteInventaire(Modele):
+    composant_id: str = Field(min_length=1)
+    qte_comptee: int = Field(ge=0)
+    # Stock lu au début du comptage : un écart refuse l'inventaire (409).
+    stock_lu: int = Field(ge=0)
+
+
+class InventaireStock(Modele):
+    date: str = Field(pattern=MOTIF_DATE)
+    par_qui: str | None = None
+    comptes: list[CompteInventaire] = Field(min_length=1, max_length=2000)
+
+
 class ValeurListeCreation(Modele):
     libelle: str = Field(min_length=1, max_length=60)
     sens: Sens | None = None

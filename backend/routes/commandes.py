@@ -19,10 +19,12 @@ from backend.models import (
     DemandesDevis,
     FraisCreation,
     FraisModif,
+    InventaireStock,
     LigneCreation,
     LigneModif,
     LignesCreation,
     MouvementCreation,
+    Rangement,
     Reception,
     RetenuesSuivi,
     RetourLigne,
@@ -33,7 +35,9 @@ from backend.services import (
     demande_document,
     demandes_devis,
     frais,
+    inventaire,
     mouvements,
+    rangement,
     receptions,
     suivi_achats,
 )
@@ -240,6 +244,25 @@ def create_retour(
 @router.get("/stock")
 def read_stock(conn: Conn) -> list[dict]:
     return round_output(mouvements.list_stock(conn))
+
+
+@router.post("/stock/ranger")
+def ranger_composants(corps: Rangement, conn: Conn) -> dict:
+    """Range des composants dans un emplacement, sans mouvement de stock (journalisé)."""
+    return rangement.ranger(conn, corps.composants, corps.emplacement)
+
+
+@router.get("/stock/rangements")
+def read_rangements(conn: Conn, composant: str | None = None) -> list[dict]:
+    return rangement.list_rangements(conn, composant or None)
+
+
+@router.post("/stock/inventaire", status_code=201)
+def create_inventaire(corps: InventaireStock, conn: Conn, auteur: Auteur) -> dict:
+    """Comptage d'un emplacement : chaque écart devient un mouvement « Inventaire »."""
+    valeurs = corps.model_dump()
+    valeurs["par_qui"] = valeurs["par_qui"] or auteur
+    return inventaire.inventorier(conn, valeurs)
 
 
 @router.get("/mouvements")

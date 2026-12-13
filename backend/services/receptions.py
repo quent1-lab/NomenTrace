@@ -6,7 +6,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier
-from backend.services import commandes, communes_sync, journal, mouvements
+from backend.services import commandes, communes_sync, journal, mouvements, rangement
 
 STATUTS_RECEPTIONNABLES: frozenset[str] = frozenset({"Commande", "Livre partiel", "Livre"})
 
@@ -56,6 +56,14 @@ def _receive_line(
             "commande_numero": ligne["commande_numero"],
         },
     )
+    # L'emplacement saisi sur la ligne range le composant ; celui de la livraison entière ne
+    # range qu'un composant qui n'en a pas encore (il ne déplace pas un composant déjà rangé).
+    if rangement.normalize(saisie.get("emplacement")):
+        rangement.apply_entree(conn, ligne["composant_id"], saisie["emplacement"])
+    else:
+        rangement.apply_entree(
+            conn, ligne["composant_id"], reception.get("emplacement"), si_vide=True
+        )
     if recue > ligne["qte_commandee"]:
         unite = " lot(s)" if ligne["qte_par_lot"] > 1 else ""
         return (

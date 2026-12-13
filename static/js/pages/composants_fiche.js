@@ -559,9 +559,10 @@ function sectionCommandes(lignes) {
   );
 }
 
-function sectionMouvements(mouvements) {
+function sectionMouvements(mouvements, composant) {
   return section(
     "Mouvements de stock",
+    definitions([["En stock", formatNombre(composant.stock_actuel)], ["Emplacement", composant.emplacement]]),
     tableSimple(
       [["Date"], ["Type"], ["Qté", "nombre"], ["Ensemble"], ["Emplacement"]],
       mouvements.map((m) => el("tr", {}, el("td", {}, formatDate(m.date)), el("td", {}, libelle(m.type_mouvement)), el("td", { class: "nombre" }, (m.sens === "Sortie" ? "−" : "+") + formatNombre(m.qte)), el("td", {}, m.ensemble_code ?? ""), el("td", {}, m.emplacement ?? ""))),
@@ -653,7 +654,7 @@ export async function ouvrirFiche(id, { ensembles, fournisseurs, surChangement, 
     details: () => vueDetails(fiche),
     ensembles: () => sectionAffectations(fiche, ensembles, rafraichir, modifiable),
     achats: () => sectionCommandes(fiche.lignes_commande),
-    stock: () => sectionMouvements(fiche.mouvements),
+    stock: () => sectionMouvements(fiche.mouvements, fiche.composant),
     documents: () =>
       sectionDocuments({
         documents,

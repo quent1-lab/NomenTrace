@@ -238,9 +238,8 @@ def list_lignes(conn: sqlite3.Connection, numero: str) -> list[dict]:
     lignes = db.fetch_all(
         conn,
         "SELECT l.*, c.designation, c.bloc_code, c.lien_produit, c.prix_lot_ht AS pu_ht_estime,"
-        # Dernier emplacement connu du composant : la réception le propose.
-        " (SELECT m.emplacement FROM mouvement_stock m WHERE m.composant_id = l.composant_id"
-        "  AND m.emplacement IS NOT NULL ORDER BY m.date DESC, m.id DESC LIMIT 1)"
+        # Emplacement du composant (migration 045) : la réception le propose.
+        " (SELECT k.emplacement FROM composant k WHERE k.id = l.composant_id)"
         "  AS emplacement_connu,"
         " l.qte_commandee * l.pu_ht_devis AS montant_ligne_ht,"
         " (SELECT json_group_array(json_object('code', a.ensemble_code, 'qte', a.qte))"

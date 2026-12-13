@@ -378,6 +378,9 @@ export const api = {
   getStock: () => requete("GET", "/api/stock"),
   getMouvements: (filtres) => requete("GET", avecParametres("/api/mouvements", filtres)),
   createMouvement: (valeurs) => requete("POST", "/api/mouvements", valeurs),
+  rangerComposants: (valeurs) => requete("POST", "/api/stock/ranger", valeurs),
+  getRangements: (filtres) => requete("GET", avecParametres("/api/stock/rangements", filtres)),
+  inventorierStock: (valeurs) => requete("POST", "/api/stock/inventaire", valeurs),
 
   getDocumentsCommande: (numero) => requete("GET", `/api/commandes/${encodeURIComponent(numero)}/documents`),
   getDocumentsComposant: (id) => requete("GET", `/api/composants/${encodeURIComponent(id)}/documents`),

@@ -473,6 +473,10 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("GET", "/api/stock"): LECTURE,
     ("GET", "/api/mouvements"): LECTURE,
     ("POST", "/api/mouvements"): ECRITURE,
+    # Emplacements et comptage : comme les mouvements de stock
+    ("POST", "/api/stock/ranger"): ECRITURE,
+    ("GET", "/api/stock/rangements"): LECTURE,
+    ("POST", "/api/stock/inventaire"): ECRITURE,
     # Documents
     ("GET", "/api/commandes/{numero}/documents"): LECTURE,
     ("POST", "/api/commandes/{numero}/documents"): ACHAT,
