@@ -309,6 +309,8 @@ clic sur une étape du suivi ouvre l'onglet correspondant. « Modifier » ouvre 
 toutes les caractéristiques, même vides, dans un même formulaire enregistré en une fois.
 Reclasser et Archiver sont rangés sous « Plus ».
 
+Sous le prix relevé, quand le composant a déjà été commandé à un prix de devis, la fiche montre « Dernier achat … HT la pièce » avec le numéro et la date de la commande, puis l'écart à la pièce par rapport au prix relevé (ou « Égal au prix relevé »). Le lien « Reporter sur la fiche », offert à qui peut modifier le composant, remplace le prix relevé par ce dernier prix après confirmation ; la confirmation montre l'ancienne et la nouvelle valeur, ramenées au lot et à la base de saisie du composant (HT ou TTC). Rien ne se reporte sans ce geste.
+
 Un responsable, administrateur ou contributeur qui a la permission achats, vise le
 composant en ouvrant sa fiche : il l'a vu tel qu'il est. Le visa se perd dès qu'un champ
 ou une caractéristique du composant change ; les affectations, les commandes, le stock et
@@ -719,7 +721,7 @@ des comptes du projet ; en mode local ou pour une personne sans compte, « + Mem
 un nom. « Nouveau jalon » date un jalon, rattaché ou non à un pôle, et « Nouvelle tâche » en
 crée une dans un lot, ou une sous-tâche depuis la fiche de sa tâche mère. Un pôle ou un lot
 ne s'archive que vide. Il n'y a pas de suppression dans le planning : tout s'archive, et un
-élément archivé se remet en service par l'API ou l'assistant IA, tant que son pôle ou sa tâche mère est actif ; l'écran n'a pas encore de bouton pour cela.
+élément archivé se remet en service depuis la section « Archivés » du panneau « Organiser le planning » : elle liste les pôles, lots, tâches, périodes, jalons et membres archivés, avec leur parent et leurs dates, et un bouton « Désarchiver » par ligne. Un lot ou une tâche ne revient que si son pôle ou sa tâche mère est en service. Un jalon dont l'instantané est pris ne se désarchive que par un administrateur du projet.
 
 ### Les liens avec le reste
 
@@ -768,7 +770,7 @@ la date du jalon ne se change plus : le serveur refuse la modification.
 La fiche affiche la date de prise et l'écart avec la date du jalon, par exemple « 3 jours après
 la date du jalon » quand l'instantané a été pris en retard : l'instantané montre alors le
 projet de la prise, pas celui de la date du jalon. Elle donne aussi les chiffres du jour de la
-prise : nombre de composants, coût estimé, achats reçus, avancement du planning. Si les règles
+prise : nombre de composants, estimation finale (le coût estimé pour un instantané pris avant que l'estimation finale existe), achats reçus, avancement du planning. Si les règles
 de calcul de l'outil ont changé depuis, une phrase le dit, et la comparaison montre alors les
 chiffres recalculés avec les règles d'aujourd'hui. Le menu « ⋯ » archive le jalon (réservé à l'administrateur quand l'instantané est pris) ; son
 instantané est gardé. Pour l'administrateur, il propose aussi « Refaire l'instantané » sur un jalon dont l'instantané est pris, après confirmation : l'instantané montre alors le projet tel qu'il est maintenant, la date du jalon ne change pas, et la fiche ajoute « (refait ; première prise le JJ/MM/AAAA) ». L'ancien instantané n'est plus consultable à l'écran ; il reste dans les sauvegardes. Un jalon archivé ne se refait pas : on le désarchive d'abord. Deux liens ouvrent l'instantané (« Voir le projet au JJ/MM/AAAA ») et la

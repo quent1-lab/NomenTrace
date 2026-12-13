@@ -315,6 +315,20 @@ la marge prévue ne peut pas dépasser le reste à engager (`budget_ht - montant
 l'ancien écart sur le coût de la nomenclature pouvait la dépasser. Les colonnes `cout_ht`,
 `ecart_budget_ht` et `consommation_pct` sont conservées.
 
+Dernier prix d'achat d'un composant (`services/prix_achat.py`, champ `dernier_achat` de la fiche ;
+calculé en Python, pleine précision, arrondi à la réponse) : la ligne retenue est la ligne engagée
+(`v_ligne_engagee`) du composant la plus récente qui porte un `pu_ht_devis`, par date de commande
+décroissante (commande sans date en dernier) puis par ligne décroissante. Rien pour un composant
+archivé ou sans telle ligne.
+
+```
+pu_piece_ht    = pu_ht_devis de la ligne / qte_par_lot de la ligne
+ecart_piece_ht = pu_piece_ht - pu_ht du composant           (NULL sans prix relevé)
+releve_propose = pu_piece_ht * qte_par_lot du composant, * (1 + taux_tva) si base_prix_releve = 'TTC'
+```
+
+Le prix relevé ne change que par une modification ordinaire confirmée de la fiche.
+
 Coût et dépense d'un ensemble (`v_ensemble_composant`, sommés dans `v_ensemble`,
 `v_ensemble_cumul` et les répartitions par bloc) :
 

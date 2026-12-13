@@ -282,6 +282,7 @@ les services.
 | Service | Domaine |
 |---|---|
 | `composants`, `reclassement` | Composants, identifiants, fiche, reclassement dans un autre bloc |
+| `prix_achat` | Dernier prix d'achat d'un composant (champ `dernier_achat` de la fiche), écart à la pièce et relevé proposé |
 | `suivi_achats` | Classeur de suivi du service achats (option `suivi_service_achats` du projet, vérifiée avant toute analyse), en aller-retour : colonnes repérées par leur titre, couleurs lues dans la légende, référence en colonne masquée |
 | `frais`, `demande_document` | Frais d'une commande ; document de demande de devis (PDF par fpdf2, Excel par openpyxl) |
 | `obligatoires` | Champs obligatoires des composants, vérifiés à la création, à la modification et à l'import |
@@ -398,7 +399,7 @@ pour les copies de travail migrées (`JAL-n_<schéma>.db`), écrites dans un fic
 renommé sous un verrou par fichier et régénérables à volonté. `instantanes.rapprocher` accorde
 au démarrage, et après la restauration d'une sauvegarde, les fichiers et les jalons : un fichier
 sans prise enregistrée et à la même date que son jalon lui est rattaché, sinon il est mis de côté ;
-une ligne sans fichier est gardée et journalisée ; les copies de travail d'un autre schéma ou d'un
+une ligne sans fichier reprend le fichier de `anciennes/` qui porte sa prise enregistrée (`_remettre` ; le résultat du rapprochement la liste sous la clé `remis`), sinon elle est gardée et journalisée ; les copies de travail d'un autre schéma ou d'un
 instantané disparu sont effacées.
 
 `sauvegardes.build_archive()` construit l'archive d'un projet : copie cohérente de sa
