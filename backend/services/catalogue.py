@@ -237,7 +237,8 @@ def get_reprise(
         "id": identifiant,
         "equipe": _equipe(conn_comptes, source),
         "composant": repris,
-        "attributs": {code: v for code, v in valeurs.items() if code in actifs},
+        # Un « sans objet » ne se reprend pas : il dépend du projet qui le pose.
+        "attributs": {c: v for c, v in attributs.pour_api(valeurs)[0].items() if c in actifs},
         "date_prix": _date_prix(emp.base, identifiant, origine["cree_le"]),
         "fiches": fiches,
     }

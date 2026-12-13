@@ -2,7 +2,7 @@
 // création et fiche dans un panneau latéral. Filtres, tri et fiche ouverte sont dans l'URL.
 
 import { api } from "../api.js";
-import { OPERATIONS, PREFIXE, attribut, attributsActifs, chargerAttributs, ecrireFiltre, formatAttribut, libelleFiltre, lireFiltre, optionsListe, titreAttribut } from "../attributs.js";
+import { OPERATIONS, PREFIXE, attribut, attributsActifs, chargerAttributs, ecrireFiltre, formatAttribut, libelleFiltre, lireFiltre, optionsListe, TEXTE_SANS_OBJET, titreAttribut } from "../attributs.js";
 import { editerCellule } from "../edition.js";
 import { formatMontant, formatNombre, libelle, situationBudget } from "../format.js";
 import { fermerPanneau } from "../panneau.js";
@@ -83,7 +83,7 @@ function colonnesAttributs() {
       titre: titreAttribut(a),
       tri: `${PREFIXE}${a.code}`,
       classe: a.type === "nombre" ? "nombre" : "",
-      rendu: (c) => formatAttribut(a, c.attributs?.[a.code]),
+      rendu: (c) => (c.sans_objet?.includes(a.code) ? el("span", { class: "texte-doux" }, TEXTE_SANS_OBJET) : formatAttribut(a, c.attributs?.[a.code])),
       aide: "Caractéristique : se modifie dans la fiche",
     }));
 }
@@ -268,7 +268,7 @@ function changerColonnes(cols) {
 
 // Saisie de la valeur selon le type et l'opération choisis.
 function champsValeur(a, operation) {
-  if (operation === "vide" || operation === "renseigne") return [];
+  if (operation === "vide" || operation === "renseigne" || operation === "sans_objet") return [];
   if (operation === "entre") {
     return [
       el("input", { class: "filtre filtre--court", type: "text", name: "min", placeholder: "min", "aria-label": "Minimum" }),

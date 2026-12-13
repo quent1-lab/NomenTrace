@@ -209,7 +209,9 @@ OUTILS: tuple[Outil, ...] = (
     ),
     Outil(
         "set_attributs_composant",
-        "Remplace les valeurs d'attributs d'un composant.",
+        "Enregistre des valeurs d'attributs d'un composant : {code: valeur}, null efface,"
+        ' {"sans_objet": true} quand l\'attribut ne concerne pas ce composant. Un nombre peut'
+        " porter son unité (« 0,35 kg » dans un attribut en g).",
         "PUT",
         "/api/composants/{identifiant}/attributs",
     ),

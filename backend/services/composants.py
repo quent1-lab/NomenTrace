@@ -216,7 +216,7 @@ def list_composants(conn: sqlite3.Connection, filtres: FiltresComposants) -> lis
     createurs = createurs_par_composant(conn)
     for ligne in lignes:
         ligne.pop("_tri", None)
-        ligne["attributs"] = valeurs.get(ligne["id"], {})
+        ligne["attributs"], ligne["sans_objet"] = attributs.pour_api(valeurs.get(ligne["id"], {}))
         ligne["vise"] = ligne["id"] in vises
         ligne["cree_par"] = createurs.get(ligne["id"])
     return lignes
@@ -261,6 +261,7 @@ def get_fiche(conn: sqlite3.Connection, identifiant: str) -> dict:
         ligne = db.fetch_one(conn, "SELECT emplacement FROM composant WHERE id = ?", cle)
         composant = {**composant, "emplacement": ligne["emplacement"] if ligne else None}
     valeurs = attributs.get_valeurs(conn, identifiant)
+    valeurs_api, sans_objet = attributs.pour_api(valeurs)
     if composant.get("archive"):
         composant = {**composant, **journal.get_archivage(conn, "composant", identifiant)}
     return {
@@ -275,7 +276,8 @@ def get_fiche(conn: sqlite3.Connection, identifiant: str) -> dict:
                 conn, "SELECT id FROM composant WHERE remplace_par = ? ORDER BY id", cle
             )
         ],
-        "attributs": valeurs,
+        "attributs": valeurs_api,
+        "sans_objet": sans_objet,
         "dernier_achat": prix_achat.dernier_achat(conn, composant),
         "visa": visas.get_visa(conn, identifiant),
         "affectations": db.fetch_all(conn, affectations_sql, cle),
@@ -554,7 +556,7 @@ def patch_attributs(conn: sqlite3.Connection, identifiant: str, valeurs: dict[st
                 "UPDATE composant SET modifie_le = ? WHERE id = ?",
                 (datetime.now().isoformat(timespec="seconds"), identifiant),
             )
-    return attributs.get_valeurs(conn, identifiant)
+    return attributs.pour_api(attributs.get_valeurs(conn, identifiant))[0]
 
 
 def archive_composant(conn: sqlite3.Connection, identifiant: str) -> None:

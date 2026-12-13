@@ -222,6 +222,9 @@ def _attribut(champ: str, valeur: Any, texte: str, ctx: Contexte) -> tuple[Any, 
     """Valeur d'un attribut dans sa forme stockée : nombre, code de liste, '1' ou '0', texte."""
     attribut = ctx.attributs[champ.removeprefix(attributs.PREFIXE_CHAMP)]
     nom = attribut["libelle"]
+    # La cellule exacte « sans objet », quel que soit le type, comme l'écrit l'export.
+    if _cle(texte) == attributs.TEXTE_SANS_OBJET:
+        return dict(attributs.SANS_OBJET), None
     if attribut["type"] == "nombre":
         try:
             nombre = attributs.lire_nombre(

@@ -11,8 +11,12 @@ from typing import Any
 from backend.erreurs import ErreurMetier
 from backend.services import attributs
 
-OPERATIONS: frozenset[str] = frozenset({"egal", "vide", "renseigne", "entre"})
-SOUS_REQUETE: str = "SELECT composant_id FROM composant_attribut WHERE attribut_code = ?"
+OPERATIONS: frozenset[str] = frozenset({"egal", "vide", "renseigne", "entre", "sans_objet"})
+# « vide » = aucune ligne (à remplir) ; « renseigne » = une valeur ; « sans_objet » à part.
+SOUS_REQUETE: str = (
+    "SELECT composant_id FROM composant_attribut WHERE attribut_code = ? AND sans_objet = 0"
+)
+TOUTES_LIGNES: str = "SELECT composant_id FROM composant_attribut WHERE attribut_code = ?"
 # Expression de tri selon le type : une liste se trie dans l'ordre de ses valeurs.
 EXPRESSIONS_TRI: dict[str, str] = {
     "nombre": "ca.valeur_nombre",
@@ -44,7 +48,8 @@ def _clause_egal(attribut: dict, valeur: str) -> tuple[str, list[Any]]:
 
 
 def _clause(conn: sqlite3.Connection, filtre: str) -> tuple[str, list[Any]]:
-    """« code:vide », « code:renseigne », « code:egal:valeur », « code:entre:min:max »."""
+    """« code:vide », « code:renseigne », « code:sans_objet », « code:egal:valeur »,
+    « code:entre:min:max »."""
     morceaux = filtre.split(":", 2)
     if len(morceaux) < 2 or morceaux[1] not in OPERATIONS:
         raise ErreurMetier(f"Filtre d'attribut illisible : « {filtre} ».")
@@ -53,7 +58,9 @@ def _clause(conn: sqlite3.Connection, filtre: str) -> tuple[str, list[Any]]:
     attribut = attributs.get_attribut(conn, code)
     reste = morceaux[2] if len(morceaux) > 2 else ""
     if operation == "vide":
-        return f"id NOT IN ({SOUS_REQUETE})", [code]
+        return f"id NOT IN ({TOUTES_LIGNES})", [code]
+    if operation == "sans_objet":
+        return f"id IN ({TOUTES_LIGNES} AND sans_objet = 1)", [code]
     if operation == "renseigne":
         return f"id IN ({SOUS_REQUETE})", [code]
     if operation == "egal":

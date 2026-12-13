@@ -104,6 +104,7 @@ async function rendreCalcul() {
     etat.avance.ponderer ? `${formatNombre(c.nb_pieces)} pièce(s), selon la ${quantite}` : "chacun compté une fois",
   ];
   if (c.nb_non_renseignes) detail.push(`${formatNombre(c.nb_non_renseignes)} composant(s) sans valeur, non compté(s)`);
+  if (c.nb_sans_objet) detail.push(`${formatNombre(c.nb_sans_objet)} composant(s) sans objet`);
   zone.replaceChildren(
     bascule,
     el(
@@ -127,12 +128,13 @@ async function rendreRepartition() {
   const filtres = filtresApi();
   const donnees = await api.getRepartitionAttribut(etat.attribut.code, filtres);
   const a = etat.attribut;
-  const total = donnees.valeurs.reduce((s, v) => s + v.nb_composants, 0) + donnees.non_renseigne.nb_composants;
+  const total = donnees.valeurs.reduce((s, v) => s + v.nb_composants, 0) + donnees.non_renseigne.nb_composants + donnees.sans_objet.nb_composants;
   const lignes = donnees.valeurs.map((v) =>
     ligne(formatAttribut(a, v.valeur), v, total, lienComposants(ecrireFiltre({ code: a.code, operation: "egal", valeur: valeurFiltre(v.valeur) }))),
   );
   lignes.push(ligne(el("em", {}, "Non renseigné"), donnees.non_renseigne, total, lienComposants(ecrireFiltre({ code: a.code, operation: "vide" }))));
-  const somme = (cle) => donnees.valeurs.reduce((s, v) => s + v[cle], 0) + donnees.non_renseigne[cle];
+  if (donnees.sans_objet.nb_composants) lignes.push(ligne(el("em", {}, "Sans objet"), donnees.sans_objet, total, lienComposants(ecrireFiltre({ code: a.code, operation: "sans_objet" }))));
+  const somme = (cle) => donnees.valeurs.reduce((s, v) => s + v[cle], 0) + donnees.non_renseigne[cle] + donnees.sans_objet[cle];
   const distinctes =
     a.type === "nombre" && donnees.valeurs.length
       ? el("p", {}, el("strong", {}, `${donnees.valeurs.length} valeur(s) distincte(s) : `), donnees.valeurs.map((v) => formatAttribut(a, v.valeur)).join(" · "))

@@ -6211,3 +6211,24 @@ body.mode-instantane {
     border-radius: 12px 12px 0 0;
   }
 }
+
+/* Champ d'attribut avec son bouton « Sans objet » (DON-05). */
+.champ-attribut {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-2);
+  max-width: 100%;
+}
+
+.champ-attribut .champ {
+  min-width: 0;
+}
+
+.champ--sans-objet {
+  background: var(--couleur-neutre-fond);
+  font-style: italic;
+}
+
+.champ-attribut__so {
+  white-space: nowrap;
+}

@@ -151,10 +151,20 @@ class Visas(Modele):
     composants: list[str] = Field(min_length=1)
 
 
+class SansObjet(Modele):
+    """Attribut sans objet pour ce composant : {"sans_objet": true} à la place d'une valeur."""
+
+    sans_objet: Literal[True]
+
+
+# Valeur d'une caractéristique : nombre, texte, booléen, sans objet ; null efface.
+type ValeurAttribut = str | float | bool | SansObjet | None
+
+
 class ValeursAttributs(Modele):
     """Caractéristiques d'un composant : {code: valeur} ; null efface la valeur."""
 
-    valeurs: dict[str, str | float | bool | None]
+    valeurs: dict[str, ValeurAttribut]
 
 
 class Reclassement(Modele):
@@ -302,7 +312,7 @@ class ComposantCreation(Modele):
     origine_exigence: str | None = None
     note_technique: str | None = None
     # Caractéristiques saisies dès la création : {code: valeur}, comme ValeursAttributs.
-    attributs: dict[str, str | float | bool | None] = {}
+    attributs: dict[str, ValeurAttribut] = {}
     reprise: RepriseCatalogue | None = None
 
 
@@ -327,7 +337,7 @@ class ComposantModif(Modele):
     origine_exigence: str | None = None
     note_technique: str | None = None
     # Caractéristiques modifiées en même temps que les champs : {code: valeur}, null efface.
-    attributs: dict[str, str | float | bool | None] | None = None
+    attributs: dict[str, ValeurAttribut] | None = None
     # Date de modification lue avant l'édition : si elle a changé depuis, la modification
     # est refusée plutôt que d'écraser celle d'un autre.
     modifie_le: str | None = None
@@ -350,7 +360,7 @@ class ChampsLot(Modele):
 class ModificationLot(Modele):
     ids: list[str] = Field(min_length=1, max_length=5000)
     modifications: ChampsLot = Field(default_factory=ChampsLot)
-    attributs: dict[str, str | float | bool | None] = Field(default_factory=dict)
+    attributs: dict[str, ValeurAttribut] = Field(default_factory=dict)
     simuler: bool = True
 
 

@@ -28,6 +28,27 @@ CHAMPS_VALEUR: tuple[str, ...] = ("libelle", "ordre", "actif")
 PREFIXE_CHAMP: str = "attr:"
 
 
+# Marqueur « sans objet » : l'attribut ne concerne pas ce composant. C'est {"sans_objet": true}
+# et non un texte, pour qu'un attribut texte puisse valoir « sans objet » et que le marqueur
+# survive au JSON (analyse d'import stockée, API, outils IA). Il s'écrit « sans objet » dans un
+# export, une cellule ou le journal.
+SANS_OBJET: dict[str, bool] = {"sans_objet": True}
+TEXTE_SANS_OBJET: str = "sans objet"
+
+
+def est_sans_objet(valeur: Any) -> bool:
+    """{"sans_objet": true}, en dictionnaire ou en modèle Pydantic."""
+    if isinstance(valeur, dict):
+        return valeur.get("sans_objet") is True
+    return getattr(valeur, "sans_objet", None) is True
+
+
+def pour_api(valeurs: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Valeurs d'un composant pour l'API : les valeurs seules, puis les codes sans objet."""
+    sans_objet = [code for code, v in valeurs.items() if est_sans_objet(v)]
+    return {c: v for c, v in valeurs.items() if c not in sans_objet}, sans_objet
+
+
 def code_depuis_libelle(libelle: str) -> str:
     """Code figé d'un attribut : minuscules sans accents, mots reliés par « _ »."""
     decompose = unicodedata.normalize("NFKD", libelle.strip().lower())
@@ -254,16 +275,22 @@ def get_valeurs(conn: sqlite3.Connection, composant_id: str) -> dict[str, Any]:
 def valeurs_par_composant(
     conn: sqlite3.Connection, ids: list[str] | None = None
 ) -> dict[str, dict[str, Any]]:
-    """Valeurs de tous les composants (ou de ceux listés), indexées par composant puis code."""
+    """Valeurs de tous les composants (ou de ceux listés), indexées par composant puis code.
+
+    Un attribut sans objet vaut SANS_OBJET.
+    """
     lignes = db.fetch_all(conn, "SELECT * FROM composant_attribut")
     voulus = set(ids) if ids is not None else None
     resultat: dict[str, dict[str, Any]] = {}
     for ligne in lignes:
         if voulus is not None and ligne["composant_id"] not in voulus:
             continue
-        valeur = (
-            ligne["valeur_nombre"] if ligne["valeur_nombre"] is not None else ligne["valeur_texte"]
-        )
+        if ligne.get("sans_objet"):
+            valeur = dict(SANS_OBJET)
+        elif ligne["valeur_nombre"] is not None:
+            valeur = ligne["valeur_nombre"]
+        else:
+            valeur = ligne["valeur_texte"]
         resultat.setdefault(ligne["composant_id"], {})[ligne["attribut_code"]] = valeur
     return resultat
 
@@ -296,24 +323,35 @@ def set_valeurs(
         else:
             if not attribut["actif"]:
                 raise ErreurMetier(f"L'attribut « {attribut['libelle']} » est désactivé.")
-            texte, nombre = normalize(attribut, brut, actuelle)
-            nouvelle = nombre if nombre is not None else texte
-            if actuelle is not None and not journal.differe(actuelle, nouvelle):
-                continue
+            sans_objet = est_sans_objet(brut)
+            if sans_objet:
+                texte, nombre, nouvelle = None, None, dict(SANS_OBJET)
+                if est_sans_objet(actuelle):
+                    continue
+            else:
+                texte, nombre = normalize(attribut, brut, actuelle)
+                nouvelle = nombre if nombre is not None else texte
+                if (
+                    actuelle is not None
+                    and not est_sans_objet(actuelle)
+                    and not journal.differe(actuelle, nouvelle)
+                ):
+                    continue
             conn.execute(
                 "INSERT INTO composant_attribut (composant_id, attribut_code, valeur_texte,"
-                " valeur_nombre) VALUES (?, ?, ?, ?) ON CONFLICT (composant_id, attribut_code)"
+                " valeur_nombre, sans_objet) VALUES (?, ?, ?, ?, ?)"
+                " ON CONFLICT (composant_id, attribut_code)"
                 " DO UPDATE SET valeur_texte = excluded.valeur_texte,"
-                " valeur_nombre = excluded.valeur_nombre",
-                (composant_id, code, texte, nombre),
+                " valeur_nombre = excluded.valeur_nombre, sans_objet = excluded.sans_objet",
+                (composant_id, code, texte, nombre, int(sans_objet)),
             )
         journal.write_journal(
             conn,
             "composant_attribut",
             f"{composant_id}:{code}",
             code,
-            actuelle,
-            nouvelle,
+            TEXTE_SANS_OBJET if est_sans_objet(actuelle) else actuelle,
+            TEXTE_SANS_OBJET if est_sans_objet(nouvelle) else nouvelle,
             origine,
             lot_id,
         )
@@ -333,6 +371,8 @@ def affichage(attribut: dict, valeur: Any, libelles: dict[tuple[str, str], str])
     """Valeur lisible pour un export : libellé de liste, Oui/Non, nombre tel quel."""
     if valeur is None:
         return None
+    if est_sans_objet(valeur):
+        return TEXTE_SANS_OBJET
     if attribut["type"] == "liste":
         return libelles.get((attribut["code"], valeur), valeur)
     if attribut["type"] == "booleen":

@@ -44,9 +44,27 @@ function nombreCourt(valeur) {
   return formatNombre(valeur, decimales);
 }
 
+// « Sans objet » : l'attribut ne concerne pas ce composant (une plaque n'a pas de puissance).
+// Toujours cet objet, jamais un texte : un attribut texte peut valoir « sans objet ».
+export const SANS_OBJET = Object.freeze({ sans_objet: true });
+export const TEXTE_SANS_OBJET = "sans objet";
+
+export function estSansObjet(valeur) {
+  return valeur !== null && typeof valeur === "object" && valeur.sans_objet === true;
+}
+
+// Valeurs d'un composant reçu de l'API ({attributs, sans_objet}) en une seule table.
+export function valeursComposant(composant) {
+  const valeurs = { ...(composant.attributs ?? {}) };
+  for (const code of composant.sans_objet ?? []) valeurs[code] = SANS_OBJET;
+  return valeurs;
+}
+
 // Valeur lisible : nombre avec son unité, libellé de liste, Oui / Non.
 export function formatAttribut(a, valeur) {
   if (valeur === null || valeur === undefined) return "";
+  if (estSansObjet(valeur)) return TEXTE_SANS_OBJET;
+  if (a.type === "nombre" && typeof valeur !== "number") return String(valeur);
   if (a.type === "nombre") return formatMesure(valeur, a.unite) ?? (a.unite ? `${nombreCourt(valeur)} ${a.unite}` : nombreCourt(valeur));
   if (a.type === "booleen") return valeur === "1" ? "Oui" : "Non";
   if (a.type === "liste") return a.valeurs.find((v) => v.code === valeur)?.libelle ?? valeur;
@@ -61,10 +79,42 @@ export function optionsListe(a, valeurCourante = null, { inclureInactives = fals
 }
 
 /**
- * Champ de saisie d'un attribut ; renvoie { element, lire } où lire() donne
- * { valeur } (null = vide) ou { erreur }.
+ * Champ de saisie d'un attribut, avec son bouton « Sans objet » ; renvoie { element, lire }
+ * où lire() donne { valeur } (null = vide, SANS_OBJET) ou { erreur }. Taper « - » met aussi
+ * l'attribut sans objet.
  */
 export function champAttribut(a, valeur) {
+  let sansObjet = estSansObjet(valeur);
+  const base = champBrut(a, sansObjet ? null : valeur);
+  const champ = base.element;
+  const bouton = el("button", { type: "button", class: "bouton-lien texte-petit champ-attribut__so" });
+  const majEtat = () => {
+    champ.disabled = sansObjet;
+    champ.classList.toggle("champ--sans-objet", sansObjet);
+    if (champ.tagName === "INPUT") champ.placeholder = sansObjet ? TEXTE_SANS_OBJET : a.unite ?? "";
+    bouton.textContent = sansObjet ? "Rétablir" : "Sans objet";
+    bouton.title = sansObjet ? "Rendre cet attribut à saisir" : "Cet attribut ne concerne pas ce composant";
+  };
+  bouton.addEventListener("click", () => {
+    sansObjet = !sansObjet;
+    if (sansObjet) champ.value = "";
+    majEtat();
+  });
+  champ.addEventListener("change", () => {
+    if (champ.tagName === "INPUT" && champ.value.trim() === "-") {
+      champ.value = "";
+      sansObjet = true;
+      majEtat();
+    }
+  });
+  majEtat();
+  return {
+    element: el("span", { class: "champ-attribut" }, champ, bouton),
+    lire: () => (sansObjet ? { valeur: SANS_OBJET } : base.lire()),
+  };
+}
+
+function champBrut(a, valeur) {
   if (a.type === "liste" || a.type === "booleen") {
     const options = a.type === "booleen" ? [["1", "Oui"], ["0", "Non"]] : optionsListe(a, valeur);
     const select = el("select", { class: "champ", name: `${PREFIXE}${a.code}` }, el("option", { value: "" }, "—"));
@@ -97,6 +147,7 @@ export const OPERATIONS = {
   entre: "entre",
   renseigne: "est renseigné",
   vide: "est vide",
+  sans_objet: "est sans objet",
 };
 
 export function lireFiltre(texte) {
@@ -120,6 +171,7 @@ export function libelleFiltre(filtre) {
   const a = attribut(filtre.code);
   if (!a) return filtre.code;
   if (filtre.operation === "vide") return `${a.libelle} non renseigné`;
+  if (filtre.operation === "sans_objet") return `${a.libelle} sans objet`;
   if (filtre.operation === "renseigne") return `${a.libelle} renseigné`;
   if (filtre.operation === "entre") {
     const unite = a.unite ? ` ${a.unite}` : "";

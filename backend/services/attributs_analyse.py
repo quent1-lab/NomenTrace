@@ -19,7 +19,7 @@ def get_repartition(
     attribut = attributs.get_attribut(conn, code)
     lignes = db.fetch_all(
         conn,
-        "SELECT valeur_texte, valeur_nombre,"
+        "SELECT valeur_texte, valeur_nombre, sans_objet,"
         " COUNT(*) AS nb_composants,"
         " TOTAL(qte_besoin) AS nb_pieces,"
         " TOTAL(total_ht) AS cout_ht"
@@ -29,7 +29,7 @@ def get_repartition(
         " AND (? IS NULL OR mode_appro = ?)"
         " AND (? IS NULL OR composant_id IN"
         "      (SELECT composant_id FROM affectation WHERE ensemble_code = ?))"
-        " GROUP BY valeur_texte, valeur_nombre",
+        " GROUP BY valeur_texte, valeur_nombre, sans_objet",
         (
             code,
             filtres.get("bloc"),
@@ -42,7 +42,7 @@ def get_repartition(
     )
     ordre_liste = {v["code"]: v["ordre"] for v in attribut["valeurs"]}
     libelles = {v["code"]: v["libelle"] for v in attribut["valeurs"]}
-    valeurs, non_renseigne = [], None
+    valeurs, non_renseigne, sans_objet = [], None, None
     for ligne in lignes:
         valeur = (
             ligne["valeur_nombre"] if ligne["valeur_nombre"] is not None else ligne["valeur_texte"]
@@ -52,6 +52,9 @@ def get_repartition(
             "nb_pieces": int(ligne["nb_pieces"]),
             "cout_ht": ligne["cout_ht"],
         }
+        if ligne["sans_objet"]:
+            sans_objet = chiffres
+            continue
         if valeur is None:
             non_renseigne = chiffres
             continue
@@ -66,7 +69,12 @@ def get_repartition(
     else:
         valeurs.sort(key=lambda v: str(v["libelle"]).lower())
     vide = {"nb_composants": 0, "nb_pieces": 0, "cout_ht": 0.0}
-    return {"attribut": attribut, "valeurs": valeurs, "non_renseigne": non_renseigne or vide}
+    return {
+        "attribut": attribut,
+        "valeurs": valeurs,
+        "non_renseigne": non_renseigne or vide,
+        "sans_objet": sans_objet or vide,
+    }
 
 
 def get_calcul(
@@ -76,7 +84,8 @@ def get_calcul(
 
     La pondération compte chaque composant autant de fois que de pièces : la quantité de
     besoin, ou la quantité affectée quand un ensemble est choisi. Les composants sans valeur
-    ne sont pas comptés ; une moyenne sans aucune valeur vaut NULL.
+    ne sont pas comptés ; une moyenne sans aucune valeur vaut NULL. Un composant pour qui
+    l'attribut est sans objet n'est compté nulle part, ni dans les sans valeur.
     """
     attribut = attributs.get_attribut(conn, code)
     if attribut["type"] != "nombre":
@@ -85,7 +94,8 @@ def get_calcul(
     resultat = db.fetch_one(
         conn,
         "SELECT COUNT(valeur_nombre) AS nb_renseignes,"
-        " COUNT(*) - COUNT(valeur_nombre) AS nb_non_renseignes,"
+        " COUNT(*) - COUNT(valeur_nombre) - COALESCE(SUM(sans_objet), 0) AS nb_non_renseignes,"
+        " COALESCE(SUM(sans_objet), 0) AS nb_sans_objet,"
         " TOTAL(CASE WHEN valeur_nombre IS NOT NULL THEN qte END) AS nb_pieces,"
         " SUM(valeur_nombre) AS somme,"
         " AVG(valeur_nombre) AS moyenne,"
@@ -93,7 +103,7 @@ def get_calcul(
         " SUM(valeur_nombre * qte)"
         "   / NULLIF(TOTAL(CASE WHEN valeur_nombre IS NOT NULL THEN qte END), 0)"
         "   AS moyenne_ponderee"
-        " FROM (SELECT v.valeur_nombre,"
+        " FROM (SELECT v.valeur_nombre, v.sans_objet,"
         "        CASE WHEN ? IS NULL THEN v.qte_besoin ELSE a.qte END AS qte"
         "       FROM v_attribut_composant v"
         "       LEFT JOIN affectation a"

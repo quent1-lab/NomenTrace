@@ -55,10 +55,19 @@ def _etat(conn: sqlite3.Connection, identifiant: str, champs: list[str]) -> dict
     }
 
 
+def _lisible(valeur: Any) -> Any:
+    return attributs.TEXTE_SANS_OBJET if attributs.est_sans_objet(valeur) else valeur
+
+
 def _ecarts(identifiant: str, avant: dict, apres: dict) -> list[dict]:
     champs = dict.fromkeys([*avant, *apres])
     return [
-        {"id": identifiant, "champ": champ, "avant": avant.get(champ), "apres": apres.get(champ)}
+        {
+            "id": identifiant,
+            "champ": champ,
+            "avant": _lisible(avant.get(champ)),
+            "apres": _lisible(apres.get(champ)),
+        }
         for champ in champs
         if avant.get(champ) != apres.get(champ)
     ]

@@ -138,7 +138,7 @@ def _delete_composant(conn: sqlite3.Connection, identifiant: str) -> None:
     )
     caracteristiques = db.fetch_all(
         conn,
-        "SELECT attribut_code, valeur_texte, valeur_nombre FROM composant_attribut"
+        "SELECT attribut_code, valeur_texte, valeur_nombre, sans_objet FROM composant_attribut"
         " WHERE composant_id = ?",
         (identifiant,),
     )

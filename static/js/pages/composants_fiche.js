@@ -5,7 +5,7 @@
 import { frise } from "../historique.js";
 import { api } from "../api.js";
 import { bandeauArchive } from "../archivage.js";
-import { champAttribut, chargerAttributs, formatAttribut, tousLesAttributs } from "../attributs.js";
+import { champAttribut, chargerAttributs, estSansObjet, formatAttribut, tousLesAttributs, valeursComposant } from "../attributs.js";
 import { sectionDocuments } from "../documents.js";
 import { formatDate, formatLots, formatMontant, formatNombre, formatPourcent, libelle, lireNombre } from "../format.js";
 import { champChoix, champNombre, champTexte, champZone, ligneChamp, lireFormulaire, suivreModifications } from "../formulaire.js";
@@ -318,7 +318,8 @@ function blocPrixFournisseur(c, statuts, dernier = null, options = {}) {
 
 function vueDetails(fiche) {
   const c = fiche.composant;
-  const renseignes = tousLesAttributs().filter((a) => fiche.attributs[a.code] !== undefined && fiche.attributs[a.code] !== null);
+  // Les puces ne montrent que les valeurs : un attribut sans objet se lit dans l'onglet détaillé.
+  const renseignes = tousLesAttributs().filter((a) => fiche.attributs[a.code] !== undefined && fiche.attributs[a.code] !== null && !estSansObjet(fiche.attributs[a.code]));
   return [
     el(
       "dl",
@@ -627,6 +628,7 @@ export async function ouvrirFiche(id, { ensembles, fournisseurs, surChangement, 
     let parametres;
     [fiche, documents, , parametres] = await Promise.all([api.getComposant(id), api.getDocumentsComposant(id), chargerAttributs(), api.getParametres()]);
     champsRequis = new Set((parametres.champs_obligatoires ?? "").split(",").filter(Boolean));
+    fiche.attributs = valeursComposant(fiche);
   } catch (erreur) {
     afficherErreur(erreur);
     surFermeture();

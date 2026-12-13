@@ -65,7 +65,8 @@ def reclasser_composant(conn: sqlite3.Connection, identifiant: str, bloc_cible: 
         # Les caractéristiques sont des données du composant : recopiées, comme les autres.
         conn.execute(
             "INSERT INTO composant_attribut (composant_id, attribut_code, valeur_texte,"
-            " valeur_nombre) SELECT ?, attribut_code, valeur_texte, valeur_nombre"
+            " valeur_nombre, sans_objet)"
+            " SELECT ?, attribut_code, valeur_texte, valeur_nombre, sans_objet"
             " FROM composant_attribut WHERE composant_id = ?",
             (nouveau, identifiant),
         )
