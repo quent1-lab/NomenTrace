@@ -77,7 +77,9 @@ OUTILS: tuple[Outil, ...] = (
     Outil(
         "list_composants",
         "Composants du projet, filtrables (bloc, ensemble, statuts,"
-        " fournisseur…), avec quantités, prix HT et avancement.",
+        " fournisseur…), avec quantités, prix HT, avancement et attributs. Filtre d'attribut"
+        " attr : « code:vide » (à remplir), « code:renseigne », « code:sans_objet »,"
+        " « code:egal:valeur », « code:entre:min:max ».",
         "GET",
         "/api/composants",
     ),
