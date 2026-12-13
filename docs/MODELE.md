@@ -63,7 +63,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `tache_dependance` | « Commence après » : la tâche ne commence qu'une fois la précédente finie. Le service refuse les cycles ; un déclencheur refuse un lien entre une tâche et sa propre sous-tâche. | `tache_id`, `precedente_id` |
 | `tache_piece` | Pièces attendues par une tâche : un composant (`composant_id`) ou un ensemble (`ensemble_code`), l'un ou l'autre. | `id` |
 | `periode` | Période nommée du projet, qui sert de zoom au planning : `nom`, `debut`, `fin`. | `id` (`PER-01`) |
-| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. Depuis la migration 042 il peut porter un instantané : `instantane` (0 ou 1, demandé), `instantane_le` (horodatage réel de la prise, vide tant qu'elle est seulement prévue), `instantane_schema` (version du schéma de la copie) et `instantane_synthese` (chiffres du jour de la prise, en JSON, pleine précision). Depuis la migration 043, `instantane_premier_le` garde l'horodatage de la toute première prise quand l'instantané a été refait, et reste vide sinon. | `id` (`JAL-001`) |
+| `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. Depuis la migration 042 il peut porter un instantané : `instantane` (0 ou 1, demandé), `instantane_le` (horodatage réel de la prise, vide tant qu'elle est seulement prévue), `instantane_schema` (version du schéma de la copie) et `instantane_synthese` (chiffres du jour de la prise, en JSON, pleine précision). Depuis la migration 043, `instantane_premier_le` garde l'horodatage de la toute première prise quand l'instantané a été refait, et reste vide sinon. Les deux tables `periode` et `jalon` portent depuis la migration 048 une colonne `dossier` (code du dossier d'origine, vide pour un élément du projet) : les éléments posés par le dossier y sont recopiés sous les codes `D-PER-01` et `D-JAL-001`. | `id` (`JAL-001`) |
 | `date_reference` | Une seule ligne (migration 041) : `jour`, vide dans la base d'un projet. Un instantané de jalon y inscrit sa date de prise, à laquelle ses calculs datés sont évalués. | `id` (1) |
 
 Composants, blocs, ensembles, commandes et fournisseurs portent une colonne `archive` qui
@@ -483,7 +483,7 @@ restauration de la base d'un projet ne touche pas aux comptes.
 | `projet` | Registre des projets servis : `code` (minuscules, chiffres et tirets, 40 au plus), `dossier` (vide : hors dossier), `nom_equipe`, `mcp_acces` (`ferme` par défaut, `admin` ou `membres` : qui peut brancher un assistant IA), `cree_le`, `archive`. Chaque projet inscrit a sa base `data/projets/<code>/nomentrace.db` et son dossier `echange/projets/<code>/`. | `code` |
 | `jeton_api` | Jeton personnel d'un compte pour un seul projet, pour l'accès d'un assistant IA : `utilisateur_id`, `projet`, `nom` (celui de l'ordinateur, par exemple), `empreinte` SHA-256 du jeton (le jeton en clair n'est jamais gardé), `cree_le`, `dernier_usage`, `revoque_le`. Supprimé avec son compte. | `id` |
 | `organisme` | Organisme : `code` d'adresse (`/o/<code>/`), `nom`, `saisie_budget`, `fournisseurs_libres` (0 : liste imposée, recopiée entière dans chaque projet ; 1 : chaque projet tient sa liste, puisée dans la base de l'organisme ; migration comptes 012), `archive`. | `code` |
-| `dossier` | Dossier d'un organisme : `code` d'adresse (`/d/<code>/`), `organisme`, `nom`, `nom_projet` (donné aux projets créés dans le dossier ; vide, chaque projet choisit le sien), `partage_composants` (0 ou 1, 0 par défaut : références proposées d'un projet à l'autre à la création d'un composant), `blocs_libres`, `listes_libres`, `attributs_libres`, `etablissement_libres` (la famille « Structure » ; 0 : famille imposée par le dossier, 1 : libre dans chaque projet ; migration comptes 011), `archive`. | `code` |
+| `dossier` | Dossier d'un organisme : `code` d'adresse (`/d/<code>/`), `organisme`, `nom`, `nom_projet` (donné aux projets créés dans le dossier ; vide, chaque projet choisit le sien), `partage_composants` (0 ou 1, 0 par défaut : références proposées d'un projet à l'autre à la création d'un composant), `blocs_libres`, `listes_libres`, `attributs_libres`, `etablissement_libres` (la famille « Structure » ; 0 : famille imposée par le dossier, 1 : libre dans chaque projet ; migration comptes 011), `compteur_periode` et `compteur_jalon` (dernier numéro donné à une période `D-PER-n` et à un jalon `D-JAL-n` du dossier, jamais décrémenté ; migration comptes 014), `archive`. | `code` |
 | `acces_organisme` | Profil d'un compte dans un organisme : `gestion`, `lecture` ou `achats_stock`. | `utilisateur_id`, `organisme` |
 | `acces_dossier` | Rôle d'un compte dans un dossier : `responsable_achats`. | `utilisateur_id`, `dossier` |
 
@@ -589,6 +589,26 @@ Les identifiants sont stables et propres à chaque table : `POL-001`, `LOT-001`,
 `PER-01`, `JAL-001`, `MEM-001`, le suivant étant le plus grand numéro de la table plus un.
 Une copie du planning les garde tels quels. Un pôle peut reprendre un bloc (`code_bloc`),
 mais le planning ne dépend pas du découpage en blocs.
+
+**Cadre posé par le dossier.** Un dossier peut poser des périodes et des jalons communs à ses
+projets (migration 048 du projet, migration 014 de la base commune). Ils sont saisis dans la
+référence `ref-<dossier>`, sous les codes `D-PER-n` (deux chiffres au moins) et `D-JAL-n` (trois),
+puis recopiés tels quels dans chaque projet du dossier, avec leur code. La colonne `dossier` de
+`periode` et de `jalon` porte le code du dossier d'origine et reste vide pour un élément du
+projet. Le numéro suivant est le plus grand entre `dossier.compteur_periode` ou `compteur_jalon`
+(base commune) et les numéros présents dans la référence, plus un : restaurer la référence ne
+fait donc jamais redonner un code déjà recopié. Les déclencheurs `impose_periode_insertion`,
+`impose_periode_modification`, `impose_periode_suppression` et leurs équivalents
+`impose_jalon_*` refusent d'écrire une ligne dont `dossier` est celui où le projet est rangé,
+quand le verrou de `reglages_imposes` est posé hors synchronisation. Pour un jalon, ils laissent
+écrivables les colonnes de l'instantané (`instantane_le` et suivantes), que le projet remplit en
+le prenant ; le rattachement à un pôle (`pole_id`) reste verrouillé. Un projet sorti du dossier garde ces lignes, sans
+verrou. La synchronisation recopie nom, dates, case `instantane` et `archive` ; une ligne retirée
+de la référence est archivée dans les projets, jamais supprimée, puisqu'un jalon peut porter un
+instantané. Un jalon dont l'instantané est pris dans un projet y garde sa date et sa case. Un
+jalon déjà passé arrive sans instantané prévu. Si le projet porte déjà le même code pour un
+élément venu d'un autre dossier ou pour un élément à lui, la synchronisation est refusée et rien
+n'est recopié. L'empreinte des réglages imposés n'inclut le planning que si le dossier en pose.
 
 **Ce que calculent les vues.** Elles ne lisent pas la date du jour et ne font aucun arrondi.
 

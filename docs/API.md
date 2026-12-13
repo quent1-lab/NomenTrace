@@ -123,6 +123,8 @@ code de la référence et l'état à jour de chaque projet. `GET /api/session` d
 une référence (`reference`, `type_reference` : `dossier` ou `organisme`) ou un projet rangé
 (`imposes`), avec le nom du dossier ou de l'organisme. Dans un projet rangé dont le dossier ne donne pas de nom, le nom du projet reste modifiable par `PATCH /api/parametres`.
 
+Le planning n'y ouvre que sa lecture (`GET /api/planning`), les périodes, les jalons et les archives : `POST` et `PATCH` sur `periodes` et `jalons`, `archiver`, `desarchiver` et, pour un jalon, `instantane` et `instantane/annuler`. Toute autre route du planning (tâches, pôles, lots, membres, comparaison, `instantane/refaire`) répond 403 ou 404 selon le cas. Les éléments créés prennent les codes `D-PER-n` et `D-JAL-n`. Un jalon du dossier ne se rattache pas à un pôle (`pole_id` refusé). Sur la référence, `instantane` coche seulement la case : chaque projet prendra l'instantané à la date du jalon, et la demande est refusée pour une date qui n'est pas après aujourd'hui ; `instantane/annuler` est refusé une fois la date arrivée. Changer la date d'un jalon dont l'instantané est pris dans au moins un projet répond 409 avec la liste des projets (un projet hors ligne compte comme l'ayant pris). Dans un projet rangé, modifier, archiver ou désarchiver une période ou un jalon posé par le dossier répond 409.
+
 La liste des fournisseurs d'un organisme se règle par les routes `/api/fournisseurs` et la
 suppression `/api/nettoyage/entites/fournisseur/{nom}`, sous l'adresse de sa référence
 `/p/org-<organisme>/` ; les listes s'y lisent, le reste répond 404. Les profils « gestion »
@@ -286,7 +288,7 @@ dans [MODELE.md](MODELE.md#planning). Rien ne se supprime : un élément s'archi
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
-| GET | `/api/planning` | Tout le planning non archivé, en arbre (pôles, lots, tâches, sous-tâches) avec dates, avancement pondéré, retard, conflit « commence trop tôt », pièces attendues, puis périodes, jalons, membres et réceptions prévues. `jour=AAAA-MM-JJ` recalcule à une autre date. `moi` donne le membre du compte appelant. Hors mode local, les comptes du projet sont d'abord synchronisés en membres |
+| GET | `/api/planning` | Tout le planning non archivé, en arbre (pôles, lots, tâches, sous-tâches) avec dates, avancement pondéré, retard, conflit « commence trop tôt », pièces attendues, puis périodes, jalons, membres et réceptions prévues. `jour=AAAA-MM-JJ` recalcule à une autre date. `moi` donne le membre du compte appelant. Hors mode local, les comptes du projet sont d'abord synchronisés en membres. Chaque période et chaque jalon porte `du_dossier` (posé par le dossier du projet) et `doublon_dossier` (élément du projet de même nom qu'un élément du dossier) ; `dossier_planning` donne le code du dossier dont le projet reçoit le cadre, vide sinon |
 | GET | `/api/planning/archives` | Éléments archivés du planning, en lecture, tout rôle : `membres`, `poles`, `lots`, `taches`, `periodes`, `jalons`, chacun une liste de `id`, `nom`, `parent` (pôle d'un lot, lot ou tâche mère d'une tâche) et, selon la sorte, les dates (`debut`, `fin`, `date`, `instantane_le`). Sert au bouton « Désarchiver » de l'écran |
 | POST | `/api/planning/taches` | Crée une tâche dans un lot (`lot_id`) ou une sous-tâche (`parent_id`), avec responsable, intervenants, tâches précédentes et pièces attendues ; permission planning |
 | GET | `/api/planning/taches/{id}` | Une tâche telle que saisie, avec ses listes |

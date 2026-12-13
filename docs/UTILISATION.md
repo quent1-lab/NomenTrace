@@ -836,6 +836,8 @@ crée une dans un lot, ou une sous-tâche depuis la fiche de sa tâche mère. Un
 ne s'archive que vide. Il n'y a pas de suppression dans le planning : tout s'archive, et un
 élément archivé se remet en service depuis la section « Archivés » du panneau « Organiser le planning » : elle liste les pôles, lots, tâches, périodes, jalons et membres archivés, avec leur parent et leurs dates, et un bouton « Désarchiver » par ligne. Un lot ou une tâche ne revient que si son pôle ou sa tâche mère est en service. Un jalon dont l'instantané est pris ne se désarchive que par un administrateur du projet.
 
+Quand le projet est rangé dans un dossier, le panneau « Organiser » ouvre ses périodes par un groupe « Posées par le dossier », sur fond gris et marqué d'un cadenas, au-dessus du groupe « Du projet ». Les périodes du groupe du dossier se lisent mais ne se modifient ni ne s'archivent ici : elles se règlent dans les paramètres communs du dossier (voir plus bas). Le projet ajoute librement les siennes. Les jalons du dossier portent la mention « Dossier » avec un cadenas dans la liste, et la colonne « Origine » les distingue de ceux du projet ; un jalon du dossier est toujours rattaché au projet, jamais à un pôle. Si une période ou un jalon du projet porte le même nom qu'un élément du dossier, la page le signale (« Même nom qu'un jalon du dossier. Si c'est le même, archivez le vôtre. ») et ne fusionne rien : l'administrateur du projet archive le sien. Un élément que le dossier archive n'est pas listé dans les archives du projet.
+
 ### Les liens avec le reste
 
 Un bloc cité par un pôle et un ensemble cité par une tâche ne
@@ -877,6 +879,8 @@ personne n'ait rien à faire. Sur la fiche d'un jalon sans instantané, l'admini
 demander après coup (« Prendre un instantané maintenant » ou « du projet à cette date »), et
 annuler un instantané prévu tant qu'il n'est pas pris. Une fois pris, il ne s'annule plus, et
 la date du jalon ne se change plus : le serveur refuse la modification.
+
+Un jalon posé par le dossier ne se crée ni ne se modifie ici, et son menu n'offre pas « Archiver le jalon ». Si le dossier a coché l'instantané, le projet le prend le jour de la date, comme pour un jalon ordinaire, sans que personne n'ait à le demander, et l'administrateur peut ensuite le refaire. Le dossier ne coche l'instantané que pour une date après aujourd'hui. Un projet entré dans le dossier après la date d'un jalon reçoit ce jalon sans prise automatique, et sa fiche dit « Pas d'instantané prévu dans ce projet à ce jalon ».
 
 ### La fiche d'un jalon
 
@@ -1143,6 +1147,8 @@ le dernier montant. Restent propres à chaque projet : le budget cible et
 le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles et le préfixe
 des identifiants, choisi à la création. Les fournisseurs viennent de l'organisme (voir plus
 bas).
+
+Le dossier peut aussi poser un cadre de planning commun à ses projets : des périodes et des jalons, par exemple une « Fin du projet » ou une revue annuelle. La gestion de l'organisme les saisit dans l'onglet « Planning » des paramètres communs, qui reprend les deux listes du planning d'un projet. Chaque élément reçoit un code propre au dossier, `D-PER-01` pour une période et `D-JAL-001` pour un jalon, identique dans tous les projets ; un code déjà donné n'est jamais redonné, même si l'élément est archivé. Une création ou une modification est recopiée aussitôt dans chaque projet du dossier, où l'élément ne se règle plus (voir « Organiser » plus haut). Archiver un élément le retire des projets sans rien y supprimer. Pour un jalon, la case « Prendre un instantané de chaque projet à cette date » ne se coche que pour une date à venir, et le tableau affiche « Prévu le JJ/MM/AAAA » puis « Pris le JJ/MM/AAAA » une fois la date passée, sans compter les projets. Tant qu'un projet a pris l'instantané d'un jalon, la date de ce jalon ne change plus : le serveur refuse, nomme les projets concernés (un projet hors ligne compte comme l'ayant pris, faute de pouvoir le vérifier) et propose de créer un autre jalon. Un projet qui quitte le dossier garde ses périodes et ses jalons, qui redeviennent modifiables.
 
 Sur la page du dossier, les panneaux « Dossier » et « Autonomie des projets » sont repliés
 par défaut pour que la page tienne à l'écran ; leur titre porte une ligne de résumé (l'enveloppe
