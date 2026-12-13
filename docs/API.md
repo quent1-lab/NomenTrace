@@ -206,11 +206,14 @@ Les lignes d'une commande commune portent `emplacement_connu`, lu dans le projet
 | POST | `/api/listes/{liste}` | Nouvelle valeur dans une liste |
 | PATCH, DELETE | `/api/listes/{liste}/{code}` | Renommer, désactiver, supprimer une valeur non système |
 | GET, POST | `/api/attributs` | Attributs de composant |
-| PATCH | `/api/attributs/{code}` | Libellé, unité, ordre, activation |
+| PATCH | `/api/attributs/{code}` | Libellé, unité, ordre, activation. Changer l'unité d'un nombre convertit les valeurs saisies ; refusé si l'autre unité n'est pas de la même famille et que des valeurs existent |
 | POST | `/api/attributs/{code}/valeurs` | Valeur d'un attribut de type liste |
 | PATCH | `/api/attributs/{code}/valeurs/{valeur}` | Libellé, ordre, activation d'une valeur |
-| GET | `/api/attributs/{code}/repartition` | Répartition des composants par valeur |
-| GET | `/api/attributs/{code}/calcul` | Somme et moyenne d'un attribut numérique |
+| GET | `/api/attributs/{code}/repartition` | Répartition des composants par valeur, avec `non_renseigne` et `sans_objet` (nombre de composants, de pièces, coût HT) |
+| GET | `/api/attributs/{code}/calcul` | Somme et moyenne d'un attribut numérique ; `nb_sans_objet` compte les composants sans objet, qui ne sont comptés ni dans la somme ni dans `nb_non_renseignes` |
+| GET | `/api/attributs/{code}/ensembles` | Somme d'un attribut de type nombre par ensemble non archivé, dans l'ordre de l'arbre, cumulée avec les sous-ensembles : `attribut`, `projet` (`somme`, `nb_pieces_sans_valeur`, `somme_hors_ensemble`, `nb_pieces_sans_valeur_hors_ensemble`) et `ensembles` (`code`, `nom`, `parent_code`, `niveau`, `somme`, `nb_pieces_sans_valeur`, `nb_pieces_sans_objet`, `nb_pieces`). 400 si l'attribut n'est pas de type nombre. Aucun arrondi |
+| GET | `/api/attributs/{code}/blocs` | Même lecture par bloc non archivé : `projet` et `blocs` (`code`, `nom`, `somme`, `nb_pieces_sans_valeur`, `nb_pieces`) |
+| POST | `/api/attributs/exemples` | Crée ceux des attributs Masse (g), Puissance (W) et Tension nominale (V) qui manquent, un libellé déjà présent sous un autre code comptant comme présent ; réponse 201, `{crees: [codes]}`. Même permission que la création d'un attribut |
 
 ## Composants
 
@@ -229,7 +232,7 @@ Les lignes d'une commande commune portent `emplacement_connu`, lu dans le projet
 | POST | `/api/composants/{id}/archiver` | Archivage ; mêmes droits que la modification (contributeur du bloc) |
 | POST | `/api/composants/{id}/desarchiver` | Remise en service, mêmes droits ; 409 si le composant a été reclassé, si son bloc est archivé ou s'il n'est pas archivé. La fiche d'un composant archivé porte `archive_le` et `archive_par`, lus au journal |
 | POST | `/api/composants/{id}/reclasser` | Reclassement dans un autre bloc (`bloc_code`) |
-| PUT | `/api/composants/{id}/attributs` | Valeurs des caractéristiques, `null` efface |
+| PUT | `/api/composants/{id}/attributs` | Valeurs des caractéristiques, `null` efface, `{"sans_objet": true}` marque l'attribut sans objet pour ce composant. Un nombre peut porter son unité (`"0,35 kg"` dans un attribut en g) ; une unité d'une autre grandeur est refusée. Réponse : les valeurs, sans les attributs sans objet |
 | POST | `/api/visas` | Visa de la personne connectée sur une liste de composants (`composants`), tout ou rien ; renvoie le nombre visé |
 | GET | `/api/visas/compte` | Nombre de composants sans visa valable (`a_voir`) |
 
@@ -239,9 +242,9 @@ sauf si `ensemble_seul=true`), `mode_appro`, `statut_appro`, `statut_choix`,
 (sans visa valable), `cree_par` (nom du créateur) et `cree_par_inconnu` (composants sans
 auteur connu), filtres que l'export accepte aussi, et le tri `tri` avec `ordre` (`asc` ou `desc`). Le paramètre `attr`, répétable, filtre sur un
 attribut : `attr=tension:egal:24`, `attr=materiau:vide`, `attr=materiau:renseigne`,
-`attr=tension:entre:12:48`. Le
+`attr=tension:entre:12:48`, `attr=tension:sans_objet`. `vide` ne retient que les composants sans aucune ligne (à remplir), `renseigne` ceux qui ont une valeur, `sans_objet` ceux pour qui l'attribut ne concerne pas le composant. Le
 tri `tri=attr:tension` trie sur un attribut. Un code d'attribut inconnu est refusé.
-Chaque composant de la liste porte `cree_par`, et l'export une colonne du même code.
+Chaque composant de la liste porte `cree_par`, et l'export une colonne du même code. La liste et la fiche portent `attributs` (les valeurs) et `sans_objet` (les codes des attributs sans objet). La modification en masse et la création ou la modification d'un composant acceptent `{"sans_objet": true}` comme valeur d'attribut ; l'export écrit « sans objet » dans la cellule.
 
 Les deux routes `lot` exigent le droit d'écriture, puis le droit par bloc est vérifié
 composant par composant : un composant d'un bloc non autorisé est refusé sans empêcher

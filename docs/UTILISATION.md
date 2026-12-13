@@ -157,6 +157,28 @@ création. Les attributs actifs apparaissent partout : fiche composant, colonnes
 de l'écran Composants, exports, modèles Excel. Un attribut marqué obligatoire est demandé
 dès la création d'un composant.
 
+Un nombre se saisit avec son unité : « 0,35 kg » dans un attribut en grammes est rangé 350. Les
+unités se convertissent à l'intérieur d'une même grandeur (masse, puissance, tension,
+courant, énergie) ; une unité d'une autre grandeur, « 25 W » dans une masse, est refusée avec
+un message. Les listes et les graphiques affichent la valeur à l'unité la plus grande qui
+laisse au moins 1 : 920 g, 1,68 kg, 2,3 t. Changer l'unité d'un attribut nombre convertit les
+valeurs déjà saisies (g en kg, W en kW) et laisse une ligne de journal par composant ; passer à
+l'unité d'une autre grandeur est refusé tant que des valeurs sont saisies. Le même contrôle
+vaut quand un dossier modifie l'unité d'un attribut qu'il impose. Un projet qui démarre peut
+ajouter en un clic les attributs d'exemple, Masse (g), Puissance (W) et Tension nominale (V),
+par le bouton de cette page ou celui de l'écran Attributs quand il est vide. Le bouton n'ajoute
+que ceux qui manquent, un attribut du même nom sous un autre code compte comme présent, et il
+disparaît quand le dossier impose les attributs.
+
+Un attribut peut être « sans objet » pour un composant : une plaque d'acier n'a ni puissance ni
+tension. Dans le formulaire de la fiche comme dans celui de création, le bouton « Sans objet » vide le
+champ, et « Rétablir » le rend à saisir ; taper « - » dans un champ a le même effet. Un
+attribut sans objet compte comme rempli pour un attribut obligatoire, il n'entre dans aucune
+somme et n'est pas signalé comme manquant. La modification en masse accepte aussi « sans
+objet », l'export écrit « sans objet » dans la cellule et l'import le relit, quel que soit le
+type de l'attribut. Un reclassement le recopie, mais la reprise d'un composant du catalogue du
+dossier ne le reprend pas, car il dépend du projet.
+
 Paramètres › Fournisseurs tient la liste des fournisseurs avec leur catégorie, leur site,
 un contact pour les devis et un numéro de compte client. Chaque nom mène à une fiche qui
 récapitule les composants et les commandes du fournisseur. Le bouton « Comparer avec une
@@ -237,8 +259,8 @@ d'approvisionnement, statuts, criticité, fournisseur, composants à chiffrer, c
 non affectés. Filtrer sur un ensemble qui a des sous-ensembles les inclut ; la case « avec ses
 sous-ensembles » permet de s'en tenir à ses affectations directes. La ligne des
 caractéristiques ajoute des filtres sur les attributs (égal à, vide, renseigné, intervalle
-pour un nombre) et le choix des colonnes d'attributs à afficher. Un clic sur un en-tête
-trie la colonne. La ligne de total en pied de table suit les filtres.
+pour un nombre, sans objet) et le choix des colonnes d'attributs à afficher. Un clic sur un
+en-tête trie la colonne. La ligne de total en pied de table suit les filtres.
 
 Le filtre « Créé par » liste les personnes qui ont créé des composants, chacune avec leur
 nombre, et « Auteur inconnu » pour les composants d'avant les comptes. L'auteur est celui de
@@ -256,6 +278,27 @@ comme « Hors périmètre » ou « Abandonné », est un choix manuel qui prime 
 revenir à « Automatique » le rend. Les règles exactes sont dans
 [MODELE.md](MODELE.md#définitions-de-calcul-communes).
 
+### Remplir les attributs
+
+Au-dessus de la liste, deux onglets : « Consulter » et « Remplir les attributs » (réservé à qui
+peut écrire). Le second sert à compléter les caractéristiques de nombreux composants d'un
+coup, sur les composants que les filtres retiennent. Au bureau, c'est une grille : une ligne par
+composant, une colonne par attribut, et une dernière colonne « À remplir » qui compte les
+cellules vides de la ligne. Chaque cellule s'enregistre en la quittant, Tab passe à la
+suivante, une coche confirme l'enregistrement et un message d'erreur s'affiche dans la cellule
+si la valeur est refusée. Une liste propose « Sans objet » ; dans un champ texte ou nombre, on
+tape « - », et Suppr ou Retour arrière sur une cellule sans objet la rend à
+remplir. Au téléphone, la grille devient une carte par composant : ses attributs sont les uns
+sous les autres, chacun avec ce qui est attendu (« nombre, en g », « liste : Acier, Inox »,
+« oui ou non »), et le bouton « Sans objet » à côté du champ. Une barre de progression donne le
+nombre de composants complets.
+
+La case « À compléter seulement » (cochée par défaut) ne garde que les composants qui ont
+encore au moins un attribut à remplir ; un composant reste affiché le temps qu'on le complète,
+puis disparaît au prochain affichage. Les colonnes sont les attributs choisis dans le bouton
+« Colonnes », sinon tous les attributs actifs. L'onglet choisi et la case sont gardés dans
+l'adresse de la page.
+
 Dans la colonne des cases, un clic sur une case puis un Maj + clic sur une autre coche ou
 décoche toutes les lignes affichées entre les deux, comme la dernière case l'a fait.
 
@@ -272,7 +315,7 @@ Quand le filtre change, la sélection ne garde que les composants encore affich�
 « Modifier… » ouvre un panneau latéral où chaque champ est à « Ne pas changer ». On peut
 poser le mode d'approvisionnement, le statut d'approvisionnement, le statut de choix, la
 criticité, le fournisseur, la base du prix (HT ou TTC), le taux de TVA en pourcentage et les
-caractéristiques (une valeur, ou la case « effacer »). « Effacer » vide un champ facultatif.
+caractéristiques (une valeur, « sans objet », ou la case « effacer »). « Effacer » vide un champ facultatif.
 Les quantités, les prix et le bloc ne se modifient pas en masse : ils restent propres à
 chaque composant.
 
@@ -385,6 +428,15 @@ parent. Un sélecteur change ce que racontent les couleurs : la dépense face au
 l'avancement de l'approvisionnement, celui du montage ou le statut de montage. Un cadre
 rouge signale un parent dont le budget est dépassé par ce qu'on y a verrouillé. Un clic
 ouvre l'ensemble.
+
+Le sélecteur « Afficher : » propose aussi, sous « Attributs », chaque attribut de type nombre
+actif, la masse par exemple. Chaque cadre donne alors la somme de l'attribut sur la quantité
+affectée, cumulée avec les sous-ensembles, et sa part dans le parent, que la jauge dessine ; la
+couleur de la bande est celle de la branche. Le cadre du projet compte tout le besoin et dit
+ce qui est hors ensemble. Les pièces dont la valeur manque sont signalées dans chaque cadre,
+alors que celles dont l'attribut est sans objet ne comptent nulle part. Au téléphone, le
+schéma est remplacé par une liste en retrait, une teinte par branche de premier niveau, qui
+montre les mêmes chiffres en défilant.
 
 Le bouton « + Nouvel ensemble » demande un code (majuscules, chiffres et tirets, figé
 ensuite), un nom, l'ensemble parent éventuel et un ordre d'affichage parmi ses frères. Un
@@ -871,9 +923,19 @@ Le bouton « Exporter » télécharge la comparaison en classeur Excel, nommé `
 L'écran Attributs choisit une caractéristique et montre la répartition des composants par
 valeur : nombre de composants, de pièces, coût HT, et la part « non renseigné ». On peut
 restreindre à un bloc, un ensemble ou un mode d'approvisionnement. Un clic sur une valeur
-ouvre l'écran Composants filtré sur elle. Pour un attribut numérique, les options avancées
-calculent la somme et la moyenne, pondérées ou non par le nombre de pièces. C'est ainsi
-qu'on obtient, par exemple, la liste des tensions présentes dans un projet.
+ouvre l'écran Composants filtré sur elle. Les composants pour lesquels l'attribut est sans objet
+forment une ligne à part, qui ouvre la liste filtrée sur « sans objet ». Pour un attribut
+numérique, les options avancées calculent la somme et la moyenne, pondérées ou non par le
+nombre de pièces. C'est ainsi qu'on obtient, par exemple, la liste des tensions présentes
+dans un projet.
+
+Un attribut de type nombre propose trois onglets : Par valeur (la répartition ci-dessus),
+Par bloc et Par ensemble. Par bloc donne la somme de chaque bloc, valeur par composant
+multipliée par sa quantité de besoin, avec sa part du total du projet. Par ensemble suit
+l'arbre des ensembles : la somme se fait sur la quantité affectée et cumule les
+sous-ensembles, la part se lit dans le parent, et une dernière ligne « Hors ensemble » compte
+le besoin qu'aucun ensemble n'absorbe. Chaque tableau indique les pièces sans valeur et se
+termine par le total du projet ; les chiffres sont ceux du schéma des ensembles.
 
 ## Travailler avec l'équipe par Excel
 

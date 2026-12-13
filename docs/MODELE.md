@@ -43,7 +43,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `composant` | Le cœur : quantités, taille du lot (`qte_par_lot`), prix relevé (celui du lot), statuts ; `emplacement` (migration 045) dit où sont rangées les pièces ; `remplace_par` désigne le remplaçant d'un composant reclassé. | `id` (`PREFIXE-BLOC-NNN`) |
 | `attribut` | Caractéristiques paramétrables des composants (tension, matériau…) : `libelle`, `type` (`texte`, `nombre`, `liste`, `booleen`), `unite`, `ordre`, `actif`, `obligatoire`. Code dérivé du libellé et type figés à la création. | `code` |
 | `attribut_valeur` | Valeurs possibles d'un attribut de type liste ; renommer ne change que le libellé. | `attribut_code`, `code` |
-| `composant_attribut` | Valeur d'un attribut pour un composant : `valeur_nombre` pour le type nombre, `valeur_texte` sinon (texte, code de liste, `1`/`0` pour un booléen). Une seule valeur par couple. | `composant_id`, `attribut_code` |
+| `composant_attribut` | Valeur d'un attribut pour un composant : `valeur_nombre` pour le type nombre, `valeur_texte` sinon (texte, code de liste, `1`/`0` pour un booléen). Une seule valeur par couple. `sans_objet` (migration 046) vaut 1 quand l'attribut ne concerne pas le composant : la ligne ne porte alors aucune valeur, et la contrainte de la table interdit une ligne qui porte à la fois une valeur et `sans_objet`. Les déclencheurs de typage ignorent une ligne sans objet. | `composant_id`, `attribut_code` |
 | `affectation` | Composant × ensemble, avec la quantité. | `id` ; unique (`ensemble_code`, `composant_id`) |
 | `commande` | Devis et commandes, avec `taux_tva`. `port_ht` est obsolète et vaut toujours 0 : le port est devenu un frais (migration 018). | `numero` (`CMD-NNN`) |
 | `commande` (suivi) | Champs appris du suivi du service achats ou saisis (`montant_commande_ht`) : `date_transmission_suivi`, `montant_commande_ht` (montant réel, frais compris), `date_commande_confirmee`, `livraison_confirmee`, `date_reception_annoncee`, `commentaire_suivi`. | |
@@ -125,7 +125,9 @@ Aucune vue ne lit non plus la date du jour directement : celles qui comparent un
 | `v_stock` | Composants dont le stock n'est pas nul, avec leur valeur et leur emplacement (`composant.emplacement`, depuis la migration 045). Un composant à stock nul qui a un emplacement reste listé : le comptage de son emplacement le propose. |
 | `v_repartition_liste` | Nombre de composants et coût par valeur de liste. |
 | `v_pilotage` | Une ligne : tous les indicateurs du projet, lus par le tableau de bord, dont l'estimation finale et la marge prévue (migration 038). |
-| `v_attribut_composant` | Chaque composant non archivé face à chaque attribut, avec sa valeur ou rien : base de la répartition des valeurs (écran Attributs). |
+| `v_attribut_composant` | Chaque composant non archivé face à chaque attribut, avec sa valeur, `sans_objet` (0 ou 1, migration 046), ou rien : base de la répartition des valeurs (écran Attributs). Un composant sans ligne est « à remplir », un composant sans objet n'est ni à remplir ni compté dans les sommes. |
+| `v_ensemble_attribut` | Migration 047 : pour chaque ensemble et chaque attribut de type nombre, la somme cumulée sur l'ensemble et ses descendants non archivés (`v_ensemble_descendant`), `nb_pieces_sans_valeur`, `nb_pieces_sans_objet` et `nb_pieces`. |
+| `v_attribut_projet` | Migration 047 : pour chaque attribut de type nombre, la somme sur le besoin du projet, la part hors ensemble et les pièces sans valeur, pour le projet et pour la part hors ensemble. |
 | `v_qualite_composant` | Chaque composant, archivés compris : contrôles de qualité (désignation trop courte, fonction vide, achat sans prix ou sans fournisseur, besoin nul, lien invalide, valeur de liste désactivée, fournisseur archivé) et traces qui interdisent sa suppression. Les doublons probables sont repérés à part, par le moteur de l'import. |
 | `v_tache_feuille` | Feuilles du planning (migration 036) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. Porte la durée prévue (`duree`, en jours de calendrier, bornes comprises) et `duree_faite`. |
 | `v_tache` | Chaque tâche non archivée avec ses dates et son avancement : les siens si c'est une feuille, ceux de ses sous-tâches sinon (`a_sous_taches`). Les valeurs saisies restent lisibles (`debut_saisi`, `fin_saisie`, `avancement_saisi`) mais ne comptent plus pour une tâche à sous-tâches. |
@@ -388,6 +390,34 @@ nb_pieces_montees    = somme de MIN(MAX(qte_montee, 0), qte_affectee)
 ```
 
 Toute division par zéro (budget nul, rien à acheter) donne NULL, affiché « — », jamais 0.
+
+Somme d'un attribut de type nombre (`v_ensemble_attribut`, `v_attribut_projet`, migration 047) :
+
+```
+par ensemble   = somme de qte_affectee * valeur, sur l'ensemble et tous ses descendants non
+                 archivés (v_ensemble_descendant) ; un composant affecté à un parent et à son
+                 enfant compte pour chacune de ses affectations
+projet         = somme de qte_besoin * valeur, composants non archivés
+hors ensemble  = somme de MAX(0, qte_besoin - pièces affectées à un ensemble non archivé) * valeur
+pièces sans valeur = pièces dont la valeur manque et qui ne sont pas sans objet
+```
+
+Une valeur manquante compte zéro ; ses pièces sont comptées à part. Un attribut sans objet ne
+compte nulle part, ni dans la somme ni dans les pièces sans valeur. Un ensemble dont le parent
+est archivé reste dans l'arbre, remonté en racine : ses pièces sont donc dans un ensemble. Ces
+vues ne font aucun arrondi. Par bloc, la somme est celle du projet restreinte au bloc, sans
+vue dédiée.
+
+Unités d'un attribut de type nombre. La valeur est toujours rangée dans l'unité de l'attribut ;
+une saisie qui porte son unité est convertie à l'enregistrement, avec 12 chiffres significatifs
+pour éviter 85,00000000000001. Les unités se convertissent dans leur famille : mg, g, kg, t ;
+mW, W, kW, MW ; mV, V, kV ; µA, mA, A ; mWh, Wh, kWh, MWh ; mAh, Ah. Une unité hors famille ne
+s'accepte que telle quelle, et une unité tapée d'une autre famille que celle de l'attribut est
+refusée. Changer l'unité d'un attribut convertit les valeurs saisies en les multipliant par le
+rapport des deux unités (g en kg : 0,001), avec une ligne de journal par composant ; d'une famille
+à une autre, le changement est refusé dès qu'une valeur est saisie et que l'une des deux
+unités est connue. L'affichage à l'unité la plus grande (12 000 g affichés 12 kg) ne change
+pas la valeur stockée.
 
 ## Arborescence et budgets d'ensemble
 
