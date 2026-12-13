@@ -5,9 +5,9 @@
 
 import { api } from "../api.js";
 import { attenduAttribut, champAttribut, estSansObjet, SANS_OBJET, titreAttribut, valeursComposant } from "../attributs.js";
-import { boutonNouvelOnglet, lienFiche } from "../fiche_composant.js";
+import { lienFiche } from "../fiche_composant.js";
 import { formatNombre } from "../format.js";
-import { afficherErreur, el, largeur } from "../ui.js";
+import { afficherErreur, el, largeur, lienProduit } from "../ui.js";
 
 function aRemplir(composant, attributs) {
   const valeurs = valeursComposant(composant);
@@ -48,9 +48,11 @@ function champEnregistre(composant, a, { bouton, etat, apres }) {
   return champ.element;
 }
 
-// Identifiant : la fiche s'ouvre sur place ; le bouton à côté l'ouvre dans un nouvel onglet.
-function identifiant(id, ouvrir) {
-  return [lienFiche(id, { ouvrir }), " ", boutonNouvelOnglet(id)];
+// Identifiant : la fiche s'ouvre sur place ; l'icône à côté ouvre la page produit dans un
+// nouvel onglet, quand le composant en a une.
+function identifiant(c, ouvrir) {
+  const produit = lienProduit(c.lien_produit);
+  return [lienFiche(c.id, { ouvrir }), produit ? " " : null, produit];
 }
 
 function grille(composants, attributs, apres, ouvrir) {
@@ -65,7 +67,7 @@ function grille(composants, attributs, apres, ouvrir) {
     return el(
       "tr",
       {},
-      el("td", { class: "id" }, identifiant(c.id, ouvrir)),
+      el("td", { class: "id" }, identifiant(c, ouvrir)),
       el("td", { class: "remplir__designation" }, c.designation),
       attributs.map((a) => {
         const etat = el("span", { class: "remplir__etat" });
@@ -98,7 +100,7 @@ function cartes(composants, attributs, apres, ouvrir) {
     return el(
       "div",
       { class: "remplir__carte" },
-      el("div", { class: "remplir__carte-tete" }, el("span", { class: "id" }, identifiant(c.id, ouvrir)), tete),
+      el("div", { class: "remplir__carte-tete" }, el("span", { class: "id" }, identifiant(c, ouvrir)), tete),
       el("div", { class: "remplir__carte-designation" }, c.designation),
       attributs.map((a) => {
         const etat = el("span", { class: "remplir__etat" });

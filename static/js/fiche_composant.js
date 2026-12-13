@@ -5,7 +5,7 @@
 import { api } from "./api.js";
 import { ouvrirFiche } from "./pages/composants_fiche.js";
 import { lienRoute } from "./router.js";
-import { afficherErreur, el, iconeLienExterne, lienProduit } from "./ui.js";
+import { afficherErreur, el, lienProduit } from "./ui.js";
 
 /** Ouvre la fiche dans le panneau ; `surChangement` recharge l'écran après une modification. */
 export async function ouvrirFicheSurPlace(id, { surChangement = null } = {}) {
@@ -38,16 +38,6 @@ export function lienFiche(id, { classe = "code", contenu = id, surChangement = n
   return lien;
 }
 
-/** Bouton qui ouvre la fiche dans un nouvel onglet. */
-export function boutonNouvelOnglet(id) {
-  const lien = el(
-    "a",
-    { class: "lien-produit", href: lienRoute("/composants", { fiche: id }), target: "_blank", rel: "noopener", title: "Ouvrir la fiche dans un nouvel onglet", "aria-label": `Ouvrir la fiche de ${id} dans un nouvel onglet` },
-    iconeLienExterne(),
-  );
-  lien.addEventListener("click", (e) => e.stopPropagation());
-  return lien;
-}
 
 /** Identifiant ouvrant la fiche sur place, suivi du lien produit s'il existe. */
 export function idComposant(id, { lien = null, surChangement = null } = {}) {

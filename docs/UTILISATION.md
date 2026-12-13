@@ -593,9 +593,8 @@ clic du milieu sur l'identifiant l'ouvrent dans un nouvel onglet. Dans les liste
 trouvent déjà dans un panneau (composants à ajouter à une demande de devis, affectation à un
 ensemble, création) et dans les commandes communes, l'identifiant ouvre toujours un nouvel
 onglet : ce qui est en cours reste intact. Une petite icône à côté de l'identifiant ouvre
-directement la page produit, quand le composant en a une et que la liste la connaît. Dans la
-grille « Remplir les attributs », l'icône à côté de l'identifiant ouvre la fiche dans un nouvel
-onglet.
+directement la page produit, quand le composant en a une et que la liste la connaît, la grille
+« Remplir les attributs » comprise.
 
 ### Le suivi du service achats
 
