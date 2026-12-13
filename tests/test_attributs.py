@@ -392,3 +392,11 @@ def test_attributs_d_exemple(client_essai: TestClient) -> None:
     assert attributs["masse"]["unite"] == "kg"
     assert (attributs["puissance"]["unite"], attributs["tension_nominale"]["unite"]) == ("W", "V")
     assert client_essai.post("/api/attributs/exemples").json()["crees"] == []
+
+
+def test_attribut_d_exemple_deja_present_sous_un_autre_code(client_essai: TestClient) -> None:
+    """Un « Tension nominale » de code « tension » existe : l'exemple n'en crée pas un second."""
+    _creer_attribut(client_essai, "Tension", "nombre", "V")
+    assert client_essai.patch("/api/attributs/tension", json={"libelle": "Tension nominale"})
+    crees = client_essai.post("/api/attributs/exemples").json()["crees"]
+    assert crees == ["masse", "puissance"]

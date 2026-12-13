@@ -140,8 +140,14 @@ EXEMPLES: tuple[dict[str, str], ...] = (
 
 
 def create_exemples(conn: sqlite3.Connection) -> list[str]:
-    """Crée ceux des attributs d'exemple qui manquent ; renvoie les codes créés."""
-    existants = {ligne["code"] for ligne in db.fetch_all(conn, "SELECT code FROM attribut")}
+    """Crée ceux des attributs d'exemple qui manquent ; renvoie les codes créés.
+
+    Un exemple est déjà là si son code ou son libellé existe (un « Tension nominale » de code
+    « tension » compte) : jamais deux attributs du même nom.
+    """
+    lignes = db.fetch_all(conn, "SELECT code, libelle FROM attribut")
+    existants = {ligne["code"] for ligne in lignes}
+    existants |= {code_depuis_libelle(ligne["libelle"]) for ligne in lignes}
     crees = []
     for exemple in EXEMPLES:
         if code_depuis_libelle(exemple["libelle"]) not in existants:

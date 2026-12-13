@@ -87,16 +87,18 @@ function ligneAttribut(attributs, index) {
 }
 
 // Attributs d'exemple : ceux qui manquent parmi Masse, Puissance, Tension nominale.
-const EXEMPLES = [["masse", "Masse (g)"], ["puissance", "Puissance (W)"], ["tension_nominale", "Tension nominale (V)"]];
+const EXEMPLES = [["masse", "Masse", "Masse (g)"], ["puissance", "Puissance", "Puissance (W)"], ["tension_nominale", "Tension nominale", "Tension nominale (V)"]];
 
 export function boutonExemples(attributs, apres) {
-  const manquants = EXEMPLES.filter(([code]) => !attributs.some((a) => a.code === code));
+  // Déjà là si le code ou le libellé existe, comme le vérifie le serveur.
+  const memeNom = (a, libelle) => a.libelle.trim().toLowerCase() === libelle.toLowerCase();
+  const manquants = EXEMPLES.filter(([code, libelle]) => !attributs.some((a) => a.code === code || memeNom(a, libelle)));
   // Attributs imposés par le dossier : c'est à lui de les fournir.
   if (!manquants.length || familleImposee("attributs")) return null;
   return el(
     "button",
     { type: "button", class: "bouton bouton--discret si-attributs", title: "Attributs universels, utiles à l'arbre des ensembles ; modifiables ensuite", onclick: () => apres(() => api.createAttributsExemples()) },
-    `Ajouter les attributs d'exemple : ${manquants.map(([, titre]) => titre).join(", ")}`,
+    `Ajouter les attributs d'exemple : ${manquants.map(([, , titre]) => titre).join(", ")}`,
   );
 }
 
