@@ -304,7 +304,8 @@ l'étape est faite, orange quand elle est en cours, grise sinon ; la réception 
 prochaine livraison annoncée et le stock. Au-dessus, une ligne rappelle le calcul de la
 quantité à acheter. Viennent ensuite le prix et le fournisseur, puis des onglets :
 Détails (statuts, caractéristiques renseignées, note technique), Ensembles (quantités
-modifiables, affectation à un nouvel ensemble), Achats, Stock, Documents et Historique. Un
+modifiables, affectation à un nouvel ensemble), Achats, Stock (le stock, l'emplacement du
+composant et ses mouvements), Documents et Historique. Un
 clic sur une étape du suivi ouvre l'onglet correspondant. « Modifier » ouvre les champs et
 toutes les caractéristiques, même vides, dans un même formulaire enregistré en une fois.
 Reclasser et Archiver sont rangés sous « Plus ».
@@ -601,9 +602,10 @@ lues dont l'arrivée est acquise et qui ont encore des lignes à recevoir, avec 
 
 Sur la page d'une commande, « Réceptionner » ouvre la saisie de la livraison : la date,
 la personne qui reçoit, et pour chaque ligne la quantité reçue et l'emplacement de rangement.
-L'emplacement de chaque ligne est proposé d'après le dernier connu du composant. Le champ
-« Même emplacement pour tous » avec « Remplir les lignes vides » range d'un coup les lignes
-qui n'en ont pas, sans toucher à celles qui en ont un.
+L'emplacement de chaque ligne est proposé d'après celui du composant. Un emplacement saisi
+sur une ligne range le composant à cet endroit. Le champ « Même emplacement pour tous » avec
+« Remplir les lignes vides » remplit d'un coup les lignes qui n'en ont pas, mais il ne range
+qu'un composant qui n'a encore aucun emplacement : il ne déplace jamais un composant déjà rangé.
 Une réception partielle est normale. Chaque réception crée un mouvement d'entrée en stock,
 et le statut de la commande passe tout seul à « livré en partie » ou « livré ». Une fois la
 réception validée, un panneau « Ajouté au stock » liste chaque composant entré, les pièces
@@ -633,10 +635,67 @@ commande commune et renvoie au dossier.
 
 ## Stock et montage
 
-L'écran Stock montre l'état du stock de chaque composant et le journal des mouvements,
-filtrable par type et par ensemble. « + Nouveau mouvement » enregistre à la main un
-inventaire, un prêt, une sortie ou un retour de montage. Le type « Stock initial » n'y est
-pas proposé, ni « Retour fournisseur », qui se pose par le bouton « Retour » d'une ligne de commande : il se règle par la quantité déjà disponible, sur la fiche du composant. Une sortie (montage, perte, casse,
+L'écran Stock a deux onglets, État et Mouvements. Le titre rappelle le nombre de composants
+en stock et leur valeur HT.
+
+### L'état du stock
+
+L'onglet État range les composants par emplacement. Le groupe « Sans emplacement » passe en
+tête, pour qu'on voie d'abord ce qui n'est pas rangé ; les autres suivent par ordre
+alphabétique. Chaque groupe indique son nombre de composants, et chaque ligne la désignation,
+l'identifiant (un lien vers la fiche), le bloc et la quantité en stock. « Par bloc » regroupe
+les mêmes lignes par bloc, avec l'emplacement sous chaque désignation ; « Par emplacement »
+revient à la vue de départ. La recherche filtre sur l'identifiant, la désignation, l'emplacement
+et le bloc. Au bureau, les groupes se placent sur deux colonnes ; quand un seul groupe est
+affiché (une recherche qui n'en garde qu'un, par exemple), il se centre sur une colonne, et la
+barre de sélection prend sa largeur. Un composant dont le stock est nul n'est pas listé, sauf
+pendant le comptage de son emplacement.
+
+Chaque ligne porte deux boutons. « − » sort des pièces, « + » en ajoute : une petite fenêtre
+(une feuille en bas d'écran au téléphone) demande la quantité, avec des boutons pour
+la changer de un en un et la phrase « il en restera 7 » ou « il en aura 12 » qui se met à jour
+à la frappe, en rouge quand le stock deviendrait négatif. Le type du mouvement se choisit sur
+des puces : pour une sortie, les types qui la fixent (par exemple montage ou prêt, selon la liste des types du projet) puis les
+types libres comme l'inventaire ; pour une entrée, de même. Un type de montage demande
+l'ensemble. Le repli « Date, emplacement, commentaire… » ouvre la date (aujourd'hui), l'emplacement
+(celui du composant, modifiable), la personne et le commentaire. Un emplacement saisi sur une
+entrée range le composant à cet endroit ; sur une sortie, il reste écrit au mouvement mais ne
+déplace pas le composant. Le bouton « Formulaire complet », en haut à droite, ouvre le formulaire
+d'un mouvement dans le panneau latéral, avec tous les champs et le choix du composant ; il est
+masqué sur un écran étroit (moins de 800 px), où les gestes de chaque ligne suffisent.
+
+Le bouton « Compter » d'un groupe lance l'inventaire de cet emplacement (il n'existe pas pour
+« Sans emplacement »). Chaque ligne du groupe montre alors la quantité attendue et un champ de
+saisie, avec l'écart écrit à côté : « ✓ » quand le compte tombe juste, « +2 » ou « −3 » sinon,
+« ? » si la valeur n'est pas un entier. Une ligne laissée vide n'est pas comptée : rien n'est
+écrit pour elle. Le bilan sous le groupe donne le nombre de lignes comptées, d'écarts et de
+saisies illisibles. « Valider l'inventaire » écrit un mouvement de type « Inventaire » par
+écart, une entrée pour un excédent, une sortie pour un manque, daté d'aujourd'hui et
+commenté « Comptage » ; sans écart, rien n'est écrit. L'inventaire est tout ou rien. Il retient
+le stock lu à l'ouverture du comptage : si un mouvement est passé entre-temps (une sortie de
+montage faite depuis un autre poste), le serveur refuse toute la saisie, et il faut recharger la
+page et recompter, faute de quoi le comptage effacerait ce mouvement.
+
+Ranger des composants ne touche pas aux quantités. Une case à cocher par ligne les
+sélectionne ; « Ranger… » sur « Sans emplacement » les sélectionne tous d'un geste. La barre de
+sélection propose « Ranger dans… » : on y saisit l'emplacement (la liste des emplacements déjà
+utilisés est proposée), et tous les composants choisis y vont, sans mouvement de stock. Laisser
+le champ vide retire l'emplacement. Le changement est tracé au journal du composant.
+
+### Les mouvements
+
+L'onglet Mouvements est le journal, groupé par jour (« Aujourd'hui », « Hier », puis la date).
+Chaque ligne donne la quantité signée, la désignation, le type, l'ensemble (un lien, avec
+une flèche vers lui pour une sortie, depuis lui pour une entrée), la commande liée, l'emplacement
+et le commentaire, puis l'auteur. Les rangements y figurent aussi, sous la mention « rangé »,
+avec l'emplacement ou « Emplacement retiré » ; les composants rangés d'un même geste sont
+regroupés sur une ligne. Le journal se filtre par composant, par type et par ensemble. Un
+rangement n'a ni type ni ensemble : il n'apparaît que lorsqu'aucun filtre de type ni d'ensemble
+n'est posé. Une adresse du journal qui porte un filtre ouvre directement cet onglet.
+
+### Les règles de saisie
+
+Le type « Stock initial » n'est pas proposé à la saisie, ni « Retour fournisseur », qui se pose par le bouton « Retour » d'une ligne de commande : le premier se règle par la quantité déjà disponible, sur la fiche du composant. Une sortie (montage, perte, casse,
 inventaire en sortie) qui dépasse le stock du composant est refusée, avec le stock restant
 dans le message : il faut d'abord enregistrer l'entrée qui manque, réception ou inventaire.
 Une entrée est toujours permise. Une sortie de montage vers un
@@ -1134,7 +1193,7 @@ que réceptionner leurs lignes.
 Une commande commune passée se reçoit des deux côtés. Sur sa page, « Réceptionner » montre
 les lignes de tous les projets ; chacune entre dans le stock de son projet. Dans un projet,
 « Réceptionner » sur sa propre commande reçoit ses seules lignes. Sur la commune, chaque
-ligne propose le dernier emplacement connu du composant dans son projet, et « Même
+ligne propose l'emplacement du composant dans son projet, et « Même
 emplacement pour tous » remplit les lignes vides ; le panneau « Ajouté au stock » indique
 le projet de chaque entrée. Une ligne reçue d'un côté
 ne peut pas l'être une seconde fois de l'autre : si une réception est passée entre

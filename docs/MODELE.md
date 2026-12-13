@@ -40,7 +40,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `bloc` | Blocs, avec `budget_cible_ht` ; `archive` ferme le bloc aux nouveaux composants. | `code` (2 à 4 lettres) |
 | `ensemble` | Ensembles physiques, avec `statut_montage` ; `parent_code` désigne l'ensemble parent (un seul, ou aucun pour un ensemble de premier niveau) ; `budget_cible_ht` et `budget_verrouille` pour le budget d'ensemble. | `code` |
 | `fournisseur` | Fournisseurs : catégorie, contact pour les devis, numéro de compte client, site, délai, `statut` (`Valide` ou `A valider` : trouvé par l'équipe, à compléter et valider). Le renommage se propage (`ON UPDATE CASCADE`). | `nom` |
-| `composant` | Le cœur : quantités, taille du lot (`qte_par_lot`), prix relevé (celui du lot), statuts ; `remplace_par` désigne le remplaçant d'un composant reclassé. | `id` (`PREFIXE-BLOC-NNN`) |
+| `composant` | Le cœur : quantités, taille du lot (`qte_par_lot`), prix relevé (celui du lot), statuts ; `emplacement` (migration 045) dit où sont rangées les pièces ; `remplace_par` désigne le remplaçant d'un composant reclassé. | `id` (`PREFIXE-BLOC-NNN`) |
 | `attribut` | Caractéristiques paramétrables des composants (tension, matériau…) : `libelle`, `type` (`texte`, `nombre`, `liste`, `booleen`), `unite`, `ordre`, `actif`, `obligatoire`. Code dérivé du libellé et type figés à la création. | `code` |
 | `attribut_valeur` | Valeurs possibles d'un attribut de type liste ; renommer ne change que le libellé. | `attribut_code`, `code` |
 | `composant_attribut` | Valeur d'un attribut pour un composant : `valeur_nombre` pour le type nombre, `valeur_texte` sinon (texte, code de liste, `1`/`0` pour un booléen). Une seule valeur par couple. | `composant_id`, `attribut_code` |
@@ -122,7 +122,7 @@ Aucune vue ne lit non plus la date du jour directement : celles qui comparent un
 | `v_incoherence` | Signalements : sur-affectation, affecté non commandé, monté au-delà de l'affectation, monté sans affectation. |
 | `v_commande` | Commandes avec montant des articles, totaux HT/TTC, indicateurs `engagee` et `en_retard`. |
 | `v_reception_attendue` | Par commande de type Commande (migration 033) : `nb_lignes_a_recevoir` (lignes non annulées dont la quantité reçue est inférieure à la quantité commandée) et `a_receptionner`, à 1 quand il reste de telles lignes et que la livraison est acquise : statut Livré, ou statut Commandé ou Livré partiel avec `date_reception_annoncee` atteinte (date posée par le suivi du service achats). Une commande qui attend seulement son colis n'est pas à réceptionner. |
-| `v_stock` | Composants dont le stock n'est pas nul, avec leur valeur. |
+| `v_stock` | Composants dont le stock n'est pas nul, avec leur valeur et leur emplacement (`composant.emplacement`, depuis la migration 045). Un composant à stock nul qui a un emplacement reste listé : le comptage de son emplacement le propose. |
 | `v_repartition_liste` | Nombre de composants et coût par valeur de liste. |
 | `v_pilotage` | Une ligne : tous les indicateurs du projet, lus par le tableau de bord, dont l'estimation finale et la marge prévue (migration 038). |
 | `v_attribut_composant` | Chaque composant non archivé face à chaque attribut, avec sa valeur ou rien : base de la répartition des valeurs (écran Attributs). |
@@ -187,6 +187,19 @@ sortie, la réduction d'une entrée et la suppression d'une entrée, quand la so
 mouvements du composant deviendrait négative. Une écriture qui fait monter le stock reste
 permise, même sur une base ancienne qui porte déjà un stock négatif : c'est elle qui le
 corrige.
+
+L'emplacement est une propriété du composant, un seul par composant (migration 045). Avant elle,
+il n'existait que sur les mouvements et l'état du stock reprenait celui du dernier mouvement qui
+en portait un, ce que le stock initial, qui n'en a jamais, ne pouvait pas fournir. La migration
+ajoute la colonne `composant.emplacement` et la remplit avec le dernier emplacement non vide des
+mouvements du composant, dans l'ordre de l'ancienne vue (date, puis identifiant). Les règles sont
+simples. Seule une entrée de stock qui porte un emplacement met celui du composant à jour (une
+réception, une entrée saisie à l'écran Stock) ; une sortie, même saisie avec un emplacement, ne le
+déplace pas. La dernière saisie fait foi. À la réception, l'emplacement d'une ligne range le
+composant, alors que celui de la livraison entière ne range qu'un composant qui n'en a pas.
+« Ranger dans… » change l'emplacement sans écrire de mouvement, et un emplacement vide le retire.
+Chaque changement laisse une ligne du journal (champ `emplacement`, ancienne et nouvelle valeur),
+d'où l'onglet Mouvements tire la liste des rangements.
 
 Aucune valeur propre à un projet n'est écrite dans le code : le vocabulaire d'une instance
 est une donnée, saisie dans l'écran Paramètres.
