@@ -234,6 +234,8 @@ function rendreEtat() {
   const presents = new Set(etat.stock.map((l) => l.id));
   [...etat.selection].filter((id) => !presents.has(id)).forEach((id) => etat.selection.delete(id));
   const liste = groupes();
+  // Un seul groupe se centre sur une colonne ; la barre de sélection suit la largeur des groupes.
+  etat.zoneEtat.className = `stock-etat ${liste.length === 1 ? "stock-etat--seul" : ""}`;
   etat.zoneEtat.replaceChildren(
     ...(etat.stock.some((l) => l.stock_actuel !== 0) || etat.comptage
       ? liste.length

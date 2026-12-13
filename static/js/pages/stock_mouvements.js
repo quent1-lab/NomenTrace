@@ -37,7 +37,7 @@ function ligneMouvement(m) {
     "div",
     { class: "stock-mvt" },
     el("span", { class: `stock-mvt__qte ${sortie ? "texte-surveiller" : "texte-conforme"}` }, `${sortie ? "−" : "+"}${formatNombre(m.qte)}`),
-    el("div", { class: "stock-mvt__quoi" }, el("span", { class: "stock-mvt__nom" }, m.designation ?? ""), " ", lienComposant(m.composant_id), el("br"), precisions),
+    el("div", { class: "stock-mvt__quoi" }, el("span", { class: "stock-mvt__nom" }, m.designation ?? ""), " ", lienComposant(m.composant_id), el("br"), precisions.flat()),
     el("span", { class: "stock-mvt__qui" }, m.par_qui ?? ""),
   );
 }
@@ -103,5 +103,5 @@ export function vueMouvements({ composants, ensembles, filtres, surFiltre }) {
     el("select", { class: "filtre", onchange: (e) => changer("type_mouvement", e.target.value) }, el("option", { value: "" }, "Tous les types"), valeursListe("type_mouvement", { inclureInactives: true }).map(([code, texte]) => el("option", { value: code, selected: code === filtres.type_mouvement }, texte))),
     el("select", { class: "filtre", onchange: (e) => changer("ensemble", e.target.value) }, el("option", { value: "" }, "Tous les ensembles"), ensembles.map((e) => el("option", { value: e.code, selected: e.code === filtres.ensemble }, `${e.code} · ${e.nom}`))),
   );
-  return { element: el("div", {}, filtresDom, zone), recharger };
+  return { element: el("div", { class: "stock-historique" }, filtresDom, zone), recharger };
 }

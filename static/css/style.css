@@ -6126,8 +6126,19 @@ body.mode-instantane {
   color: #ffffff;
 }
 
-.stock-journal {
+/* Un seul emplacement affiché, et l'historique : centrés plutôt que collés à gauche. */
+.stock-etat--seul {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.stock-etat--seul .stock-groupes {
+  columns: 1;
+}
+
+.stock-historique {
   max-width: 760px;
+  margin: 0 auto;
 }
 
 .stock-jour {
