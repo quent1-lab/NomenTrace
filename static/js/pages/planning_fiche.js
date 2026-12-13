@@ -402,6 +402,72 @@ function lienElement(chemin, noeud, ctx, texte = noeud.nom) {
   return el("button", { type: "button", class: "bouton-lien", onclick: () => ouvrirElement(chemin, noeud, ctx) }, texte);
 }
 
+// --- Éléments archivés : désarchiver depuis l'organisation ----------------------------------
+
+const SORTES_ARCHIVEES = [
+  ["poles", "Pôles"],
+  ["lots", "Lots"],
+  ["taches", "Tâches"],
+  ["periodes", "Périodes"],
+  ["jalons", "Jalons"],
+  ["membres", "Membres"],
+];
+
+function detailArchive(chemin, ligne) {
+  if (chemin === "periodes" || chemin === "taches") {
+    const dates = `${formatDate(ligne.debut)} › ${formatDate(ligne.fin)}`;
+    return ligne.parent ? `${ligne.parent} · ${dates}` : dates;
+  }
+  if (chemin === "jalons") return ligne.instantane_le ? `${formatDate(ligne.date)} · instantané pris` : formatDate(ligne.date);
+  return ligne.parent ?? "";
+}
+
+async function remplirArchives(cible, ctx) {
+  let archives;
+  try {
+    archives = await api.getArchivesPlanning();
+  } catch (erreur) {
+    afficherErreur(erreur);
+    return;
+  }
+  const desarchiver = async (chemin, ligne) => {
+    const action = chemin === "taches" ? () => api.desarchiverTache(ligne.id) : () => api.desarchiverElementPlanning(chemin, ligne.id);
+    if (await executer(action, ctx, `« ${ligne.nom} » désarchivé.`)) await remplirArchives(cible, ctx);
+  };
+  const groupes = SORTES_ARCHIVEES.filter(([chemin]) => archives[chemin]?.length).map(([chemin, titre]) =>
+    el(
+      "div",
+      { class: "planning-archives__groupe" },
+      el("h4", {}, titre),
+      el(
+        "ul",
+        { class: "planning-organisation__liste planning-archives__liste" },
+        archives[chemin].map((ligne) =>
+          el(
+            "li",
+            { class: "planning-archives__ligne" },
+            el("span", { class: "planning-archives__nom" }, ligne.nom, el("span", { class: "texte-doux texte-petit" }, ` ${detailArchive(chemin, ligne)}`)),
+            el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: () => desarchiver(chemin, ligne) }, "Désarchiver"),
+          ),
+        ),
+      ),
+    ),
+  );
+  cible.replaceChildren(...(groupes.length ? groupes : [el("p", { class: "texte-doux texte-petit" }, "Aucun élément archivé.")]));
+}
+
+function sectionArchives(ctx) {
+  const cible = el("div", {}, el("p", { class: "texte-doux texte-petit" }, "Chargement…"));
+  remplirArchives(cible, ctx);
+  return el(
+    "section",
+    { class: "planning-fiche__section" },
+    el("h3", {}, "Archivés"),
+    el("p", { class: "texte-doux texte-petit" }, "Un élément archivé n'apparaît plus dans le planning. Le désarchiver le remet à sa place ; un lot ou une tâche demande que son parent soit en service."),
+    cible,
+  );
+}
+
 export function ouvrirOrganisation(ctx) {
   const d = ctx.donnees;
   const contenu = el(
@@ -431,6 +497,7 @@ export function ouvrirOrganisation(ctx) {
       el("ul", { class: "planning-organisation__liste" }, d.membres.map((m) => el("li", {}, lienElement("membres", m, ctx), m.compte_id ? el("span", { class: "texte-doux texte-petit" }, " · compte") : null))),
       el("button", { type: "button", class: "bouton bouton--petit", onclick: () => ouvrirElement("membres", null, ctx) }, "+ Membre"),
     ),
+    sectionArchives(ctx),
   );
   ouvrirPanneau("Organiser le planning", contenu);
 }

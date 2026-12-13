@@ -373,6 +373,7 @@ REGLES: dict[tuple[str, str], Regle] = {
     # Planning : structure avec la permission planning ; une tâche se modifie aussi par son
     # responsable ou ses intervenants (dates, avancement, intervenants : contrôle dans la route).
     ("GET", "/api/planning"): LECTURE,
+    ("GET", "/api/planning/archives"): LECTURE,
     ("GET", "/api/planning/comparaison"): LECTURE,
     ("GET", "/api/planning/comparaison/export"): LECTURE,
     ("POST", "/api/planning/{chemin}"): PLAN,

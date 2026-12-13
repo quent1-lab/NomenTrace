@@ -78,6 +78,12 @@ def read_planning(
     return round_output(resultat)
 
 
+@router.get("/archives")
+def read_archives(conn: Conn) -> dict:
+    """Éléments archivés, pour les désarchiver depuis l'écran."""
+    return planning.list_archives(conn)
+
+
 @router.post("/taches", status_code=201)
 def create_tache(corps: TacheCreation, conn: Conn) -> dict:
     return planning_taches.create_tache(conn, corps.model_dump(exclude_unset=True))

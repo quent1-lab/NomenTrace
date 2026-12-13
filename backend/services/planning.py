@@ -194,6 +194,26 @@ def desarchiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
             toucher(conn, table, identifiant)
 
 
+_ARCHIVES: dict[str, str] = {
+    "membres": "SELECT id, nom, NULL AS parent FROM membre WHERE archive = 1",
+    "poles": "SELECT id, nom, NULL AS parent FROM pole WHERE archive = 1",
+    "lots": "SELECT l.id, l.nom, p.nom AS parent FROM lot_planning l"
+    " JOIN pole p ON p.id = l.pole_id WHERE l.archive = 1",
+    "taches": "SELECT t.id, t.nom, COALESCE(m.nom, l.nom) AS parent, t.debut, t.fin FROM tache t"
+    " LEFT JOIN tache m ON m.id = t.parent_id"
+    " LEFT JOIN lot_planning l ON l.id = COALESCE(t.lot_id, m.lot_id) WHERE t.archive = 1",
+    "periodes": "SELECT id, nom, NULL AS parent, debut, fin FROM periode WHERE archive = 1",
+    "jalons": "SELECT id, nom, NULL AS parent, date, instantane_le FROM jalon WHERE archive = 1",
+}
+
+
+def list_archives(conn: sqlite3.Connection) -> dict[str, list[dict]]:
+    """Éléments archivés du planning, par sorte, avec le nom de leur parent (lot, tâche, pôle)."""
+    return {
+        sorte: db.fetch_all(conn, requete + " ORDER BY 1") for sorte, requete in _ARCHIVES.items()
+    }
+
+
 # --- Membres --------------------------------------------------------------------------------
 
 

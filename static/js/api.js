@@ -412,10 +412,13 @@ export const api = {
   createTache: (valeurs) => requete("POST", "/api/planning/taches", valeurs),
   patchTache: (id, modifs) => requete("PATCH", `/api/planning/taches/${encodeURIComponent(id)}`, modifs),
   archiverTache: (id) => requete("POST", `/api/planning/taches/${encodeURIComponent(id)}/archiver`),
+  desarchiverTache: (id) => requete("POST", `/api/planning/taches/${encodeURIComponent(id)}/desarchiver`),
+  getArchivesPlanning: () => requete("GET", "/api/planning/archives"),
   getDecalage: (id) => requete("GET", `/api/planning/taches/${encodeURIComponent(id)}/decalage`),
   appliquerDecalage: (id) => requete("POST", `/api/planning/taches/${encodeURIComponent(id)}/decalage`),
   // chemin : membres, poles, lots, periodes ou jalons.
   createElementPlanning: (chemin, valeurs) => requete("POST", `/api/planning/${chemin}`, valeurs),
   patchElementPlanning: (chemin, id, modifs) => requete("PATCH", `/api/planning/${chemin}/${encodeURIComponent(id)}`, modifs),
   archiverElementPlanning: (chemin, id) => requete("POST", `/api/planning/${chemin}/${encodeURIComponent(id)}/archiver`),
+  desarchiverElementPlanning: (chemin, id) => requete("POST", `/api/planning/${chemin}/${encodeURIComponent(id)}/desarchiver`),
 };

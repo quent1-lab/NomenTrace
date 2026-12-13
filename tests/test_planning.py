@@ -316,3 +316,29 @@ def test_calcul_date_du_jour_en_parametre(conn_vide: sqlite3.Connection) -> None
     apres = planning_lecture.get_planning(conn_vide, date(2026, 12, 1))
     assert avant["poles"][0]["lots"][0]["taches"][0]["en_retard"] is False
     assert apres["poles"][0]["lots"][0]["taches"][0]["en_retard"] is True
+
+
+def test_archives_listees_et_desarchivees(client: TestClient) -> None:
+    """Les éléments archivés se lisent (avec leur parent) pour être désarchivés à l'écran."""
+    lot = _lot(client)
+    tache = _tache(client, lot, "2026-12-01", "2026-12-05")
+    periode = _cree(client, "periodes", nom="Semestre", debut="2026-09-01", fin="2027-01-31")
+    jalon = _cree(client, "jalons", nom="Revue", date="2027-03-01")
+    for chemin, identifiant in (
+        ("taches", tache),
+        ("periodes", periode["id"]),
+        ("jalons", jalon["id"]),
+    ):
+        assert client.post(f"/api/planning/{chemin}/{identifiant}/archiver").status_code == 200
+
+    reponse = client.get("/api/planning/archives")
+    assert reponse.status_code == 200, reponse.text
+    archives = reponse.json()
+    assert [(t["id"], t["parent"]) for t in archives["taches"]] == [(tache, "Châssis")]
+    assert [p["id"] for p in archives["periodes"]] == [periode["id"]]
+    assert [j["id"] for j in archives["jalons"]] == [jalon["id"]]
+    assert archives["poles"] == [] and archives["lots"] == [] and archives["membres"] == []
+
+    assert client.post(f"/api/planning/taches/{tache}/desarchiver").status_code == 200
+    assert client.get("/api/planning/archives").json()["taches"] == []
+    assert tache in _toutes(_planning(client))

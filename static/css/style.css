@@ -4963,6 +4963,30 @@ body.peut-ecrire .table--composants .colonne-fixe {
   padding-left: var(--espace-4);
 }
 
+/* Organisation : éléments archivés, un bouton « Désarchiver » par ligne. */
+.planning-archives__groupe h4 {
+  margin: var(--espace-2) 0 var(--espace-1);
+}
+
+.planning-archives__liste {
+  padding-left: 0;
+  list-style: none;
+}
+
+.planning-archives__ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-2);
+  padding: var(--espace-1) 0;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.planning-archives__nom {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Téléphone : « Mes tâches ». */
 .planning-mobile__groupe {
   display: flex;
