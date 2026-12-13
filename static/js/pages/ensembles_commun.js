@@ -54,7 +54,8 @@ export function barreProgression(libelleTexte, valeur, total, vide) {
 }
 
 // Montant d'un ensemble, signalé partiel s'il manque des prix. Le coût matière compte toutes
-// les pièces affectées ; la dépense (champ « depense_ht ») déduit le stock interne.
+// les pièces affectées ; la dépense (champ « depense_ht ») déduit le stock interne et compte les
+// pièces achetées au prix moyen prévu (devis pour la part commandée, relevé pour le reste).
 export function texteCout(ensemble, champ = "cout_ht") {
   const partiel = ensemble.nb_lignes_non_chiffrees > 0;
   return [

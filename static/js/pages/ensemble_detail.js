@@ -33,6 +33,13 @@ function coutLigne(ligne, champ = "cout_ligne_ht") {
   return ligne.avancement === "Hors achat" ? "—" : el("span", { class: "a-chiffrer" }, "à chiffrer");
 }
 
+// Bulle de la dépense : le prix moyen prévu d'une pièce, quand il diffère du prix relevé.
+function prixPrevu(ligne) {
+  const prevu = ligne.pu_achat_prevu_ht;
+  if (prevu === null || ligne.pu_ht === null || Math.abs(prevu - ligne.pu_ht) < 0.01) return null;
+  return `Pièces à acheter au prix moyen prévu : ${formatMontant(prevu)} HT la pièce (commandées au prix du devis, le reste au prix relevé).`;
+}
+
 async function enregistrerQte(ligne, modifs) {
   if (modifs.qte_affectee === 0) {
     throw new Error("Une quantité affectée doit être supérieure à zéro. Pour retirer le composant, utiliser ×.");
@@ -76,7 +83,7 @@ function ligneComposant(ligne) {
     el("td", {}, libelle(ligne.statut_appro)),
     el("td", { class: "nombre" }, formatMontant(ligne.pu_ht)),
     el("td", { class: "nombre" }, coutLigne(ligne)),
-    el("td", { class: "nombre" }, coutLigne(ligne, "depense_ligne_ht")),
+    el("td", { class: "nombre", title: prixPrevu(ligne) }, coutLigne(ligne, "depense_ligne_ht")),
     el("td", { class: "nombre" }, modifiable ? el("button", { type: "button", class: "bouton-icone", title: "Retirer de l'ensemble", onclick: () => retirer(ligne) }, "×") : null),
   );
 }

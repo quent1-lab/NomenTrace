@@ -104,3 +104,51 @@ def test_cumul_racine_et_ecarts(client_essai: TestClient) -> None:
     repartition = client_essai.get("/api/ensembles/repartition", params={"cumul": "true"}).json()
     robot_par_bloc = [r for r in repartition if r["ensemble_code"] == "ROBOT"]
     assert sum(r["depense_ht"] for r in robot_par_bloc) == pytest.approx(120, abs=TOLERANCE)
+
+
+# --- Dépense au prix moyen prévu (estimation finale, 13/12) ----------------------------------
+# Prix moyen prévu d'une pièce achetée = estimation finale du composant / pièces achetées
+# prévues (commandées + reste à commander arrondi au lot). Sans commande, c'est le PU HT.
+
+
+def _commander(client: TestClient, composant: str, qte: int, pu: float) -> None:
+    numero = client.post("/api/commandes", json={"fournisseur_nom": "Mouser"}).json()["numero"]
+    ligne = {"composant_id": composant, "qte_commandee": qte, "pu_ht_devis": pu}
+    assert client.post(f"/api/commandes/{numero}/lignes", json=ligne).status_code == 201
+    assert client.patch(f"/api/commandes/{numero}", json={"statut": "Commande"}).status_code == 200
+
+
+def test_depense_au_prix_du_devis_retombe_sur_l_estimation(client_essai: TestClient) -> None:
+    """4 commandés à 26, 6 encore au relevé de 20 : 224 €, soit 22,40 la pièce ; A (6) 134,40,
+    B (4) 89,60. Le coût matière reste au relevé : 120 et 80."""
+    moteur = _creer(client_essai, qte_disponible=0)
+    _commander(client_essai, moteur, 4, 26)
+    ensembles = _deux_ensembles(client_essai, moteur)
+    a, b = ensembles["AAA"], ensembles["BBB"]
+    assert a["depense_ht"] == pytest.approx(134.4, abs=TOLERANCE)
+    assert b["depense_ht"] == pytest.approx(89.6, abs=TOLERANCE)
+    assert a["cout_ht"] == pytest.approx(120, abs=TOLERANCE)
+    composant = client_essai.get(f"/api/composants/{moteur}").json()["composant"]
+    assert a["depense_ht"] + b["depense_ht"] == pytest.approx(
+        composant["estimation_finale_ht"], abs=TOLERANCE
+    )
+
+
+def test_stock_puis_devis(client_essai: TestClient) -> None:
+    """4 en stock, 6 commandés à 26 : 156 € pour 6 pièces ; A achète 3,6 pièces (93,60),
+    B 2,4 (62,40)."""
+    moteur = _creer(client_essai)
+    _commander(client_essai, moteur, 6, 26)
+    ensembles = _deux_ensembles(client_essai, moteur)
+    assert ensembles["AAA"]["depense_ht"] == pytest.approx(93.6, abs=TOLERANCE)
+    assert ensembles["BBB"]["depense_ht"] == pytest.approx(62.4, abs=TOLERANCE)
+
+
+def test_surcommande_reste_au_projet(client_essai: TestClient) -> None:
+    """12 commandés à 20 pour un besoin de 10 : 20 la pièce, A 120 et B 80 ; les 40 € des deux
+    pièces en trop restent au projet."""
+    moteur = _creer(client_essai, qte_disponible=0)
+    _commander(client_essai, moteur, 12, 20)
+    ensembles = _deux_ensembles(client_essai, moteur)
+    assert ensembles["AAA"]["depense_ht"] == pytest.approx(120, abs=TOLERANCE)
+    assert ensembles["BBB"]["depense_ht"] == pytest.approx(80, abs=TOLERANCE)

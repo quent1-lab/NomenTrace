@@ -166,7 +166,7 @@ function vueArbre(arbre, rafraichir) {
     el(
       "p",
       { class: "texte-doux texte-petit" },
-      "Le budget du projet descend l'arbre : les ensembles verrouillés gardent leur montant, les composants affectés directement au parent prennent leur coût matière, et le reste est partagé à parts égales entre les autres sous-ensembles. Le coût matière compte toutes les pièces affectées ; le montant à dépenser en retire le stock déjà disponible, réparti entre les ensembles au prorata de leurs pièces.",
+      "Le budget du projet descend l'arbre : les ensembles verrouillés gardent leur montant, les composants affectés directement au parent prennent leur coût matière, et le reste est partagé à parts égales entre les autres sous-ensembles. Le coût matière compte toutes les pièces affectées ; le montant à dépenser en retire le stock déjà disponible, réparti entre les ensembles au prorata de leurs pièces, et compte les pièces à acheter au prix moyen prévu : celles déjà commandées au prix du devis, les autres au prix relevé.",
     ),
     el(
       "p",
