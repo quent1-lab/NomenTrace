@@ -130,6 +130,25 @@ def create_attribut(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> dict:
     return get_attribut(conn, code)
 
 
+# Attributs d'exemple proposés en un clic à un projet qui démarre (DON-05), jamais créés
+# d'office : universels, ils servent l'arbre des ensembles (masse, puissance).
+EXEMPLES: tuple[dict[str, str], ...] = (
+    {"libelle": "Masse", "type": "nombre", "unite": "g"},
+    {"libelle": "Puissance", "type": "nombre", "unite": "W"},
+    {"libelle": "Tension nominale", "type": "nombre", "unite": "V"},
+)
+
+
+def create_exemples(conn: sqlite3.Connection) -> list[str]:
+    """Crée ceux des attributs d'exemple qui manquent ; renvoie les codes créés."""
+    existants = {ligne["code"] for ligne in db.fetch_all(conn, "SELECT code FROM attribut")}
+    crees = []
+    for exemple in EXEMPLES:
+        if code_depuis_libelle(exemple["libelle"]) not in existants:
+            crees.append(create_attribut(conn, exemple)["code"])
+    return crees
+
+
 def patch_attribut(conn: sqlite3.Connection, code: str, modifications: dict[str, Any]) -> dict:
     """Renomme, change l'unité, l'ordre ou l'état actif ; le code et le type restent.
 

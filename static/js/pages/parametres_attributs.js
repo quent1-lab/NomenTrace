@@ -86,6 +86,20 @@ function ligneAttribut(attributs, index) {
   );
 }
 
+// Attributs d'exemple : ceux qui manquent parmi Masse, Puissance, Tension nominale.
+const EXEMPLES = [["masse", "Masse (g)"], ["puissance", "Puissance (W)"], ["tension_nominale", "Tension nominale (V)"]];
+
+export function boutonExemples(attributs, apres) {
+  const manquants = EXEMPLES.filter(([code]) => !attributs.some((a) => a.code === code));
+  // Attributs imposés par le dossier : c'est à lui de les fournir.
+  if (!manquants.length || familleImposee("attributs")) return null;
+  return el(
+    "button",
+    { type: "button", class: "bouton bouton--discret si-attributs", title: "Attributs universels, utiles à l'arbre des ensembles ; modifiables ensuite", onclick: () => apres(() => api.createAttributsExemples()) },
+    `Ajouter les attributs d'exemple : ${manquants.map(([, titre]) => titre).join(", ")}`,
+  );
+}
+
 function formulaireAttribut() {
   const libelle = el("input", { class: "champ", type: "text", placeholder: "Libellé (ex. Tension)", maxlength: "60", "aria-label": "Libellé" });
   const type = el("select", { class: "champ", "aria-label": "Type" }, Object.entries(TYPES_ATTRIBUT).map(([code, texte]) => el("option", { value: code }, texte)));
@@ -162,6 +176,7 @@ function rendre() {
         ? el("p", { class: "texte-doux texte-petit" }, "Changer l'unité d'un nombre convertit les valeurs déjà saisies quand c'est possible (g en kg, W en kW) ; une unité d'une autre grandeur est refusée.")
         : null,
       formulaireAttribut(),
+      boutonExemples(attributs, executer),
     ),
     ...attributs.filter((a) => a.type === "liste").map(sectionValeurs),
   );

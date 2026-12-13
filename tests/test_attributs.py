@@ -380,3 +380,15 @@ def test_calcul_refuse_hors_type_nombre(client_attributs: TestClient) -> None:
     reponse = client_attributs.get("/api/attributs/materiau/calcul")
     assert reponse.status_code == 400
     assert "nombre" in reponse.json()["erreur"]
+
+
+def test_attributs_d_exemple(client_essai: TestClient) -> None:
+    """En un clic : Masse (g), Puissance (W), Tension nominale (V), seulement ceux qui manquent."""
+    _creer_attribut(client_essai, "Masse", "nombre", "kg")
+    reponse = client_essai.post("/api/attributs/exemples")
+    assert reponse.status_code == 201, reponse.text
+    assert reponse.json()["crees"] == ["puissance", "tension_nominale"]
+    attributs = {a["code"]: a for a in client_essai.get("/api/attributs").json()}
+    assert attributs["masse"]["unite"] == "kg"
+    assert (attributs["puissance"]["unite"], attributs["tension_nominale"]["unite"]) == ("W", "V")
+    assert client_essai.post("/api/attributs/exemples").json()["crees"] == []

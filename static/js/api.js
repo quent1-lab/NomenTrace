@@ -283,6 +283,7 @@ export const api = {
 
   getAttributs: () => requete("GET", "/api/attributs"),
   createAttribut: (valeurs) => requete("POST", "/api/attributs", valeurs),
+  createAttributsExemples: () => requete("POST", "/api/attributs/exemples"),
   patchAttribut: (code, modifs) => requete("PATCH", `/api/attributs/${encodeURIComponent(code)}`, modifs),
   createValeurAttribut: (code, libelle) => requete("POST", `/api/attributs/${encodeURIComponent(code)}/valeurs`, { libelle }),
   patchValeurAttribut: (code, valeur, modifs) =>

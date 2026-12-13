@@ -29,6 +29,11 @@ def create_attribut(corps: AttributCreation, conn: Conn) -> dict:
     return attributs.create_attribut(conn, corps.model_dump())
 
 
+@router.post("/exemples", status_code=201)
+def create_exemples(conn: Conn) -> dict:
+    return {"crees": attributs.create_exemples(conn)}
+
+
 @router.patch("/{code}")
 def update_attribut(code: str, corps: AttributModif, conn: Conn) -> dict:
     return attributs.patch_attribut(conn, code, corps.model_dump(exclude_unset=True))

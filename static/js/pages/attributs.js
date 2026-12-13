@@ -9,6 +9,7 @@ import { formatMontant, formatNombre, formatPourcent } from "../format.js";
 import { lienRoute, remplacerRoute } from "../router.js";
 import { afficherErreur, el, largeur } from "../ui.js";
 import { valeursListe } from "../valeurs.js";
+import { boutonExemples } from "./parametres_attributs.js";
 
 const FILTRES = ["bloc", "ensemble", "mode_appro"];
 
@@ -246,7 +247,15 @@ export async function afficherAttributs(conteneur, parametres) {
   if (!attributs.length) {
     conteneur.replaceChildren(
       el("h1", {}, "Analyse des attributs"),
-      el("p", { class: "texte-doux" }, "Aucun attribut n'est défini. ", el("a", { href: lienRoute("/parametres", { onglet: "attributs" }) }, "Créer un attribut"), " (la tension, par exemple) pour analyser sa répartition."),
+      el("p", { class: "texte-doux" }, "Aucun attribut n'est défini. ", el("a", { href: lienRoute("/parametres", { onglet: "attributs" }) }, "Créer un attribut"), " (la tension, par exemple) pour analyser sa répartition, ou partir des attributs d'exemple."),
+      boutonExemples(attributs, async (action) => {
+        try {
+          await action();
+          await afficherAttributs(conteneur, parametres);
+        } catch (erreur) {
+          afficherErreur(erreur);
+        }
+      }),
     );
     return;
   }
