@@ -18,6 +18,7 @@ from backend.services import (
     listes,
     obligatoires,
     parametres,
+    prix_achat,
     saisie,
     visas,
 )
@@ -272,6 +273,7 @@ def get_fiche(conn: sqlite3.Connection, identifiant: str) -> dict:
             )
         ],
         "attributs": valeurs,
+        "dernier_achat": prix_achat.dernier_achat(conn, composant),
         "visa": visas.get_visa(conn, identifiant),
         "affectations": db.fetch_all(conn, affectations_sql, cle),
         "lignes_commande": db.fetch_all(

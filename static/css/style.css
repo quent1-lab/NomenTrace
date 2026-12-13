@@ -1145,6 +1145,22 @@ td.editable:hover {
   stroke-width: 1.8;
 }
 
+/* Dernier prix payé, sous le prix relevé (DON-04). */
+.fiche-prix__achat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: var(--espace-1);
+  padding-top: var(--espace-2);
+  border-top: 1px dashed var(--couleur-bordure);
+}
+
+.fiche-prix__ecart {
+  color: var(--couleur-surveiller);
+  font-weight: 600;
+}
+
 .fiche-prix__fournisseur {
   font-size: 1.05rem;
   font-weight: 600;

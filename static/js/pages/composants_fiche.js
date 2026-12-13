@@ -255,7 +255,41 @@ function suivi(fiche, allerA) {
   );
 }
 
-function blocPrixFournisseur(c, statuts) {
+// Dernier prix payé (ligne engagée la plus récente à prix connu), comparé au relevé à la pièce.
+// Le relevé ne change que sur confirmation (DON-04) : le serveur propose la valeur, déjà
+// ramenée au lot et à la base de saisie du composant.
+function dernierAchat(c, dernier, { modifiable, surReporte }) {
+  if (!dernier) return null;
+  const ecart = dernier.ecart_piece_ht;
+  const egal = ecart !== null && Math.abs(ecart) < 0.01;
+  const reporter = async () => {
+    const avant = c.pu_releve === null ? "vide" : `${formatMontant(c.pu_releve)} ${c.base_prix_releve}`;
+    const question = `Reporter le dernier prix d'achat sur la fiche ?\n\nPU relevé : ${avant} → ${formatMontant(dernier.releve_propose)} ${c.base_prix_releve}`
+      + (c.qte_par_lot > 1 ? ` (le lot de ${formatNombre(c.qte_par_lot)})` : "") + ".";
+    if (!confirm(question)) return;
+    try {
+      await api.patchComposant(c.id, { pu_releve: dernier.releve_propose, modifie_le: c.modifie_le });
+      masquerErreur();
+      await surReporte();
+    } catch (erreur) {
+      afficherErreur(erreur);
+    }
+  };
+  const date = dernier.date_commande ? ` du ${formatDate(dernier.date_commande)}` : "";
+  return el(
+    "div",
+    { class: "fiche-prix__achat" },
+    el("div", {}, "Dernier achat ", el("strong", {}, `${formatMontant(dernier.pu_piece_ht)} HT`), " la pièce",
+      el("span", { class: "texte-doux" }, ` · ${dernier.commande_numero}${date}`)),
+    ecart === null
+      ? null
+      : el("div", { class: egal ? "texte-doux" : "fiche-prix__ecart" },
+        egal ? "Égal au prix relevé." : `${ecart > 0 ? "+" : "−"}${formatMontant(Math.abs(ecart))} la pièce par rapport au prix relevé.`),
+    modifiable && !egal ? el("button", { type: "button", class: "bouton-lien", onclick: reporter }, "Reporter sur la fiche") : null,
+  );
+}
+
+function blocPrixFournisseur(c, statuts, dernier = null, options = {}) {
   const prix = c.pu_ht === null
     ? [el("div", { class: "fiche-prix__montant" }, c.mode_appro === "Achat" ? "à chiffrer" : "—")]
     : [
@@ -270,7 +304,7 @@ function blocPrixFournisseur(c, statuts) {
   return el(
     "section",
     { class: "fiche-prix" },
-    el("div", {}, el("div", { class: "texte-doux texte-petit" }, "Prix"), ...prix),
+    el("div", {}, el("div", { class: "texte-doux texte-petit" }, "Prix"), ...prix, dernierAchat(c, dernier, options)),
     el(
       "div",
       {},
@@ -659,7 +693,7 @@ export async function ouvrirFiche(id, { ensembles, fournisseurs, surChangement, 
     "div",
     {},
     suivi(fiche, allerA),
-    blocPrixFournisseur(c, statuts),
+    blocPrixFournisseur(c, statuts, fiche.dernier_achat, { modifiable, surReporte: () => rafraichir() }),
     el("nav", { class: "onglets onglets--fiche", role: "tablist", "aria-label": "Sections de la fiche" }, boutonsOnglets),
     corpsOnglet,
   );
