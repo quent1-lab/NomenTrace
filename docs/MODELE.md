@@ -117,7 +117,7 @@ Aucune vue ne lit non plus la date du jour directement : celles qui comparent un
 | `v_ensemble_descendant` | Chaque ensemble face à lui-même et à tous ses descendants non archivés (requête récursive). |
 | `v_ensemble_cumul` | Mêmes indicateurs que `v_ensemble`, « cumulés » : l'ensemble et tous ses descendants, plus le nombre de sous-ensembles. |
 | `v_ensemble_bloc_cumul` | Répartition par bloc d'un ensemble et de ses descendants. |
-| `v_ensemble_composant` | Chaque affectation avec coût matière de ligne, part à dépenser, quantité montée, reste à monter. |
+| `v_ensemble_composant` | Chaque affectation avec coût matière de ligne, prix moyen prévu d'une pièce (`pu_achat_prevu_ht`, migration 044), part à dépenser, quantité montée, reste à monter. |
 | `v_ensemble_bloc` | Répartition de chaque ensemble par bloc. |
 | `v_incoherence` | Signalements : sur-affectation, affecté non commandé, monté au-delà de l'affectation, monté sans affectation. |
 | `v_commande` | Commandes avec montant des articles, totaux HT/TTC, indicateurs `engagee` et `en_retard`. |
@@ -337,18 +337,34 @@ cout_ligne_ht        = qte_affectee * pu_ht              (coût matière, stock 
 part_achetee         = 0 si mode_appro <> 'Achat'
                        sinon MAX(0, qte_besoin - qte_disponible) / qte_besoin
                        (besoin nul : 0 s'il y a du stock, 1 sinon)
-depense_ligne_ht     = cout_ligne_ht * part_achetee      (NULL sans prix)
+pu_achat_prevu_ht    = estimation_finale_ht du composant
+                       / (qte_commandee + reste_a_commander_lots * qte_par_lot)
+                       (pu_ht si ce diviseur est nul)    (prix moyen prévu d'une pièce)
+depense_ligne_ht     = qte_affectee * pu_achat_prevu_ht * part_achetee   (NULL sans prix)
+                       (0 hors mode Achat ; besoin nul : qte_affectee * pu_achat_prevu_ht
+                       s'il n'y a pas de stock)
 cout_ht, depense_ht  = sommes des lignes de l'ensemble (propre) ou de sa branche (cumul)
 ```
 
 Le stock déjà disponible couvre d'abord le besoin, et chaque ensemble en profite au
 prorata de ses pièces : un moteur à 20 € HT, besoin 10, 4 disponibles, affecté 6 à A et 4
 à B, coûte 120 € et 80 € en matière, et fait dépenser 72 € et 48 €, soit les 120 € achetés.
+Depuis la migration 044, la dépense d'une ligne n'est plus valorisée au prix relevé mais au prix moyen
+prévu d'une pièce : l'estimation finale du composant, divisée par les pièces achetées prévues
+(déjà commandées, plus le reste à commander en lots entiers), c'est-à-dire le prix du devis pour
+la part commandée et le prix relevé pour le reste. Tant qu'un achat sans prix relevé reste à
+commander, ce prix est inconnu et la ligne reste à chiffrer. Sans commande, ce prix est le prix relevé et la dépense ne change pas.
+Le coût matière, lui, reste au prix relevé. Exemple : un composant relevé à 20 € HT, besoin 10,
+dont 4 commandés à 26 € : l'estimation finale est 4 * 26 + 6 * 20 = 224 €, soit 22,40 € la pièce ; un
+ensemble qui en reçoit 6 dépense 134,40 € et un ensemble qui en reçoit 4 dépense 89,60 €. Le surplus de lot, la surcommande et la
+rechange restent au projet : la somme des ensembles retombe sur l'estimation finale moins ces
+parts.
+
 La rechange n'est affectée à aucun ensemble : elle reste dans la dépense du projet
 (`total_ht`), pas dans celle des ensembles. Il en va de même du surplus d'un lot : des vis vendues par 100 à 12 € HT, besoin 230,
 coûtent 36 € au projet (3 lots), et un ensemble qui en reçoit 50 compte 6 € (50 pièces à
 0,12 €). La différence entre le projet et la somme de ses ensembles vient de la rechange,
-du surplus des lots et des composants non affectés.
+du surplus des lots, de la surcommande et des composants non affectés.
 
 Montage (`v_ensemble_composant`, `v_ensemble`) :
 

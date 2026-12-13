@@ -362,7 +362,9 @@ L'écran Ensembles présente les ensembles physiques de trois façons, par ses o
 Chaque ensemble porte deux montants. Le coût matière vaut toutes les pièces affectées à
 leur prix, y compris celles qu'on a déjà en stock : c'est ce que vaut l'ensemble. Le
 montant à dépenser en retire le stock déjà disponible : c'est ce que l'ensemble coûtera
-réellement en achats. Quand un composant en stock sert à plusieurs ensembles, chacun
+réellement en achats, au prix moyen prévu d'une pièce (celles déjà commandées au prix du
+devis, les autres au prix relevé). Quand le prix moyen prévu diffère du prix relevé, la
+cellule de dépense d'une ligne, dans la fiche d'un ensemble, l'indique en bulle. Quand un composant en stock sert à plusieurs ensembles, chacun
 profite du stock au prorata de ses pièces. Un composant fabriqué, prêté ou donné n'a rien
 à dépenser, et les pièces de rechange restent comptées au niveau du projet seulement.
 
