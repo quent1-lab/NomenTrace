@@ -152,3 +152,13 @@ def test_surcommande_reste_au_projet(client_essai: TestClient) -> None:
     ensembles = _deux_ensembles(client_essai, moteur)
     assert ensembles["AAA"]["depense_ht"] == pytest.approx(120, abs=TOLERANCE)
     assert ensembles["BBB"]["depense_ht"] == pytest.approx(80, abs=TOLERANCE)
+
+
+def test_sans_prix_la_ligne_reste_a_chiffrer(client_essai: TestClient) -> None:
+    """Sans prix relevé et sans commande, l'estimation finale du composant vaut 0 : la dépense de
+    la ligne reste inconnue (affichée « à chiffrer »), pas 0."""
+    moteur = _creer(client_essai, pu_releve=None)
+    _deux_ensembles(client_essai, moteur)
+    lignes = client_essai.get("/api/ensembles/AAA/composants").json()
+    assert lignes[0]["depense_ligne_ht"] is None
+    assert lignes[0]["pu_achat_prevu_ht"] is None

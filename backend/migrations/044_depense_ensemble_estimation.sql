@@ -6,8 +6,9 @@
 --                       / (qte_commandee + reste_a_commander_lots * qte_par_lot)
 -- c'est-à-dire la part commandée au prix du devis et le reste au prix relevé, divisés par les
 -- pièces réellement achetées (lots entiers : le surplus d'un lot reste au projet, ACH-08).
--- Sans pièce achetée prévue, le PU HT. La somme des ensembles retombe ainsi sur l'estimation
--- finale du composant, moins la rechange, le surplus de lot et la surcommande.
+-- Sans pièce achetée prévue, le PU HT ; inconnu si un achat sans prix reste à commander.
+-- La somme des ensembles retombe ainsi sur l'estimation finale du composant, moins la
+-- rechange, le surplus de lot et la surcommande.
 -- Aucun arrondi : il se fait à la sortie de l'API.
 
 DROP VIEW v_ensemble_composant;
@@ -24,10 +25,14 @@ WITH montage AS (
     GROUP BY ensemble_code, composant_id
 ),
 prix AS (
+    -- Un achat sans prix relevé qui reste à commander laisse l'estimation incomplète : le prix
+    -- moyen est alors inconnu (la ligne reste « à chiffrer »), comme avec le seul prix relevé.
     SELECT id,
-           COALESCE(estimation_finale_ht
-                    / NULLIF(qte_commandee + reste_a_commander_lots * qte_par_lot, 0),
-                    pu_ht) AS pu_achat_prevu_ht
+           CASE WHEN sans_prix_a_commander = 1 THEN NULL
+                ELSE COALESCE(estimation_finale_ht
+                              / NULLIF(qte_commandee + reste_a_commander_lots * qte_par_lot, 0),
+                              pu_ht)
+           END AS pu_achat_prevu_ht
     FROM v_composant
 )
 SELECT a.id                            AS affectation_id,
