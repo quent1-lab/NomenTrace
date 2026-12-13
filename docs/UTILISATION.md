@@ -166,7 +166,7 @@ valeurs déjà saisies (g en kg, W en kW) et laisse une ligne de journal par com
 l'unité d'une autre grandeur est refusé tant que des valeurs sont saisies. Le même contrôle
 vaut quand un dossier modifie l'unité d'un attribut qu'il impose. Un projet qui démarre peut
 ajouter en un clic les attributs d'exemple, Masse (g), Puissance (W) et Tension nominale (V),
-par le bouton de cette page ou celui de l'écran Attributs quand il est vide. Le bouton n'ajoute
+par le bouton de cette page. Le bouton n'ajoute
 que ceux qui manquent, un attribut du même nom sous un autre code compte comme présent, et il
 disparaît quand le dossier impose les attributs.
 
@@ -583,11 +583,19 @@ fournisseur, dont les lignes portent le reste à commander et un PU HT vide, à 
 le devis arrive. Les composants sans fournisseur sont listés à part, avec un lien vers
 leur fiche.
 
-Dans les listes où l'on coche ou saisit (composants à ajouter à un devis ou à une commande,
-réceptions, commandes communes, choix des composants d'un ensemble, revue d'un import,
-nettoyage), l'identifiant ouvre la fiche dans un nouvel onglet : ce qui est en cours reste
-intact. Une petite icône à côté de l'identifiant ouvre directement la page produit, quand le
-composant en a une et que la liste la connaît.
+Cliquer l'identifiant d'un composant ouvre sa fiche dans le panneau latéral, sans quitter
+l'écran où l'on est : lignes, ajout et réception d'une commande, détail d'un ensemble, page de
+montage, stock et mouvements, tableau de bord, fiche d'un fournisseur, nettoyage, revue d'un
+import et récapitulatif de réception. Une modification faite dans la fiche se voit aussitôt
+sur les lignes d'une commande, le détail d'un ensemble, la page de montage et le stock.
+Hors de l'écran Composants, la fiche ouverte ainsi n'a pas de bouton « Dupliquer ». Ctrl+clic ou
+clic du milieu sur l'identifiant l'ouvrent dans un nouvel onglet. Dans les listes qui se
+trouvent déjà dans un panneau (composants à ajouter à une demande de devis, affectation à un
+ensemble, création) et dans les commandes communes, l'identifiant ouvre toujours un nouvel
+onglet : ce qui est en cours reste intact. Une petite icône à côté de l'identifiant ouvre
+directement la page produit, quand le composant en a une et que la liste la connaît. Dans la
+grille « Remplir les attributs », l'icône à côté de l'identifiant ouvre la fiche dans un nouvel
+onglet.
 
 ### Le suivi du service achats
 
@@ -924,22 +932,12 @@ Le bouton « Exporter » télécharge la comparaison en classeur Excel, nommé `
 
 ## Analyser les caractéristiques
 
-L'écran Attributs choisit une caractéristique et montre la répartition des composants par
-valeur : nombre de composants, de pièces, coût HT, et la part « non renseigné ». On peut
-restreindre à un bloc, un ensemble ou un mode d'approvisionnement. Un clic sur une valeur
-ouvre l'écran Composants filtré sur elle. Les composants pour lesquels l'attribut est sans objet
-forment une ligne à part, qui ouvre la liste filtrée sur « sans objet ». Pour un attribut
-numérique, les options avancées calculent la somme et la moyenne, pondérées ou non par le
-nombre de pièces. C'est ainsi qu'on obtient, par exemple, la liste des tensions présentes
-dans un projet.
-
-Un attribut de type nombre propose trois onglets : Par valeur (la répartition ci-dessus),
-Par bloc et Par ensemble. Par bloc donne la somme de chaque bloc, valeur par composant
-multipliée par sa quantité de besoin, avec sa part du total du projet. Par ensemble suit
-l'arbre des ensembles : la somme se fait sur la quantité affectée et cumule les
-sous-ensembles, la part se lit dans le parent, et une dernière ligne « Hors ensemble » compte
-le besoin qu'aucun ensemble n'absorbe. Chaque tableau indique les pièces sans valeur et se
-termine par le total du projet ; les chiffres sont ceux du schéma des ensembles.
+Il n'existe pas d'écran dédié aux attributs. Les caractéristiques se lisent là où l'on travaille
+déjà. L'écran Composants filtre et trie sur un attribut, affiche ses colonnes (bouton
+« Colonnes ») et propose l'onglet « Remplir les attributs » pour la saisie. Le schéma des
+ensembles donne, pour un attribut de type nombre choisi dans « Afficher : », la somme de chaque ensemble : elle se fait
+sur la quantité affectée, cumule les sous-ensembles et se termine par le total du projet. Un
+composant pour lequel l'attribut est sans objet n'entre pas dans la somme.
 
 ## Travailler avec l'équipe par Excel
 
