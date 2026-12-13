@@ -99,16 +99,17 @@ function tableJetons(reglage, recharger) {
       {},
       el("td", {}, j.nom),
       estAdmin() ? el("td", {}, j.proprietaire) : null,
-      el("td", {}, horodatage(j.cree_le)),
+      el("td", { class: "jetons__cree" }, horodatage(j.cree_le)),
       el("td", {}, horodatage(j.dernier_usage)),
       el("td", {}, revoquer),
     );
   });
-  const entetes = ["Nom", estAdmin() ? "Compte" : null, "Créé le", "Dernier usage", ""].filter((t) => t !== null);
+  // « Créé le » se masque au téléphone : le bouton « Révoquer » reste visible sans défiler.
+  const entetes = [["Nom"], estAdmin() ? ["Compte"] : null, ["Créé le", "jetons__cree"], ["Dernier usage"], [""]].filter(Boolean);
   return el(
     "div",
     { class: "table-cadre" },
-    el("table", { class: "table table--dense" }, el("thead", {}, el("tr", {}, entetes.map((t) => el("th", {}, t)))), el("tbody", {}, lignes)),
+    el("table", { class: "table table--dense" }, el("thead", {}, el("tr", {}, entetes.map(([t, classe]) => el("th", classe ? { class: classe } : {}, t)))), el("tbody", {}, lignes)),
   );
 }
 

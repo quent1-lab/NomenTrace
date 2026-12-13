@@ -5506,6 +5506,11 @@ a.tb-ens:hover .tb-nom, a.tb-poste:hover .tb-nom, a.tb-nom:hover { color: var(--
   white-space: nowrap;
 }
 
+.frise__aujourdhui--droite span {
+  right: 4px;
+  left: auto;
+}
+
 .frise__legende {
   margin: var(--espace-2) var(--espace-4);
 }
@@ -5818,5 +5823,13 @@ body.mode-instantane {
   .table--comparaison td {
     padding-left: var(--espace-1);
     padding-right: var(--espace-1);
+  }
+}
+
+/* Paramètres › Assistant IA : au téléphone, la date de création des jetons cède la place au
+   bouton « Révoquer ». */
+@media (max-width: 800px) {
+  .jetons__cree {
+    display: none;
   }
 }

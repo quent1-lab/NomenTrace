@@ -62,7 +62,8 @@ function frise(jalons) {
     nom.style.left = position(j.date);
     bande.append(losange, nom);
   });
-  const repere = el("div", { class: "frise__aujourdhui" }, el("span", {}, "Aujourd'hui"));
+  // Près du bord droit, le libellé passe à gauche du trait pour ne pas être coupé.
+  const repere = el("div", { class: `frise__aujourdhui${part(jour) > 85 ? " frise__aujourdhui--droite" : ""}` }, el("span", {}, "Aujourd'hui"));
   repere.style.left = position(jour);
   bande.append(repere);
   return el("div", {},
@@ -165,7 +166,10 @@ function tuiles(jalon) {
   if (!s) return null;
   return el("div", { class: "tuiles-jalon" },
     tuile("Composants", formatNombre(s.pilotage?.nb_composants)),
-    tuile("Coût estimé", formatMontant(s.pilotage?.cout_ht)),
+    // Estimation finale depuis DON-04 (migration 038) ; un instantané plus ancien n'a que le coût.
+    s.pilotage?.estimation_finale_ht === undefined || s.pilotage?.estimation_finale_ht === null
+      ? tuile("Coût estimé", formatMontant(s.pilotage?.cout_ht))
+      : tuile("Estimation finale", formatMontant(s.pilotage.estimation_finale_ht)),
     tuile("Achats reçus", formatPourcent(s.pilotage?.avancement_appro_pct, 0)),
     tuile("Planning", formatPourcent(s.planning?.avancement, 0)),
   );
