@@ -158,7 +158,7 @@ export function rangsBlocs(blocs) {
 // http(s) sont rendues cliquables ; le clic n'ouvre pas la fiche de la ligne.
 const SVG = "http://www.w3.org/2000/svg";
 
-function iconeLienExterne() {
+export function iconeLienExterne() {
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
   svg.setAttribute("aria-hidden", "true");

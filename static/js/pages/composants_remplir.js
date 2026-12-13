@@ -5,6 +5,7 @@
 
 import { api } from "../api.js";
 import { attenduAttribut, champAttribut, estSansObjet, SANS_OBJET, titreAttribut, valeursComposant } from "../attributs.js";
+import { boutonNouvelOnglet, lienFiche } from "../fiche_composant.js";
 import { formatNombre } from "../format.js";
 import { afficherErreur, el, largeur } from "../ui.js";
 
@@ -47,7 +48,12 @@ function champEnregistre(composant, a, { bouton, etat, apres }) {
   return champ.element;
 }
 
-function grille(composants, attributs, apres) {
+// Identifiant : la fiche s'ouvre sur place ; le bouton à côté l'ouvre dans un nouvel onglet.
+function identifiant(id, ouvrir) {
+  return [lienFiche(id, { ouvrir }), " ", boutonNouvelOnglet(id)];
+}
+
+function grille(composants, attributs, apres, ouvrir) {
   const ligne = (c) => {
     const reste = el("td", { class: "nombre" });
     const majReste = (signaler = true) => {
@@ -59,7 +65,7 @@ function grille(composants, attributs, apres) {
     return el(
       "tr",
       {},
-      el("td", { class: "id" }, c.id),
+      el("td", { class: "id" }, identifiant(c.id, ouvrir)),
       el("td", { class: "remplir__designation" }, c.designation),
       attributs.map((a) => {
         const etat = el("span", { class: "remplir__etat" });
@@ -80,7 +86,7 @@ function grille(composants, attributs, apres) {
   );
 }
 
-function cartes(composants, attributs, apres) {
+function cartes(composants, attributs, apres, ouvrir) {
   const carte = (c) => {
     const tete = el("span");
     const majTete = (signaler = true) => {
@@ -92,7 +98,7 @@ function cartes(composants, attributs, apres) {
     return el(
       "div",
       { class: "remplir__carte" },
-      el("div", { class: "remplir__carte-tete" }, el("span", { class: "id" }, c.id), tete),
+      el("div", { class: "remplir__carte-tete" }, el("span", { class: "id" }, identifiant(c.id, ouvrir)), tete),
       el("div", { class: "remplir__carte-designation" }, c.designation),
       attributs.map((a) => {
         const etat = el("span", { class: "remplir__etat" });
@@ -109,8 +115,9 @@ function cartes(composants, attributs, apres) {
   return el("div", { class: "remplir__cartes" }, composants.map(carte));
 }
 
-/** Vue « Remplir les attributs » des composants filtrés, sur les attributs choisis. */
-export function vueRemplir(composants, attributs, { seulementIncomplets }) {
+/** Vue « Remplir les attributs » des composants filtrés, sur les attributs choisis.
+ * `ouvrir(id)` ouvre la fiche d'un composant dans le panneau. */
+export function vueRemplir(composants, attributs, { seulementIncomplets, ouvrir }) {
   if (!attributs.length) return el("p", { class: "texte-doux" }, "Aucun attribut actif : créez-en dans Paramètres › Attributs.");
   const lignes = seulementIncomplets ? composants.filter((c) => aRemplir(c, attributs) > 0) : composants;
   const barre = el("span", { class: "barre" }, el("span", { class: "barre__remplissage" }));
@@ -126,6 +133,6 @@ export function vueRemplir(composants, attributs, { seulementIncomplets }) {
     { class: "remplir" },
     el("div", { class: "remplir__progression" }, barre, texte),
     el("p", { class: "texte-doux texte-petit" }, "Enregistré en quittant la cellule, Tab passe à la suivante. Un nombre peut porter son unité (0,35 kg). « - » ou « Sans objet » : l'attribut ne concerne pas ce composant ; Suppr sur une cellule sans objet la rend à remplir."),
-    lignes.length ? [grille(lignes, attributs, progression), cartes(lignes, attributs, progression)] : el("p", { class: "texte-doux" }, "Tout est rempli pour ces composants."),
+    lignes.length ? [grille(lignes, attributs, progression, ouvrir), cartes(lignes, attributs, progression, ouvrir)] : el("p", { class: "texte-doux" }, "Tout est rempli pour ces composants."),
   );
 }

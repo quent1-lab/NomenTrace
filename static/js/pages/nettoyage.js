@@ -7,9 +7,10 @@
 import { api } from "../api.js";
 import { formatDate, formatMontant, formatNombre, libelle } from "../format.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
-import { lienRoute, naviguer } from "../router.js";
+import { lienRoute } from "../router.js";
 import { estAdmin } from "../session.js";
-import { afficherErreur, el, idComposantSaisie, masquerErreur } from "../ui.js";
+import { afficherErreur, el, masquerErreur } from "../ui.js";
+import { idComposant, ouvrirFicheSurPlace } from "../fiche_composant.js";
 
 const TYPES_ENTITE = { bloc: "Bloc", ensemble: "Ensemble", fournisseur: "Fournisseur" };
 const FILTRE_ANOMALIES = "__anomalies";
@@ -190,7 +191,7 @@ async function sectionComposants(cible, blocs, apresLot) {
     selection,
     surSelection: () => actions.maj(),
     cellules: (c) => [
-      el("td", { class: "code" }, idComposantSaisie(c.id)),
+      el("td", { class: "code" }, idComposant(c.id)),
       el("td", {}, c.bloc_code),
       el("td", { class: "tronque tronque--large", title: c.designation }, c.designation),
       el("td", { class: "tronque", title: c.fonction }, c.fonction),
@@ -206,7 +207,7 @@ async function sectionComposants(cible, blocs, apresLot) {
   const actions = barreActions(selection, [
     { element: el("button", { type: "button", class: "bouton bouton--danger", onclick: () => agir("supprimer") }, "Supprimer"), actif: (n) => n > 0 },
     { element: el("button", { type: "button", class: "bouton bouton--discret", onclick: () => agir("archiver") }, "Archiver"), actif: (n) => n > 0 },
-    { element: el("button", { type: "button", class: "bouton bouton--discret", onclick: () => naviguer("/composants", { fiche: [...selection][0] }) }, "Ouvrir la fiche"), actif: (n) => n === 1 },
+    { element: el("button", { type: "button", class: "bouton bouton--discret", onclick: () => ouvrirFicheSurPlace([...selection][0]).catch(afficherErreur) }, "Ouvrir la fiche"), actif: (n) => n === 1 },
   ]);
   // Changer de filtre vide la sélection : on n'agit jamais sur une ligne masquée.
   const changer = (cle, valeur) => {

@@ -9,7 +9,7 @@ import { champChoix, champComposant, ligneChamp, lireComposant, lireFormulaire, 
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { lienRoute, naviguer } from "../router.js";
 import { aPermission, codeDossier, nomAuteur, voitDossier } from "../session.js";
-import { afficherAvertissements, afficherErreur, afficherInformation, el, enregistrerFichier, idComposantSaisie, lienExterne, lienProduit, masquerAvertissements, masquerErreur } from "../ui.js";
+import { afficherAvertissements, afficherErreur, afficherInformation, el, enregistrerFichier, lienExterne, lienProduit, masquerAvertissements, masquerErreur } from "../ui.js";
 import { badgeAReceptionner } from "../badges.js";
 import { tableAjoutStock } from "../recap_stock.js";
 import { STATUTS_COMMANDE, STATUTS_ENGAGES, STATUTS_LIGNE, valeursListe } from "../valeurs.js";
@@ -18,6 +18,7 @@ import { STATUTS_COMMANDE, STATUTS_ENGAGES, STATUTS_LIGNE, valeursListe } from "
 const STATUTS_LIGNE_CHOISIS = STATUTS_LIGNE.filter((s) => !s.startsWith("Recue"));
 import { badgeRetard, badgeStatut, ouvrirFormulaireCommande } from "./achats_commun.js";
 import { lienFournisseur } from "./fournisseurs_commun.js";
+import { idComposant, lienFiche } from "../fiche_composant.js";
 
 // Une commande commune se gère depuis la page du dossier : sa copie est en lecture seule ici.
 function modifiable() {
@@ -138,7 +139,7 @@ function ligneCommande(ligne) {
   return el(
     "tr",
     {},
-    el("td", { class: "code" }, el("a", { href: lienRoute("/composants", { fiche: ligne.composant_id }) }, ligne.composant_id)),
+    el("td", { class: "code" }, lienFiche(ligne.composant_id, { classe: null, surChangement: recharger })),
     el("td", { class: "tronque tronque--large", title: ligne.designation }, ligne.designation),
     el("td", { class: "colonne-lien" }, lienProduit(ligne.lien_produit)),
     // Le conteneur flex reste dans la cellule : posé sur la cellule, il la sortirait du tableau
@@ -264,7 +265,7 @@ function ajoutCandidats() {
         "tr",
         {},
         el("td", {}, coche),
-        el("td", { class: "code" }, idComposantSaisie(k.id, { lien: k.lien_produit })),
+        el("td", { class: "code" }, idComposant(k.id, { lien: k.lien_produit })),
         el("td", {}, k.designation),
         el("td", { class: "nombre" }, formatLots(k.reste_a_commander_lots, k.qte_par_lot)),
         el("td", { class: "nombre" }, qte),
@@ -448,7 +449,7 @@ function modeReception() {
     return el(
       "tr",
       {},
-      el("td", { class: "code" }, idComposantSaisie(l.composant_id, { lien: l.lien_produit })),
+      el("td", { class: "code" }, idComposant(l.composant_id, { lien: l.lien_produit })),
       el("td", { class: "tronque tronque--large", title: l.designation }, l.designation),
       el("td", { class: "nombre" }, formatLots(l.qte_commandee, l.qte_par_lot)),
       el("td", { class: "nombre" }, formatLots(l.qte_recue, l.qte_par_lot)),

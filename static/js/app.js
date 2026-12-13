@@ -6,7 +6,6 @@ import { installerMenu } from "./menu.js";
 import { fermerPanneau } from "./panneau.js";
 import { installerRecherche } from "./recherche.js";
 import { afficherAchats } from "./pages/achats.js";
-import { afficherAttributs } from "./pages/attributs.js";
 import { afficherBlocs } from "./pages/blocs.js";
 import { afficherDetailCommande } from "./pages/commande_detail.js";
 import { afficherComposants } from "./pages/composants.js";
@@ -49,7 +48,6 @@ const ROUTES = {
   "/stock": afficherStock,
   "/planning": afficherPlanning,
   "/jalons": afficherJalons,
-  "/attributs": afficherAttributs,
   "/parametres": afficherParametres,
   "/imports": afficherImports,
   "/nettoyage": afficherNettoyage,

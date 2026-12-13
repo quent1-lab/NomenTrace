@@ -5,9 +5,9 @@
 
 import { api } from "../api.js";
 import { formatNombre, libelle } from "../format.js";
-import { lienRoute } from "../router.js";
 import { afficherErreur, el, masquerErreur } from "../ui.js";
 import { barreProgression } from "./ensembles_commun.js";
+import { lienFiche } from "../fiche_composant.js";
 
 const DUREE_ANNULATION_MS = 10000;
 
@@ -113,7 +113,7 @@ function ligneMontage(ligne, classe) {
   return el(
     "li",
     { class: `montage-ligne montage-ligne--${classe}` },
-    el("a", { class: "code montage-ligne__id", href: lienRoute("/composants", { fiche: ligne.composant_id }) }, ligne.composant_id),
+    lienFiche(ligne.composant_id, { classe: "code montage-ligne__id", surChangement: recharger }),
     el("span", { class: "montage-ligne__designation", title: ligne.designation }, ligne.designation),
     el("span", { class: "montage-ligne__emplacement" }, emplacement && classe !== "monte" ? el("span", { class: "emplacement" }, emplacement) : null),
     infos(ligne, classe),

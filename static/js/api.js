@@ -288,12 +288,7 @@ export const api = {
   createValeurAttribut: (code, libelle) => requete("POST", `/api/attributs/${encodeURIComponent(code)}/valeurs`, { libelle }),
   patchValeurAttribut: (code, valeur, modifs) =>
     requete("PATCH", `/api/attributs/${encodeURIComponent(code)}/valeurs/${encodeURIComponent(valeur)}`, modifs),
-  getCalculAttribut: (code, filtres) =>
-    requete("GET", avecParametres(`/api/attributs/${encodeURIComponent(code)}/calcul`, filtres)),
-  getRepartitionAttribut: (code, filtres) =>
-    requete("GET", avecParametres(`/api/attributs/${encodeURIComponent(code)}/repartition`, filtres)),
   getAttributParEnsemble: (code) => requete("GET", `/api/attributs/${encodeURIComponent(code)}/ensembles`),
-  getAttributParBloc: (code) => requete("GET", `/api/attributs/${encodeURIComponent(code)}/blocs`),
 
   getBlocs: ({ archives = false } = {}) => requete("GET", avecParametres("/api/blocs", { archives: archives ? "true" : "" })),
   createBloc: (valeurs) => requete("POST", "/api/blocs", valeurs),

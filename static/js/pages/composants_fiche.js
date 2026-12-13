@@ -757,7 +757,8 @@ export async function ouvrirFiche(id, { ensembles, fournisseurs, surChangement, 
       }, "Archiver"),
     ),
   );
-  const boutonDupliquer = el("button", {
+  // Hors de l'écran Composants (fiche ouverte sur place), pas de duplication : elle ouvre la création.
+  const boutonDupliquer = surDupliquer && el("button", {
     type: "button",
     class: "bouton bouton--discret si-ecriture",
     title: "Créer un composant prérempli avec ces informations",

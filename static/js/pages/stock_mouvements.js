@@ -7,6 +7,7 @@ import { champComposant, lireComposant } from "../formulaire.js";
 import { lienRoute } from "../router.js";
 import { el } from "../ui.js";
 import { valeursListe } from "../valeurs.js";
+import { lienFiche } from "../fiche_composant.js";
 
 function veille() {
   const d = new Date();
@@ -21,7 +22,7 @@ function titreJour(jour) {
 }
 
 function lienComposant(id) {
-  return el("a", { class: "code", href: lienRoute("/composants", { fiche: id }) }, id);
+  return lienFiche(id);
 }
 
 function ligneMouvement(m) {

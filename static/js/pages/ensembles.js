@@ -3,7 +3,7 @@
 import { api } from "../api.js";
 import { editerCellule } from "../edition.js";
 import { formatMontant, formatNombre, formatPourcent } from "../format.js";
-import { lienRoute, naviguer, remplacerRoute } from "../router.js";
+import { naviguer, remplacerRoute } from "../router.js";
 import { estAdmin } from "../session.js";
 import { vueSchema } from "./ensembles_schema.js";
 import { el } from "../ui.js";
@@ -19,6 +19,7 @@ import {
   situationEnsemble,
   texteMarge,
 } from "./ensembles_commun.js";
+import { lienFiche } from "../fiche_composant.js";
 
 const TYPES_INCOHERENCE = {
   sur_affecte: {
@@ -234,7 +235,7 @@ function encadreCoherence(incoherences) {
           el(
             "li",
             {},
-            el("a", { href: lienRoute("/composants", { fiche: i.composant_id }) }, i.composant_id),
+            lienFiche(i.composant_id, { classe: null }),
             ` ${i.designation} : ${definition.texte(i)}`,
           ),
         ),

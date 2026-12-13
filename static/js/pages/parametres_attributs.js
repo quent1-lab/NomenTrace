@@ -4,7 +4,6 @@
 import { api } from "../api.js";
 import { familleImposee, reglagesImposes } from "../session.js";
 import { TYPES_ATTRIBUT, chargerAttributs, tousLesAttributs } from "../attributs.js";
-import { lienRoute } from "../router.js";
 import { afficherErreur, el, masquerErreur } from "../ui.js";
 
 let conteneur = null;
@@ -82,7 +81,6 @@ function ligneAttribut(attributs, index) {
     el("td", {}, champEnLigne(a.unite, (texte) => executer(() => api.patchAttribut(a.code, { unite: texte || null })), { libelle: `Unité de ${a.code}`, vide: true, classe: "champ champ--court" })),
     el("td", {}, caseActif(a.actif, a.libelle, (actif) => executer(() => api.patchAttribut(a.code, { actif })))),
     el("td", {}, caseActif(a.obligatoire, a.libelle, (obligatoire) => executer(() => api.patchAttribut(a.code, { obligatoire })), "obligatoire")),
-    el("td", { class: "nombre" }, el("a", { href: lienRoute("/attributs", { attribut: a.code }) }, "Répartition")),
   );
 }
 
@@ -170,7 +168,7 @@ function rendre() {
         ? el(
             "table",
             { class: "table table--dense table--listes" },
-            el("thead", {}, el("tr", {}, ["", "Libellé", "Code", "Type", "Unité", "", "", ""].map((t) => el("th", {}, t)))),
+            el("thead", {}, el("tr", {}, ["", "Libellé", "Code", "Type", "Unité", "", ""].map((t) => el("th", {}, t)))),
             el("tbody", {}, attributs.map((_, i) => ligneAttribut(attributs, i))),
           )
         : el("p", { class: "texte-doux" }, "Aucun attribut pour l'instant."),

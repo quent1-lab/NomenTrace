@@ -4,10 +4,11 @@
 
 import { api } from "../api.js";
 import { aujourdhui, formatMontant, formatNombre, lireNombre } from "../format.js";
-import { lienRoute, remplacerRoute } from "../router.js";
+import { remplacerRoute } from "../router.js";
 import { afficherAvertissements, afficherErreur, afficherInformation, classeBloc, el, masquerErreur, rangsBlocs } from "../ui.js";
 import { vueMouvements } from "./stock_mouvements.js";
 import { ouvrirFormulaireComplet, ouvrirGeste, ouvrirRangement } from "./stock_saisie.js";
+import { lienFiche } from "../fiche_composant.js";
 
 const SANS_EMPLACEMENT = "";
 
@@ -71,7 +72,7 @@ function nomLigne(ligne) {
     "div",
     { class: "stock-ligne__nom" },
     el("span", { class: "stock-ligne__designation", title: ligne.designation }, ligne.designation),
-    el("span", { class: "stock-ligne__sous" }, el("a", { class: "code", href: lienRoute("/composants", { fiche: ligne.id }) }, ligne.id), precision),
+    el("span", { class: "stock-ligne__sous" }, lienFiche(ligne.id, { surChangement: recharger }), precision),
   );
 }
 

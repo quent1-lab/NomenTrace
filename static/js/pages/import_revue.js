@@ -5,8 +5,9 @@ import { api } from "../api.js";
 import { PREFIXE, attribut, chargerAttributs, formatAttribut, titreAttribut } from "../attributs.js";
 import { formatDate, formatMontant, formatNombre, formatPourcent, libelle } from "../format.js";
 import { lienRoute, naviguer } from "../router.js";
-import { afficherAvertissements, afficherErreur, afficherInformation, el, idComposantSaisie, masquerErreur } from "../ui.js";
+import { afficherAvertissements, afficherErreur, afficherInformation, el, masquerErreur } from "../ui.js";
 import { resumeCategories } from "./imports.js";
+import { idComposant } from "../fiche_composant.js";
 
 const CHAMPS = {
   bloc_code: "Bloc",
@@ -69,7 +70,7 @@ function remarques(ligne) {
   return el("div", { class: "texte-surveiller texte-petit", title: liste.join("\n") }, liste.length > 1 ? `${liste.length} remarques` : liste[0]);
 }
 
-const lienComposant = (id) => idComposantSaisie(id);
+const lienComposant = (id) => idComposant(id);
 
 // --- Décisions par défaut (ce qui est coché à l'ouverture) ------------------------------------
 

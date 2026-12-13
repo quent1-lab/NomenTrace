@@ -23,6 +23,7 @@ import {
   situationEnsemble,
   texteMarge,
 } from "./ensembles_commun.js";
+import { lienFiche } from "../fiche_composant.js";
 
 const EDITION_QTE = { champ: "qte_affectee", type: "entier" };
 
@@ -73,7 +74,7 @@ function ligneComposant(ligne) {
   return el(
     "tr",
     {},
-    el("td", { class: "code" }, el("a", { href: lienRoute("/composants", { fiche: ligne.composant_id }) }, ligne.composant_id)),
+    el("td", { class: "code" }, lienFiche(ligne.composant_id, { classe: null, surChangement: recharger })),
     el("td", { class: "tronque tronque--large", title: ligne.designation }, ligne.designation),
     el("td", { class: "colonne-lien" }, lienProduit(ligne.lien_produit)),
     el("td", {}, el("span", { class: `etiquette-bloc ${classeBloc(etat.rangs.get(ligne.bloc_code) ?? 0)}` }, ligne.bloc_code)),
@@ -139,7 +140,7 @@ function listeMontage() {
         return el(
           "tr",
           {},
-          el("td", { class: "code" }, el("a", { href: lienRoute("/composants", { fiche: l.composant_id }) }, l.composant_id)),
+          el("td", { class: "code" }, lienFiche(l.composant_id, { classe: null, surChangement: recharger })),
           el("td", { class: "tronque tronque--large", title: l.designation }, l.designation),
           el("td", { class: "nombre" }, formatNombre(l.reste_a_monter)),
           el("td", {}, libelle(l.statut_appro)),

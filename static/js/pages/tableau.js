@@ -9,6 +9,7 @@ import { lienRoute } from "../router.js";
 import { estAdmin, modeLocal } from "../session.js";
 import { couleurBloc, el, largeur, rangsBlocs } from "../ui.js";
 import { graphiqueDepenses } from "./tableau_depenses.js";
+import { lienFiche } from "../fiche_composant.js";
 
 const LARGEUR_TELEPHONE = 800;
 const DETAILS_MAX = 3;
@@ -506,13 +507,14 @@ function panneauPlusGros(d) {
       "div",
       { class: "tb-liste" },
       d.plus_gros.map((c) =>
-        el(
-          "a",
-          { class: "tb-poste", href: lienRoute("/composants", { fiche: c.id }) },
-          el("span", { class: "tb-nom", title: c.designation }, c.designation),
-          el("span", { class: "tb-mb" }, barre("tb-mb__plein tb-commande", (c.total_ht / max) * 100)),
-          el("span", { class: "tb-val" }, `${montantRond(c.total_ht)} · ${formatPourcent((c.total_ht / estimation) * 100, 0)}`),
-        ),
+        lienFiche(c.id, {
+          classe: "tb-poste",
+          contenu: [
+            el("span", { class: "tb-nom", title: c.designation }, c.designation),
+            el("span", { class: "tb-mb" }, barre("tb-mb__plein tb-commande", (c.total_ht / max) * 100)),
+            el("span", { class: "tb-val" }, `${montantRond(c.total_ht)} · ${formatPourcent((c.total_ht / estimation) * 100, 0)}`),
+          ],
+        }),
       ),
     ),
   );

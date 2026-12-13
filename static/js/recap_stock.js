@@ -4,6 +4,7 @@
 import { formatDate, formatNombre } from "./format.js";
 import { lienRoute } from "./router.js";
 import { el } from "./ui.js";
+import { lienFiche } from "./fiche_composant.js";
 
 /** `recap` : date et entrées renvoyées par la réception. `projets` : noms des projets par
  * code, pour une commune où chaque ligne entre dans le stock de son projet. */
@@ -34,7 +35,7 @@ export function tableAjoutStock(recap, { fermer, projets = null }) {
             el(
               "tr",
               {},
-              el("td", { class: "code" }, el("a", { href: lien(e) }, e.composant_id)),
+              el("td", { class: "code" }, e.projet ? el("a", { href: lien(e), target: "_blank", rel: "noopener" }, e.composant_id) : lienFiche(e.composant_id, { classe: null })),
               el("td", { class: "tronque tronque--large", title: e.designation ?? "" }, e.designation ?? ""),
               projets ? el("td", {}, projets[e.projet] ?? e.projet) : null,
               el("td", { class: "nombre" }, `+${formatNombre(e.pieces)}`),

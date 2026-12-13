@@ -2465,34 +2465,8 @@ td.editable:hover {
   width: 90px;
 }
 
-.cellule-part {
-  display: flex;
-  align-items: center;
-  gap: var(--espace-2);
-  min-width: 180px;
-}
-
-.cellule-part .barre {
-  flex: 1;
-  margin-top: 0;
-}
-
-/* Pourcentage de largeur fixe : toutes les barres ont la même longueur. */
-.cellule-part span {
-  min-width: 36px;
-  text-align: right;
-}
-
-.table--repartition {
-  max-width: 900px;
-}
-
 .titre-section h3 {
   margin: 0;
-}
-
-.zone-avancee {
-  margin-bottom: var(--espace-3);
 }
 
 .bouton-lien {
@@ -2506,20 +2480,6 @@ td.editable:hover {
 
 .bouton-lien:hover {
   text-decoration: underline;
-}
-
-.options-avancees {
-  margin-top: var(--espace-2);
-  max-width: 900px;
-}
-
-.options-avancees .filtres {
-  margin-bottom: var(--espace-2);
-}
-
-.resultat-calcul {
-  margin: 0 0 var(--espace-1);
-  font-size: 16px;
 }
 
 /* --- Arborescence d'ensembles ---------------------------------------------------------------- */

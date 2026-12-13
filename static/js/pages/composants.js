@@ -483,7 +483,7 @@ function rendreRemplir() {
   etat.compteur.textContent = `${formatNombre(etat.composants.length)} résultat(s)`;
   etat.zoneRemplir.replaceChildren(
     el("div", { class: "barre-resultats" }, el("label", { class: "filtre-case" }, incomplets, "À compléter seulement"), el("span", { class: "texte-doux texte-petit" }, "Colonnes : les attributs choisis dans « Colonnes », sinon tous.")),
-    vueRemplir(etat.composants, attributsARemplir(), { seulementIncomplets: etat.filtres.incomplets }),
+    vueRemplir(etat.composants, attributsARemplir(), { seulementIncomplets: etat.filtres.incomplets, ouvrir: ouvrirFicheComposant }),
   );
 }
 

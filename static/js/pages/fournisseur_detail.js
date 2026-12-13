@@ -6,6 +6,7 @@ import { formatDate, formatMontant, formatNombre, libelle } from "../format.js";
 import { lienRoute, naviguer, remplacerRoute } from "../router.js";
 import { afficherErreur, el, lienExterne, lienProduit, masquerErreur } from "../ui.js";
 import { A_VALIDER, LIBELLES_FOURNISSEUR, archiverFournisseur, badgeAValider, ouvrirFormulaireFournisseur, routeFournisseur, vueContact } from "./fournisseurs_commun.js";
+import { ouvrirFicheSurPlace } from "../fiche_composant.js";
 
 function boutonCopier(texte) {
   const bouton = el("button", { type: "button", class: "bouton bouton--petit bouton--discret", title: "Copier le numéro de compte" }, "Copier");
@@ -54,7 +55,7 @@ function sectionComposants(f) {
   const lignes = f.composants.map((c) =>
     el(
       "tr",
-      { class: "ligne-cliquable", onclick: () => naviguer("/composants", { fiche: c.id }) },
+      { class: "ligne-cliquable", onclick: () => ouvrirFicheSurPlace(c.id).catch(afficherErreur) },
       el("td", {}, c.id),
       el("td", {}, c.designation),
       el("td", {}, c.ref_fabricant ?? ""),
