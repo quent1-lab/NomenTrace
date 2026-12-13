@@ -25,7 +25,7 @@ EXPRESSIONS_TRI: dict[str, str] = {
 def _borne(attribut: dict, texte: str) -> float | None:
     if not texte.strip():
         return None
-    nombre = attributs.lire_nombre(texte)
+    nombre = attributs.lire_nombre(texte, attribut["unite"])
     if nombre is None:
         raise ErreurMetier(f"{attribut['libelle']} : borne « {texte} » illisible.")
     return nombre

@@ -3,6 +3,7 @@
 
 import { api } from "./api.js";
 import { formatNombre, lireNombre } from "./format.js";
+import { formatMesure, porteUnite } from "./unites.js";
 import { el } from "./ui.js";
 
 export const TYPES_ATTRIBUT = {
@@ -46,7 +47,7 @@ function nombreCourt(valeur) {
 // Valeur lisible : nombre avec son unité, libellé de liste, Oui / Non.
 export function formatAttribut(a, valeur) {
   if (valeur === null || valeur === undefined) return "";
-  if (a.type === "nombre") return a.unite ? `${nombreCourt(valeur)} ${a.unite}` : nombreCourt(valeur);
+  if (a.type === "nombre") return formatMesure(valeur, a.unite) ?? (a.unite ? `${nombreCourt(valeur)} ${a.unite}` : nombreCourt(valeur));
   if (a.type === "booleen") return valeur === "1" ? "Oui" : "Non";
   if (a.type === "liste") return a.valeurs.find((v) => v.code === valeur)?.libelle ?? valeur;
   return valeur;
@@ -75,8 +76,10 @@ export function champAttribut(a, valeur) {
     const texte = valeur === null || valeur === undefined ? "" : nombreCourt(valeur);
     const input = el("input", { class: "champ champ--nombre", type: "text", inputmode: "decimal", name: `${PREFIXE}${a.code}`, value: texte });
     const lire = () => {
-      const brut = input.value.trim().replace(/\s*[a-zA-Zµ°Ω%]+$/, "");
-      if (brut === "") return { valeur: null };
+      if (input.value.trim() === "") return { valeur: null };
+      // « 0,35 kg » part tel quel : le serveur le convertit dans l'unité de l'attribut.
+      if (porteUnite(input.value)) return { valeur: input.value.trim().replace(/^−/, "-") };
+      const brut = input.value.trim();
       const nombre = lireNombre(brut.replace(/^−/, "-"));
       if (nombre === null || Number.isNaN(nombre)) return { erreur: `${a.libelle} : « ${input.value} » n'est pas un nombre.` };
       return { valeur: nombre };

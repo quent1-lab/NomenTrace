@@ -16,6 +16,7 @@ from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from backend import db
+from backend.erreurs import ErreurMetier
 from backend.services import attributs, composants, listes, parametres
 from backend.services.import_colonnes import (
     ALIAS_ENTETES,
@@ -222,7 +223,12 @@ def _attribut(champ: str, valeur: Any, texte: str, ctx: Contexte) -> tuple[Any, 
     attribut = ctx.attributs[champ.removeprefix(attributs.PREFIXE_CHAMP)]
     nom = attribut["libelle"]
     if attribut["type"] == "nombre":
-        nombre = attributs.lire_nombre(valeur if isinstance(valeur, int | float) else texte)
+        try:
+            nombre = attributs.lire_nombre(
+                valeur if isinstance(valeur, int | float) else texte, attribut["unite"]
+            )
+        except ErreurMetier as erreur:
+            return None, f"{nom} : {erreur}"
         return (
             (nombre, None)
             if nombre is not None

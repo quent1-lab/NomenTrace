@@ -13,7 +13,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier, Introuvable
-from backend.services import journal, listes
+from backend.services import journal, listes, unites
 
 TYPES: dict[str, str] = {
     "texte": "Texte",
@@ -191,17 +191,16 @@ def patch_valeur(
 # --- Valeurs des composants ----------------------------------------------------------------------
 
 
-def lire_nombre(brut: Any) -> float | None:
-    """Nombre saisi (15, « 3,3 », « 24 V ») ; None s'il est illisible."""
+def lire_nombre(brut: Any, unite: str | None = None) -> float | None:
+    """Nombre saisi (15, « 3,3 », « 24 V », « 0,35 kg ») dans l'unité de l'attribut.
+
+    None s'il est illisible ; ErreurMetier si l'unité tapée ne se convertit pas en `unite`.
+    """
     if isinstance(brut, bool):
         return None
     if isinstance(brut, int | float):
         return float(brut)
-    texte = re.sub(r"[\s  ]", "", str(brut)).replace(",", ".")
-    correspondance = re.match(r"^[-+]?\d+(\.\d+)?", texte)
-    if correspondance is None or not re.fullmatch(r"[-+]?\d+(\.\d+)?[^\d]*", texte):
-        return None
-    return float(correspondance.group(0))
+    return unites.lire(str(brut), unite)
 
 
 def lire_booleen(brut: Any) -> str | None:
@@ -223,7 +222,10 @@ def normalize(attribut: dict, brut: Any, actuelle: Any = None) -> tuple[str | No
     """
     nom = attribut["libelle"]
     if attribut["type"] == "nombre":
-        nombre = lire_nombre(brut)
+        try:
+            nombre = lire_nombre(brut, attribut["unite"])
+        except ErreurMetier as erreur:
+            raise ErreurMetier(f"{nom} : {erreur}") from erreur
         if nombre is None:
             raise ErreurMetier(f"{nom} : « {brut} » n'est pas un nombre.")
         return None, nombre
