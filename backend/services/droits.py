@@ -366,6 +366,8 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("PATCH", "/api/attributs/{code}/valeurs/{valeur:path}"): ATTRIBUT,
     ("GET", "/api/attributs/{code}/repartition"): LECTURE,
     ("GET", "/api/attributs/{code}/calcul"): LECTURE,
+    ("GET", "/api/attributs/{code}/ensembles"): LECTURE,
+    ("GET", "/api/attributs/{code}/blocs"): LECTURE,
     ("GET", "/api/listes"): LECTURE,
     ("POST", "/api/listes/{liste}"): ADMIN,
     ("PATCH", "/api/listes/{liste}/{code:path}"): ADMIN,

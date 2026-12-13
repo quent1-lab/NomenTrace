@@ -2587,6 +2587,12 @@ td.editable:hover {
 .schema {
   overflow: auto;
   max-height: 75vh;
+  /* Fond gris pointé : les nœuds blancs s'en détachent (DON-05). */
+  background-color: #e9edf2;
+  background-image: radial-gradient(#cfd6df 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon, 4px);
 }
 
 .schema__dessin {
@@ -2595,13 +2601,13 @@ td.editable:hover {
 
 .schema__lien {
   fill: none;
-  stroke: var(--couleur-bordure);
+  stroke: var(--couleur-neutre);
   stroke-width: 2;
 }
 
 .schema__cadre {
   fill: var(--couleur-surface);
-  stroke: var(--couleur-bordure);
+  stroke: #b8c2cf;
   stroke-width: 1;
 }
 
@@ -6231,4 +6237,129 @@ body.mode-instantane {
 
 .champ-attribut__so {
   white-space: nowrap;
+}
+
+
+/* Schéma des ensembles : couleur de branche, pièces sans valeur, liste au téléphone (DON-05). */
+.schema__branche {
+  fill: var(--couleur-bloc);
+}
+
+.schema__manque {
+  fill: var(--couleur-surveiller);
+}
+
+.schema-liste {
+  display: none;
+}
+
+.arbre-liste {
+  background: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 4px;
+}
+
+.arbre-liste__ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--espace-3);
+  align-items: center;
+  padding: var(--espace-2) var(--espace-3);
+  border-top: 1px solid var(--couleur-bordure);
+  color: var(--couleur-texte);
+  text-decoration: none;
+}
+
+.arbre-liste__ligne:first-child {
+  border-top: none;
+}
+
+.arbre-liste__ligne--racine {
+  background: var(--couleur-ardoise-clair);
+}
+
+/* Une teinte par branche : filet à gauche, fond léger sur l'ensemble de premier niveau. */
+.arbre-liste__ligne[class*="bloc-"] {
+  border-left: 4px solid var(--couleur-bloc);
+}
+
+.arbre-liste__ligne--branche {
+  background: color-mix(in srgb, var(--couleur-bloc) 12%, var(--couleur-surface));
+}
+
+.arbre-liste__ligne--niveau-2 { padding-left: calc(var(--espace-3) + 16px); }
+.arbre-liste__ligne--niveau-3 { padding-left: calc(var(--espace-3) + 32px); }
+.arbre-liste__ligne--niveau-4 { padding-left: calc(var(--espace-3) + 48px); }
+
+.arbre-liste__nom {
+  display: flex;
+  align-items: baseline;
+  gap: var(--espace-1);
+  min-width: 0;
+  font-weight: 600;
+}
+
+.arbre-liste__fleche {
+  width: 12px;
+  flex: none;
+  color: var(--couleur-texte-doux);
+}
+
+.arbre-liste__code {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--couleur-texte-doux);
+}
+
+.arbre-liste__texte {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+.arbre-liste__barre {
+  grid-column: 1 / -1;
+  height: 5px;
+  background: var(--couleur-neutre-fond);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.arbre-liste__remplissage {
+  display: block;
+  height: 100%;
+}
+
+.arbre-liste__manque {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--couleur-surveiller);
+}
+
+@media (max-width: 800px) {
+  .schema {
+    display: none;
+  }
+
+  .schema-liste {
+    display: block;
+  }
+}
+
+/* Page Attributs : filtres de la seule répartition par valeur, retrait par niveau d'ensemble. */
+.filtres-groupe {
+  display: contents;
+}
+
+.filtres-groupe[hidden] {
+  display: none;
+}
+
+.retrait-niveau--2 { padding-left: 16px; }
+.retrait-niveau--3 { padding-left: 32px; }
+.retrait-niveau--4 { padding-left: 48px; }
+.retrait-niveau--2,
+.retrait-niveau--3,
+.retrait-niveau--4 {
+  display: inline-block;
 }

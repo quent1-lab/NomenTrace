@@ -1,10 +1,13 @@
 // Vue « Schéma » de l'écran ensembles : l'arborescence dessinée en SVG, de gauche à droite,
-// depuis le nœud du projet. Chaque nœud montre son coût cumulé face à son budget ; un clic
-// ouvre le détail de l'ensemble.
+// depuis le nœud du projet, et au téléphone une liste en retrait teintée par branche. Chaque
+// nœud montre son coût cumulé face à son budget, un avancement, ou la somme d'un attribut
+// nombre (la masse) avec sa part dans le parent ; un clic ouvre le détail de l'ensemble.
 
-import { formatMontant, formatPourcent, libelle } from "../format.js";
+import { api } from "../api.js";
+import { attribut, chargerAttributs, formatAttribut, titreAttribut } from "../attributs.js";
+import { formatMontant, formatNombre, formatPourcent, libelle } from "../format.js";
 import { naviguer } from "../router.js";
-import { el } from "../ui.js";
+import { afficherErreur, el, largeur } from "../ui.js";
 import { TRACE_CADENAS } from "./ensembles_commun.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -99,21 +102,67 @@ const MODES = {
 
 let modeCourant = "budget";
 
-// Jauge (pleine à 100 %) et bande de gauche, colorées selon le mode choisi.
+// --- Mode « attribut » : la somme d'un attribut nombre, cumulée, et sa part dans le parent ----
+
+const PREFIXE_MODE = "attr:";
+
+function attributDuMode(mode) {
+  return mode.startsWith(PREFIXE_MODE) ? attribut(mode.slice(PREFIXE_MODE.length)) : null;
+}
+
+function texteAttribut(a, n) {
+  const valeur = formatAttribut(a, n.attr.somme) || `0 ${a.unite ?? ""}`.trim();
+  if (n.racine) return `${valeur} dont ${formatAttribut(a, n.attr.horsEnsemble) || "0"} hors ensemble`;
+  return n.attr.part === null ? valeur : `${valeur} · ${formatPourcent(n.attr.part * 100, 0)} du parent`;
+}
+
+function texteSansValeur(n) {
+  const nb = n.attr?.sansValeur ?? 0;
+  return nb ? `${formatNombre(nb)} pièce(s) sans valeur` : "";
+}
+
+// Pose la somme, les pièces sans valeur et la part dans le parent sur chaque nœud.
+function poserAttribut(racine, noeuds, donnees) {
+  const parCode = new Map(donnees.ensembles.map((e) => [e.code, e]));
+  racine.attr = {
+    somme: donnees.projet.somme,
+    horsEnsemble: donnees.projet.somme_hors_ensemble,
+    sansValeur: donnees.projet.nb_pieces_sans_valeur,
+    part: null,
+  };
+  const sommes = new Map(noeuds.map((n) => [n.code, parCode.get(n.code)?.somme ?? 0]));
+  for (const n of noeuds) {
+    const ligne = parCode.get(n.code);
+    const parent = sommes.has(n.parent) ? sommes.get(n.parent) : racine.attr.somme;
+    const somme = ligne?.somme ?? 0;
+    n.attr = { somme, sansValeur: ligne?.nb_pieces_sans_valeur ?? 0, part: parent ? somme / parent : null };
+  }
+}
+
+// Jauge (pleine à 100 %) et bande de gauche, colorées selon le mode choisi. En mode
+// attribut, la bande prend la couleur de la branche et la jauge la part dans le parent.
 function jauge(noeud, mode) {
-  const { part, niveau } = MODES[mode].etat(noeud);
+  const a = attributDuMode(mode);
+  const { part, niveau } = a ? { part: noeud.attr?.part ?? null, niveau: "info" } : MODES[mode].etat(noeud);
   const largeurUtile = LARGEUR - 24;
-  const elements = [svg("rect", { class: `schema__bande schema__niveau--${niveau}`, x: 0, y: 0, width: 5, height: HAUTEUR, rx: 2 })];
+  const bande = a && !noeud.racine ? `schema__branche bloc-${noeud.branche}` : `schema__niveau--${niveau}`;
+  const elements = [svg("rect", { class: `schema__bande ${bande}`, x: 0, y: 0, width: 5, height: HAUTEUR, rx: 2 })];
   if (part === null || noeud.racine) return elements;
   elements.push(svg("rect", { class: "schema__jauge-fond", x: 12, y: HAUTEUR - 14, width: largeurUtile, height: 5, rx: 2 }));
   elements.push(svg("rect", { class: `schema__jauge schema__niveau--${niveau}`, x: 12, y: HAUTEUR - 14, width: Math.max(Math.min(part, 1) * largeurUtile, 0), height: 5, rx: 2 }));
   return elements;
 }
 
+function texteNoeud(noeud, mode) {
+  const a = attributDuMode(mode);
+  if (a && noeud.attr) return texteAttribut(a, noeud);
+  return noeud.racine ? MODES.budget.texte(noeud) : MODES[mode].texte(noeud);
+}
+
 function dessinerNoeud(noeud, mode) {
   const classes = ["schema__noeud"];
   if (noeud.racine) classes.push("schema__noeud--racine");
-  if (noeud.depassement) classes.push("schema__noeud--alerte");
+  if (noeud.depassement && !attributDuMode(mode)) classes.push("schema__noeud--alerte");
   const budget = noeud.budget === null ? "budget non défini" : formatMontant(noeud.budget);
   const infobulle = [
     noeud.racine ? `${noeud.nom} (projet)` : `${noeud.nom} (${noeud.code})`,
@@ -123,6 +172,7 @@ function dessinerNoeud(noeud, mode) {
     noeud.depassement ? `Sous-ensembles verrouillés et composants propres au-delà de ce budget : ${formatMontant(noeud.depassement)}` : null,
   ].filter(Boolean).join("\n");
   const ouvrir = noeud.racine ? null : () => naviguer(`/ensembles/${noeud.code}`);
+  const sansValeur = attributDuMode(mode) ? texteSansValeur(noeud) : "";
   return svg(
     "g",
     {
@@ -140,29 +190,76 @@ function dessinerNoeud(noeud, mode) {
       "text",
       { class: "schema__code", x: 12, y: 38 },
       noeud.racine ? "projet" : noeud.code,
+      sansValeur ? svg("tspan", { class: "schema__manque" }, ` · ${sansValeur}`) : null,
     ),
     noeud.verrouille
       ? svg("g", { class: "schema__cadenas", transform: `translate(${LARGEUR - 26},8) scale(0.75)` }, TRACE_CADENAS.map((d) => svg("path", { d })))
       : null,
-    svg("text", { class: "schema__montants", x: 12, y: 55 }, noeud.racine ? MODES.budget.texte(noeud) : MODES[mode].texte(noeud)),
-    jauge(noeud, noeud.racine ? "budget" : mode),
+    svg("text", { class: "schema__montants", x: 12, y: 55 }, texteNoeud(noeud, mode)),
+    jauge(noeud, mode),
   );
+}
+
+// --- Liste en retrait (téléphone) : tout l'arbre lisible en défilant, une teinte par branche ---
+
+function ligneListe(noeud, mode, enfantsDe) {
+  const a = attributDuMode(mode);
+  const etat = a ? { part: noeud.attr?.part ?? null, niveau: "info" } : MODES[mode].etat(noeud);
+  const ouvrir = noeud.racine ? null : () => naviguer(`/ensembles/${noeud.code}`);
+  const classes = ["arbre-liste__ligne", `arbre-liste__ligne--niveau-${Math.min(noeud.niveau ?? 0, 4)}`];
+  if (noeud.racine) classes.push("arbre-liste__ligne--racine");
+  else classes.push(`bloc-${noeud.branche}`);
+  if (noeud.niveau === 1) classes.push("arbre-liste__ligne--branche");
+  const aEnfants = (enfantsDe.get(noeud.code) ?? []).length > 0;
+  const texte = texteNoeud(noeud, mode);
+  const sansValeur = a ? texteSansValeur(noeud) : "";
+  return el(
+    ouvrir ? "a" : "div",
+    { class: classes.join(" "), href: ouvrir ? `#/ensembles/${noeud.code}` : null },
+    el(
+      "span",
+      { class: "arbre-liste__nom" },
+      el("span", { class: "arbre-liste__fleche", "aria-hidden": "true" }, aEnfants && !noeud.racine ? "▾" : ""),
+      noeud.nom,
+      el("span", { class: "arbre-liste__code" }, noeud.racine ? "projet" : noeud.code),
+    ),
+    el("span", { class: "arbre-liste__texte" }, texte),
+    etat.part === null || noeud.racine
+      ? null
+      : el("span", { class: "arbre-liste__barre" }, largeur(el("span", { class: `arbre-liste__remplissage schema__niveau--${etat.niveau}` }), Math.min(etat.part, 1) * 100)),
+    sansValeur ? el("span", { class: "arbre-liste__manque" }, sansValeur) : null,
+  );
+}
+
+function vueListe(racine, enfantsDe, mode) {
+  const lignes = [];
+  const parcourir = (noeud) => {
+    lignes.push(ligneListe(noeud, mode, enfantsDe));
+    for (const enfant of enfantsDe.get(noeud.code) ?? []) parcourir(enfant);
+  };
+  parcourir(racine);
+  return el("div", { class: "arbre-liste" }, lignes);
 }
 
 export function vueSchema(arbre) {
   const racine = {
     code: null,
     racine: true,
+    niveau: 0,
     nom: arbre.racine.nom || "Projet",
     cout: arbre.racine.cout_ht,
     depense: arbre.racine.depense_ht,
     budget: arbre.racine.budget_ht,
     depassement: arbre.racine.depassement_verrouille_ht,
   };
+  // Une couleur par branche de premier niveau, dans la palette des blocs (neuf couleurs).
+  const branches = new Map(arbre.ensembles.filter((e) => e.niveau === 1).map((e, i) => [e.code, (i % 9) + 1]));
   const noeuds = arbre.ensembles.map((e) => ({
     code: e.code,
     parent: e.parent_code,
     nom: e.nom,
+    niveau: e.niveau,
+    branche: branches.get(e.branche_code) ?? 1,
     cout: e.cumul.cout_ht,
     depense: e.cumul.depense_ht,
     budget: e.budget_ht,
@@ -183,7 +280,7 @@ export function vueSchema(arbre) {
   }
   const nbLignes = placer(racine, enfantsDe);
   const profondeur = Math.max(0, ...arbre.ensembles.map((e) => e.niveau));
-  const largeur = 2 * MARGE + (profondeur + 1) * LARGEUR + profondeur * ECART_COLONNES;
+  const largeurSvg = 2 * MARGE + (profondeur + 1) * LARGEUR + profondeur * ECART_COLONNES;
   const hauteur = 2 * MARGE + nbLignes * HAUTEUR + (nbLignes - 1) * ECART_LIGNES;
 
   const liens = [];
@@ -193,39 +290,58 @@ export function vueSchema(arbre) {
   const dessiner = () =>
     svg(
       "svg",
-      { class: "schema__dessin", width: largeur, height: hauteur, viewBox: `0 0 ${largeur} ${hauteur}`, role: "img", "aria-label": "Schéma de l'arborescence des ensembles" },
+      { class: "schema__dessin", width: largeurSvg, height: hauteur, viewBox: `0 0 ${largeurSvg} ${hauteur}`, role: "img", "aria-label": "Schéma de l'arborescence des ensembles" },
       liens,
       [racine, ...noeuds].map((n) => dessinerNoeud(n, modeCourant)),
     );
-  const zone = el("div", { class: "schema" }, dessiner());
+  // Bureau : le schéma ; téléphone : la liste en retrait (le CSS montre l'un ou l'autre).
+  const zone = el("div", { class: "schema" });
+  const liste = el("div", { class: "schema-liste" });
   const legende = el("div", { class: "schema__legende texte-petit" });
-  const majLegende = () =>
+  const note = el("p", { class: "texte-doux texte-petit" });
+  const rendre = () => {
+    zone.replaceChildren(dessiner());
+    liste.replaceChildren(vueListe(racine, enfantsDe, modeCourant));
+    const a = attributDuMode(modeCourant);
+    note.textContent = a
+      ? `${a.libelle} cumulée avec les sous-ensembles, sur la quantité affectée ; la barre donne la part dans le parent. Le projet compte tout le besoin, ensembles ou non.`
+      : "Chiffres cumulés avec les sous-ensembles. Un cadre rouge signale un parent dont les sous-ensembles verrouillés et les composants propres dépassent le budget.";
     legende.replaceChildren(
-      ...MODES[modeCourant].legende.map(([niveau, texte]) => el("span", { class: "schema__legende-item" }, el("span", { class: `schema__pastille schema__niveau--${niveau}` }), texte)),
+      ...(a ? [] : MODES[modeCourant].legende.map(([niveau, texte]) => el("span", { class: "schema__legende-item" }, el("span", { class: `schema__pastille schema__niveau--${niveau}` }), texte))),
     );
+  };
+  // Un attribut choisi lors d'une visite précédente attend ses chiffres : le budget d'abord.
+  const modeVoulu = modeCourant;
+  if (modeCourant.startsWith(PREFIXE_MODE)) modeCourant = "budget";
+  const choisir = async (mode) => {
+    const a = attributDuMode(mode);
+    if (a) poserAttribut(racine, noeuds, await api.getAttributParEnsemble(a.code));
+    modeCourant = mode;
+    rendre();
+  };
   const choix = el(
     "select",
-    {
-      class: "filtre",
-      "aria-label": "Couleur des nœuds",
-      onchange: (e) => {
-        modeCourant = e.target.value;
-        zone.replaceChildren(dessiner());
-        majLegende();
-      },
-    },
+    { class: "filtre", "aria-label": "Afficher", onchange: (e) => choisir(e.target.value).catch(afficherErreur) },
     Object.entries(MODES).map(([code, m]) => el("option", { value: code, selected: code === modeCourant }, m.titre)),
   );
-  majLegende();
+  // Les attributs nombre actifs s'ajoutent au choix une fois chargés.
+  chargerAttributs()
+    .then((definitions) => {
+      const nombres = definitions.filter((a) => a.actif && a.type === "nombre");
+      if (!nombres.length) return;
+      choix.append(el("optgroup", { label: "Attributs" }, nombres.map((a) => el("option", { value: `${PREFIXE_MODE}${a.code}` }, titreAttribut(a)))));
+      if (!attributDuMode(modeVoulu)) return null;
+      choix.value = modeVoulu;
+      return choisir(modeVoulu);
+    })
+    .catch(afficherErreur);
+  rendre();
   return el(
     "section",
     { class: "panneau" },
-    el(
-      "p",
-      { class: "texte-doux texte-petit" },
-      "Chiffres cumulés avec les sous-ensembles. Un cadre rouge signale un parent dont les sous-ensembles verrouillés et les composants propres dépassent le budget.",
-    ),
-    el("div", { class: "filtres" }, el("label", { class: "filtre-case" }, "Couleur : ", choix), legende),
+    note,
+    el("div", { class: "filtres" }, el("label", { class: "filtre-case" }, "Afficher : ", choix), legende),
     zone,
+    liste,
   );
 }

@@ -13,7 +13,7 @@ from backend.models import (
     AttributValeurCreation,
     AttributValeurModif,
 )
-from backend.services import attributs, attributs_analyse
+from backend.services import attributs, attributs_analyse, attributs_cumul
 
 router = APIRouter(prefix="/api/attributs", tags=["attributs"])
 Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
@@ -67,3 +67,14 @@ def read_calcul(
     # Valeurs d'attribut, pas des montants : aucun arrondi à deux décimales.
     filtres = {"bloc": bloc, "ensemble": ensemble, "mode_appro": mode_appro}
     return attributs_analyse.get_calcul(conn, code, filtres)
+
+
+# Sommes d'un attribut nombre : valeurs d'attribut, pas des montants, donc aucun arrondi.
+@router.get("/{code}/ensembles")
+def read_par_ensemble(code: str, conn: Conn) -> dict:
+    return attributs_cumul.get_par_ensemble(conn, code)
+
+
+@router.get("/{code}/blocs")
+def read_par_bloc(code: str, conn: Conn) -> dict:
+    return attributs_cumul.get_par_bloc(conn, code)

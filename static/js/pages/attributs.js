@@ -152,11 +152,93 @@ async function rendreRepartition() {
   );
 }
 
+// --- Par bloc, par ensemble (attribut nombre) : la somme, comme l'arbre des ensembles ---------
+
+const VUES = [["valeur", "Par valeur"], ["bloc", "Par bloc"], ["ensemble", "Par ensemble"]];
+
+function vueCourante() {
+  return etat.attribut?.type === "nombre" ? etat.filtres.vue || "valeur" : "valeur";
+}
+
+function cellulePart(part) {
+  if (part === null) return el("td");
+  return el("td", {}, el("div", { class: "cellule-part" }, el("div", { class: "barre" }, largeur(el("div", { class: "barre__remplissage" }), part * 100)), el("span", { class: "texte-doux texte-petit" }, formatPourcent(part * 100, 0))));
+}
+
+function tableSommes(a, titre, lignes, projet, note) {
+  const somme = (v) => formatAttribut(a, v) || `0 ${a.unite ?? ""}`.trim();
+  const sansValeur = (n) => (n ? formatNombre(n) : "");
+  return [
+    el("p", { class: "texte-doux texte-petit" }, note),
+    el(
+      "table",
+      { class: "table table--dense table--repartition" },
+      el("thead", {}, el("tr", {}, el("th", {}, titre), el("th", { class: "nombre" }, a.libelle), el("th", {}, "Part"), el("th", { class: "nombre" }, "Pièces sans valeur"))),
+      el("tbody", {}, lignes.map((l) => el("tr", { class: l.classe ?? "" }, el("td", {}, l.libelle), el("td", { class: "nombre" }, somme(l.somme)), cellulePart(l.part), el("td", { class: "nombre" }, sansValeur(l.sans_valeur))))),
+      el("tfoot", {}, el("tr", {}, el("td", { class: "fort" }, "Total du projet"), el("td", { class: "nombre fort" }, somme(projet.somme)), el("td"), el("td", { class: "nombre fort" }, sansValeur(projet.nb_pieces_sans_valeur)))),
+    ),
+  ];
+}
+
+async function rendreParBloc(a) {
+  const donnees = await api.getAttributParBloc(a.code);
+  const total = donnees.projet.somme;
+  const lignes = donnees.blocs.map((b) => ({ libelle: `${b.code} · ${b.nom}`, somme: b.somme, part: total ? b.somme / total : null, sans_valeur: b.nb_pieces_sans_valeur }));
+  etat.zone.replaceChildren(...tableSommes(a, "Bloc", lignes, donnees.projet, "Somme sur la quantité de besoin de chaque composant."));
+}
+
+async function rendreParEnsemble(a) {
+  const donnees = await api.getAttributParEnsemble(a.code);
+  const sommes = new Map(donnees.ensembles.map((e) => [e.code, e.somme]));
+  const total = donnees.projet.somme;
+  const lignes = donnees.ensembles.map((e) => {
+    const parent = sommes.has(e.parent_code) ? sommes.get(e.parent_code) : total;
+    return {
+      libelle: el("span", { class: `retrait-niveau retrait-niveau--${Math.min(e.niveau, 4)}` }, el("span", { class: "texte-doux" }, `${e.code} `), e.nom),
+      somme: e.somme,
+      part: parent ? e.somme / parent : null,
+      sans_valeur: e.nb_pieces_sans_valeur,
+    };
+  });
+  lignes.push({ libelle: el("em", {}, "Hors ensemble"), somme: donnees.projet.somme_hors_ensemble, part: total ? donnees.projet.somme_hors_ensemble / total : null, sans_valeur: donnees.projet.nb_pieces_sans_valeur_hors_ensemble });
+  etat.zone.replaceChildren(...tableSommes(a, "Ensemble", lignes, donnees.projet, "Somme sur la quantité affectée, cumulée avec les sous-ensembles ; la part se lit dans le parent. Mêmes chiffres que le schéma des ensembles."));
+}
+
+function barreVues() {
+  const courante = vueCourante();
+  etat.zoneVues.replaceChildren();
+  etat.zoneFiltres.hidden = courante !== "valeur";
+  if (etat.attribut?.type !== "nombre") return;
+  etat.zoneVues.append(
+    el(
+      "nav",
+      { class: "onglets", role: "tablist" },
+      VUES.map(([code, titre]) =>
+        el("button", { type: "button", role: "tab", class: code === courante ? "onglet onglet--actif" : "onglet", "aria-selected": code === courante ? "true" : "false", onclick: () => changer("vue", code === "valeur" ? "" : code) }, titre),
+      ),
+    ),
+  );
+}
+
+async function rendre() {
+  barreVues();
+  const vue = vueCourante();
+  if (vue === "bloc") {
+    etat.zoneAvancee.replaceChildren();
+    return rendreParBloc(etat.attribut);
+  }
+  if (vue === "ensemble") {
+    etat.zoneAvancee.replaceChildren();
+    return rendreParEnsemble(etat.attribut);
+  }
+  return rendreRepartition();
+}
+
 function changer(cle, valeur) {
   etat.filtres[cle] = valeur;
   if (cle === "attribut") etat.attribut = tousLesAttributs().find((a) => a.code === valeur) ?? null;
   remplacerRoute("/attributs", parametresUrl());
-  rendreRepartition().catch(afficherErreur);
+  rendre().catch(afficherErreur);
 }
 
 export async function afficherAttributs(conteneur, parametres) {
@@ -172,8 +254,10 @@ export async function afficherAttributs(conteneur, parametres) {
   const attribut = attributs.find((a) => a.code === demande) ?? attributs.find((a) => a.actif) ?? attributs[0];
   etat = {
     attribut,
-    filtres: { attribut: attribut.code, ...Object.fromEntries(FILTRES.map((cle) => [cle, parametres.get(cle) || ""])) },
+    filtres: { attribut: attribut.code, vue: parametres.get("vue") || "", ...Object.fromEntries(FILTRES.map((cle) => [cle, parametres.get(cle) || ""])) },
     zone: el("div"),
+    zoneVues: el("div"),
+    zoneFiltres: el("span", { class: "filtres-groupe" }),
     zoneAvancee: el("div", { class: "zone-avancee" }),
     avance: { ouvert: false, calcul: "somme", ponderer: true },
   };
@@ -183,13 +267,17 @@ export async function afficherAttributs(conteneur, parametres) {
       "div",
       { class: "filtres" },
       select("attribut", null, attributs.map((a) => [a.code, a.actif ? titreAttribut(a) : `${titreAttribut(a)} (désactivé)`]), (v) => changer("attribut", v)),
-      select("bloc", "Tous les blocs", blocs.map((b) => [b.code, `${b.code} · ${b.nom}`]), (v) => changer("bloc", v)),
-      select("ensemble", "Tous les ensembles", ensembles.map((e) => [e.code, `${e.code} · ${e.nom}`]), (v) => changer("ensemble", v)),
-      select("mode_appro", "Tous les modes d'appro", valeursListe("mode_appro", { inclureInactives: true }), (v) => changer("mode_appro", v)),
+      etat.zoneFiltres,
     ),
+    etat.zoneVues,
     etat.zoneAvancee,
     el("section", { class: "panneau" }, etat.zone),
   );
+  etat.zoneFiltres.append(
+    select("bloc", "Tous les blocs", blocs.map((b) => [b.code, `${b.code} · ${b.nom}`]), (v) => changer("bloc", v)),
+    select("ensemble", "Tous les ensembles", ensembles.map((e) => [e.code, `${e.code} · ${e.nom}`]), (v) => changer("ensemble", v)),
+    select("mode_appro", "Tous les modes d'appro", valeursListe("mode_appro", { inclureInactives: true }), (v) => changer("mode_appro", v)),
+  );
   remplacerRoute("/attributs", parametresUrl());
-  await rendreRepartition();
+  await rendre();
 }
