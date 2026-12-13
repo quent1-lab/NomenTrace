@@ -68,3 +68,19 @@ def lire(brut: str, unite: str | None) -> float | None:
         raise ErreurMetier(f"« {brut} » : l'unité « {tapee} » ne se convertit pas en {unite}.")
     # 12 chiffres significatifs : 0,085 kg donne 85 et non 85,00000000000001.
     return float(f"{nombre * f[symbole_tape] / f[symbole_attribut]:.12g}")
+
+
+def facteur(ancienne: str | None, nouvelle: str | None) -> float | None:
+    """Multiplicateur d'une valeur quand l'unité passe de `ancienne` à `nouvelle` (g → kg :
+    0,001) ; None si les deux unités ne sont pas de la même famille."""
+    a = _symbole((ancienne or "").strip(), None)
+    n = _symbole((nouvelle or "").strip(), None)
+    f = famille(a)
+    if a is None or n is None or f is None or n not in f:
+        return None
+    return f[a] / f[n]
+
+
+def connue(unite: str | None) -> bool:
+    """Vrai si l'unité appartient à une famille convertible."""
+    return famille((unite or "").strip()) is not None

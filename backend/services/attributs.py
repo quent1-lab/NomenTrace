@@ -131,16 +131,66 @@ def create_attribut(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> dict:
 
 
 def patch_attribut(conn: sqlite3.Connection, code: str, modifications: dict[str, Any]) -> dict:
-    """Renomme, change l'unité, l'ordre ou l'état actif ; le code et le type restent."""
+    """Renomme, change l'unité, l'ordre ou l'état actif ; le code et le type restent.
+
+    Un changement d'unité convertit les valeurs saisies (voir `convertir_unite`).
+    """
     with db.transaction(conn):
-        get_attribut(conn, code)
+        attribut = get_attribut(conn, code)
         if "unite" in modifications:
             modifications = {
                 **modifications,
                 "unite": (modifications["unite"] or "").strip() or None,
             }
+            convertir_unite(conn, attribut, modifications["unite"])
         journal.update_with_journal(conn, "attribut", code, modifications, CHAMPS_ATTRIBUT)
     return get_attribut(conn, code)
+
+
+def convertir_unite(conn: sqlite3.Connection, attribut: dict, nouvelle: str | None) -> int:
+    """Convertit les valeurs d'un attribut nombre dont l'unité change ; à appeler dans une
+    transaction, avant d'écrire la nouvelle unité. Renvoie le nombre de valeurs converties.
+
+    Même famille (g → kg) : chaque valeur est multipliée, avec une ligne de journal par
+    composant. Hors famille, avec des valeurs saisies : refusé dès que l'une des deux unités
+    est connue (g → W) ; deux unités inconnues ne sont qu'un libellé.
+    """
+    ancienne = attribut["unite"]
+    if attribut["type"] != "nombre" or (ancienne or None) == (nouvelle or None):
+        return 0
+    valeurs = db.fetch_all(
+        conn,
+        "SELECT composant_id, valeur_nombre FROM composant_attribut"
+        " WHERE attribut_code = ? AND valeur_nombre IS NOT NULL",
+        (attribut["code"],),
+    )
+    if not valeurs:
+        return 0
+    multiplicateur = unites.facteur(ancienne, nouvelle)
+    if multiplicateur is None:
+        if unites.connue(ancienne) or unites.connue(nouvelle):
+            raise ErreurMetier(
+                f"{attribut['libelle']} : passer de « {ancienne or 'sans unité'} » à"
+                f" « {nouvelle or 'sans unité'} » ne se convertit pas, et {len(valeurs)}"
+                " valeur(s) sont saisies."
+            )
+        return 0
+    for ligne in valeurs:
+        convertie = float(f"{ligne['valeur_nombre'] * multiplicateur:.12g}")
+        conn.execute(
+            "UPDATE composant_attribut SET valeur_nombre = ?"
+            " WHERE composant_id = ? AND attribut_code = ?",
+            (convertie, ligne["composant_id"], attribut["code"]),
+        )
+        journal.write_journal(
+            conn,
+            "composant_attribut",
+            f"{ligne['composant_id']}:{attribut['code']}",
+            attribut["code"],
+            ligne["valeur_nombre"],
+            convertie,
+        )
+    return len(valeurs)
 
 
 def create_valeur(conn: sqlite3.Connection, code: str, libelle: str) -> dict:

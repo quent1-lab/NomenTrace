@@ -23,7 +23,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier
-from backend.services import journal, sauvegardes
+from backend.services import attributs, journal, sauvegardes
 
 journal_log = logging.getLogger(__name__)
 
@@ -289,6 +289,8 @@ def _accorder(
         raise ErreurMetier(f"Attribut « {cle[0]} » d'un autre type que dans la référence.")
     if not changes:
         return
+    if table.nom == "attribut" and "unite" in changes:
+        attributs.convertir_unite(conn, attributs.get_attribut(conn, cle[0]), changes["unite"])
     _mettre_a_jour(conn, table, cle, changes)
     for colonne, valeur in changes.items():
         if colonne != "contenu":

@@ -666,3 +666,20 @@ def test_budgets_saisis_en_ttc_convertis_en_ht(app: FastAPI, perso: TestClient) 
     assert float(budget_de(app, "solo")[0][0]) == pytest.approx(500)
     deux = {"budget_ht": 1, "budget_ttc": 1}
     assert perso.patch("/api/projets/solo", json=deux).status_code == 400
+
+
+def test_unite_changee_dans_la_reference_convertit_les_valeurs(
+    app: FastAPI, range_: TestClient
+) -> None:
+    """Le dossier passe la Masse de g à kg : les valeurs des projets sont converties."""
+    masse = {"libelle": "Masse", "type": "nombre", "unite": "g"}
+    assert range_.post(f"/p/{REF}/api/attributs", json=masse).status_code == 201
+    adresse = f"/p/{PROJET}/api/composants/ESSAI-ALI-001/attributs"
+    assert range_.put(adresse, json={"valeurs": {"masse": 350}}).status_code == 200
+    reponse = range_.patch(f"/p/{REF}/api/attributs/masse", json={"unite": "kg"})
+    assert reponse.status_code == 200, reponse.text
+    assert lire(
+        app,
+        PROJET,
+        "SELECT valeur_nombre FROM composant_attribut WHERE attribut_code = 'masse'",
+    ) == [(0.35,)]

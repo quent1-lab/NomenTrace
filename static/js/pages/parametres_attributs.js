@@ -158,6 +158,9 @@ function rendre() {
             el("tbody", {}, attributs.map((_, i) => ligneAttribut(attributs, i))),
           )
         : el("p", { class: "texte-doux" }, "Aucun attribut pour l'instant."),
+      attributs.some((a) => a.type === "nombre")
+        ? el("p", { class: "texte-doux texte-petit" }, "Changer l'unité d'un nombre convertit les valeurs déjà saisies quand c'est possible (g en kg, W en kW) ; une unité d'une autre grandeur est refusée.")
+        : null,
       formulaireAttribut(),
     ),
     ...attributs.filter((a) => a.type === "liste").map(sectionValeurs),

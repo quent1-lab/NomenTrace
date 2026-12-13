@@ -46,3 +46,33 @@ def test_saisie_en_kg_rangee_en_grammes(client_essai: TestClient) -> None:
     refus = _saisir(client_essai, C1, masse="25 W")
     assert refus.status_code == 400
     assert "unité" in refus.json()["erreur"]
+
+
+def test_changer_d_unite_convertit_les_valeurs(client_essai: TestClient) -> None:
+    """Avant : passer la Masse de g à kg laissait 350, lu 350 kg."""
+    _creer_attribut(client_essai, "Masse", "nombre", "g")
+    assert _saisir(client_essai, C1, masse=350).status_code == 200
+    reponse = client_essai.patch("/api/attributs/masse", json={"unite": "kg"})
+    assert reponse.status_code == 200, reponse.text
+    fiche = client_essai.get(f"/api/composants/{C1}").json()
+    assert fiche["attributs"]["masse"] == pytest.approx(0.35)
+    conversion = next(j for j in fiche["historique"] if j["table_cible"] == "composant_attribut")
+    assert (conversion["ancienne_valeur"], conversion["nouvelle_valeur"]) == ("350.0", "0.35")
+
+
+def test_changer_d_unite_hors_famille(client_essai: TestClient) -> None:
+    _creer_attribut(client_essai, "Masse", "nombre", "g")
+    _creer_attribut(client_essai, "Longueur", "nombre", "pas")
+    assert _saisir(client_essai, C1, masse=350, longueur=3).status_code == 200
+    refus = client_essai.patch("/api/attributs/masse", json={"unite": "W"})
+    assert refus.status_code == 400 and "ne se convertit pas" in refus.json()["erreur"]
+    # Deux unités inconnues : un simple libellé, la valeur reste.
+    assert client_essai.patch("/api/attributs/longueur", json={"unite": "pouce"}).status_code == 200
+    assert client_essai.get(f"/api/composants/{C1}").json()["attributs"]["longueur"] == 3
+
+
+def test_facteur() -> None:
+    assert unites.facteur("g", "kg") == pytest.approx(1e-3)
+    assert unites.facteur("kW", "W") == pytest.approx(1e3)
+    assert unites.facteur("g", "W") is None
+    assert unites.facteur("pas", "pouce") is None
