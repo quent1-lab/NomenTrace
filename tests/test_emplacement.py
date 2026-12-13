@@ -221,3 +221,14 @@ def test_migration_reprend_le_dernier_emplacement_des_mouvements(tmp_path: Path)
     emplacements = dict(conn.execute("SELECT id, emplacement FROM composant"))
     assert emplacements["ESSAI-TR-001"] == "Bac B"
     assert emplacements["ESSAI-ALI-006"] is None
+
+
+def test_retour_fournisseur_refuse_hors_de_sa_commande(client_essai: TestClient) -> None:
+    """Il se pose par le bouton « Retour » d'une ligne de commande, qui baisse aussi le reçu."""
+    a = _creer(client_essai, 3)
+
+    reponse = _mouvement(client_essai, a, "Retour fournisseur", 1)
+
+    assert reponse.status_code == 400
+    assert "commande" in reponse.json()["erreur"]
+    assert _composant(client_essai, a)["stock_actuel"] == 3

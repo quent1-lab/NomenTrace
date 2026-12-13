@@ -9,8 +9,9 @@ import { nomAuteur } from "../session.js";
 import { afficherAvertissements, afficherErreur, el, masquerErreur } from "../ui.js";
 import { sensImpose, TYPES_MONTAGE, valeursListe } from "../valeurs.js";
 
-// La réception se fait depuis la commande, le stock initial par la fiche du composant.
-const TYPES_HORS_SAISIE = ["Reception achat", "Stock initial"];
+// La réception et le retour fournisseur se font depuis la commande, le stock initial par la
+// fiche du composant (le serveur refuse aussi le retour fournisseur).
+const TYPES_HORS_SAISIE = ["Reception achat", "Stock initial", "Retour fournisseur"];
 
 // Fenêtre courte : centrée au bureau, feuille en bas d'écran au téléphone (style.css).
 function ouvrirFenetre(contenu) {
