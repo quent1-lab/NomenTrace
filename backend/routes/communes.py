@@ -58,9 +58,9 @@ def create_commune(
     code: str, corps: CommuneCreation, request: Request, compte: Compte, conn: ConnComptes
 ) -> dict:
     registre = request.app.state.registre
-    return round_output(
-        communes.create_commune(conn, registre, compte, code, corps.model_dump(exclude_none=True))
-    )
+    valeurs = corps.model_dump(exclude_none=True)
+    resultat = communes.create_commune(conn, registre, compte, code, valeurs)
+    return _apres_ecriture(request, resultat)
 
 
 @router.get("/fournisseurs")
@@ -68,6 +68,13 @@ def list_fournisseurs(code: str, request: Request, compte: Compte, conn: ConnCom
     registre = request.app.state.registre
     dossier = communes.dossier_acheteur(conn, compte, code)
     return communes.list_fournisseurs(communes.emplacements(conn, registre, dossier))
+
+
+@router.get("/candidats")
+def list_candidats_dossier(code: str, request: Request, compte: Compte, conn: ConnComptes) -> list:
+    """Besoins de chaque projet, pour préparer une commune avant de la créer."""
+    registre = request.app.state.registre
+    return round_output(communes.list_candidats(conn, registre, compte, code))
 
 
 @router.get("/{numero}")
@@ -109,7 +116,7 @@ def list_candidats(
     code: str, numero: str, request: Request, compte: Compte, conn: ConnComptes
 ) -> list:
     registre = request.app.state.registre
-    return round_output(communes.list_candidats(conn, registre, compte, code, numero))
+    return round_output(communes.list_candidats(conn, registre, compte, code))
 
 
 @router.post("/{numero}/lignes", status_code=201)

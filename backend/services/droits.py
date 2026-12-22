@@ -311,6 +311,7 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("GET", "/api/dossiers/{code}/communes"): COMMUN,
     ("POST", "/api/dossiers/{code}/communes"): COMMUN,
     ("GET", "/api/dossiers/{code}/communes/fournisseurs"): COMMUN,
+    ("GET", "/api/dossiers/{code}/communes/candidats"): COMMUN,
     ("GET", "/api/dossiers/{code}/communes/{numero}"): COMMUN,
     ("PATCH", "/api/dossiers/{code}/communes/{numero}"): COMMUN,
     ("DELETE", "/api/dossiers/{code}/communes/{numero}"): COMMUN,

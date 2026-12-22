@@ -218,6 +218,33 @@ def test_candidats_et_lignes_portent_le_lien_produit(client: TestClient) -> None
     assert [x["lien_produit"] for x in lignes] == [lien]
 
 
+def test_ligne_refusee_n_ecrit_dans_aucun_projet(app: FastAPI, client: TestClient) -> None:
+    """Un composant inconnu du second projet : rien n'est ajouté au premier."""
+    numero = nouvelle(client)
+    bon = composant(client, PROJET, "Farnell")
+    lignes = [ligne(PROJET, bon, 1, 5.0), ligne("beta", "BET-XXX-999", 1, 5.0)]
+    assert client.post(f"{URL}/{numero}/lignes", json={"lignes": lignes}).status_code == 404
+    assert client.get(f"{URL}/{numero}").json()["projets"] == []
+    assert copie(app, PROJET, numero) is None
+
+
+def test_commune_creee_avec_ses_lignes(client: TestClient) -> None:
+    """Les besoins se lisent avant de créer ; la commune naît avec ses lignes, ou pas du tout."""
+    a, b = composant(client, PROJET, "Farnell"), composant(client, "beta", "Farnell")
+    projets = {p["projet"]: p["composants"] for p in client.get(f"{URL}/candidats").json()}
+    assert a in {c["id"] for c in projets[PROJET]} and b in {c["id"] for c in projets["beta"]}
+    corps = {"fournisseur_nom": "Farnell", "lignes": [ligne(PROJET, a, 2, 5.0)]}
+    refusee = {**corps, "lignes": [*corps["lignes"], ligne("beta", "BET-XXX-999", 1, 1.0)]}
+    assert client.post(URL, json=refusee).status_code == 404
+    assert client.get(URL).json()["communes"] == []
+    corps["lignes"].append(ligne("beta", b, 3, 1.0))
+    reponse = client.post(URL, json=corps)
+    assert reponse.status_code == 201, reponse.text
+    commune = reponse.json()
+    assert {p["projet"]: len(p["lignes"]) for p in commune["projets"]} == {PROJET: 1, "beta": 1}
+    assert commune["estime_ht"] == pytest.approx(13.0)
+
+
 def test_statut_livre_ne_se_pose_pas_a_la_main(client: TestClient, exemple: str) -> None:
     reponse = client.patch(f"{URL}/{exemple}", json={"statut": "Livre"})
     assert reponse.status_code == 400

@@ -285,7 +285,7 @@ def list_fournisseurs(emp: Emplacements) -> list[str]:
 
 
 def list_candidats(
-    conn: sqlite3.Connection, registre: Registre, compte: Utilisateur, code: str, numero: str
+    conn: sqlite3.Connection, registre: Registre, compte: Utilisateur, code: str
 ) -> list[dict]:
     """Composants achetés et actifs de chaque projet en ligne, avec leur reste à commander.
 
@@ -342,11 +342,14 @@ def create_commune(
     code: str,
     valeurs: dict[str, Any],
 ) -> dict:
-    """Crée une commune vide ; ses projets la rejoignent avec leur première ligne."""
+    """Crée une commune, avec ses lignes si `lignes` en donne ; un projet la rejoint avec sa
+    première ligne. Une ligne fausse refuse tout, avant la moindre écriture."""
     dossier = _dossier(conn, compte, code, ecriture=True)
     emp = emplacements(conn, registre, dossier)
     _check_fournisseur(emp, valeurs["fournisseur_nom"])
     _check_statut(valeurs)
+    lignes = valeurs.pop("lignes", [])
+    _check_lignes(emp, lignes)
     valeurs = {**valeurs, **commandes.type_au_statut(valeurs)}
     if valeurs.get("statut") in commandes.STATUTS_ENGAGES and not valeurs.get("date_commande"):
         valeurs["date_commande"] = date.today().isoformat()
@@ -361,6 +364,8 @@ def create_commune(
     finally:
         ref.close()
     journal_log.info("Commune %s créée dans le dossier %s par %s", numero, code, compte.nom)
+    if lignes:
+        return add_lignes(conn, registre, compte, code, numero, lignes)
     return _lecture(conn, emp, numero, True)
 
 
@@ -447,6 +452,23 @@ def _check_projet(emp: Emplacements, projet: str) -> None:
         raise ErreurMetier(f"Le projet « {projet} » n'est pas dans ce dossier.")
 
 
+def _check_lignes(emp: Emplacements, lignes: list[dict]) -> None:
+    """Projets en ligne et composants actifs : à vérifier avant d'écrire dans plusieurs bases."""
+    par_projet: dict[str, set[str]] = {}
+    for ligne in lignes:
+        _check_projet(emp, ligne["projet"])
+        par_projet.setdefault(ligne["projet"], set()).add(ligne["composant_id"])
+    for projet, identifiants in par_projet.items():
+        base = db.connect(emp.projets[projet], creer=False)
+        try:
+            actifs = {i for (i,) in base.execute("SELECT id FROM composant WHERE archive = 0")}
+        finally:
+            base.close()
+        absents = sorted(identifiants - actifs)
+        if absents:
+            raise Introuvable(f"Composant « {absents[0]} » introuvable ou archivé.")
+
+
 def _numero_local(
     ref: sqlite3.Connection, emp: Emplacements, commune: dict, projet: str, auteur: str
 ) -> str:
@@ -517,9 +539,9 @@ def add_lignes(
     """Ajoute des lignes, chacune dans la copie de son projet (créée au besoin)."""
     dossier = _dossier(conn, compte, code, ecriture=True)
     emp = emplacements(conn, registre, dossier)
+    _check_lignes(emp, lignes)
     par_projet: dict[str, list[dict]] = {}
     for ligne in lignes:
-        _check_projet(emp, ligne["projet"])
         par_projet.setdefault(ligne["projet"], []).append(ligne)
     ref = _ouvrir_ref(emp, compte)
     try:

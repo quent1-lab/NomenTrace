@@ -453,6 +453,14 @@ class LigneModif(Modele):
     commentaire: str | None = None
 
 
+class LigneCommune(Modele):
+    projet: str = Field(min_length=1)
+    composant_id: str = Field(min_length=1)
+    qte_commandee: int = Field(gt=0)
+    pu_ht_devis: float | None = Field(default=None, ge=0)
+    commentaire: str | None = None
+
+
 class CommuneCreation(Modele):
     type: TypeCommande = "Commande"
     statut: StatutCommande = "A demander"
@@ -466,6 +474,8 @@ class CommuneCreation(Modele):
     reference_externe: str | None = None
     lien_document: Lien = None
     commentaire: str | None = None
+    # Lignes prêtes à la création : contrôlées avant d'écrire quoi que ce soit.
+    lignes: list[LigneCommune] = []
 
 
 class CommuneModif(Modele):
@@ -486,14 +496,6 @@ class CommuneModif(Modele):
     montant_commande_ht: float | None = Field(default=None, ge=0)
     date_reception_annoncee: str | None = Field(default=None, pattern=MOTIF_DATE)
     commentaire_suivi: str | None = None
-
-
-class LigneCommune(Modele):
-    projet: str = Field(min_length=1)
-    composant_id: str = Field(min_length=1)
-    qte_commandee: int = Field(gt=0)
-    pu_ht_devis: float | None = Field(default=None, ge=0)
-    commentaire: str | None = None
 
 
 class LignesCommune(Modele):
