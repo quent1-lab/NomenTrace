@@ -102,11 +102,48 @@ const COULEURS_RECEPTION = { a_temps: "--couleur-ardoise", apres_debut: "--coule
 
 let compteurClip = 0;
 
+// Même tracé dans la vue et dans l'image. Le coude passe entre les lignes, y compris
+// quand la suivante commence trop tôt ou se trouve au-dessus de la précédente.
+export function liensCritiques(lignes, liens, largeur) {
+  const positions = new Map();
+  let y = 0;
+  for (const l of lignes) {
+    if (l.critique && l.segments.length) {
+      const premier = l.segments[0];
+      const dernier = l.segments.at(-1);
+      positions.set(l.noeud.id, {
+        debut: premier.x, fin: dernier.x + dernier.w, milieu: y + premier.haut + premier.hauteur / 2,
+        haut: y, bas: y + l.hauteur,
+      });
+    }
+    y += l.hauteur;
+  }
+  const encre = couleurCss("--planning-critique");
+  const svg = noeud("svg", { width: largeur, height: y, "aria-hidden": "true", class: "planning-liens" });
+  for (const lien of liens) {
+    const a = positions.get(lien.de);
+    const b = positions.get(lien.vers);
+    if (!a || !b) continue;
+    const sortie = Math.min(largeur - 2, a.fin + 7);
+    const entree = Math.max(2, b.debut - 9);
+    const entre = a.milieu < b.milieu ? a.bas : a.haut;
+    const d = `M${a.fin} ${a.milieu} H${sortie} V${entre} H${entree} V${b.milieu} H${b.debut}`;
+    svg.append(noeud("path", { d, fill: "none", stroke: encre, "stroke-width": 3, "stroke-linejoin": "round" }));
+    svg.append(noeud("path", { d: `M${b.debut} ${b.milieu} l-8 -5 v10 z`, fill: encre }));
+  }
+  return svg;
+}
+
 function barre(defs, s, x0, y0) {
   const t = s.e;
   const x = x0 + s.x;
   const y = y0 + s.haut;
-  const g = noeud("g", { opacity: s.termine ? 0.45 : null });
+  const g = noeud("g", { opacity: s.termine && !s.critique ? 0.45 : null }, noeud("title", {}, s.titre));
+  if (s.trait) {
+    const cy = y + s.hauteur / 2;
+    g.append(noeud("line", { x1: x, x2: x + s.w, y1: cy, y2: cy, stroke: s.couleur, "stroke-width": s.critique ? 3 : 1, "stroke-dasharray": s.critique ? "6 4" : null }));
+    return g;
+  }
   const id = `c${++compteurClip}`;
   defs.append(noeud("clipPath", { id }, noeud("rect", { x, y, width: s.w, height: s.hauteur, rx: 4 })));
   const largeurFait = (s.w * s.fait) / 100;
@@ -125,6 +162,7 @@ function barre(defs, s, x0, y0) {
     piste.append(calque);
   }
   g.append(piste);
+  if (s.critique) g.append(noeud("rect", { x, y, width: s.w, height: s.hauteur, rx: 4, stroke: s.couleur, "stroke-width": 3, fill: "none" }));
   if (t.conflit) g.append(noeud("rect", { x: x - 2, y: y - 2, width: s.w + 4, height: s.hauteur + 4, rx: 5, fill: "none", stroke: couleurCss("--couleur-alerte"), "stroke-width": 2 }));
   return g;
 }
@@ -152,13 +190,14 @@ function chevron(x, y, ouvert) {
 }
 
 function ligneArbre(m, ligne, y) {
-  const g = noeud("g", { opacity: ligne.noeud && ligne.niveau >= 2 && (ligne.noeud.avancement ?? 0) >= 100 ? 0.5 : null });
+  const terminee = !ligne.critique && ligne.niveau >= 2 && ligne.noeud.avancement >= 100;
+  const g = noeud("g", { opacity: ligne.estompe ? 0.28 : terminee ? 0.5 : null });
   const xa = MARGE;
   const larg = m.arbre;
   if (ligne.bande) g.append(noeud("rect", { x: xa, y, width: larg, height: ligne.hauteur, fill: "#2b4a6e", "fill-opacity": ligne.type === "pole" ? 0.11 : 0.06 }));
   else if (ligne.type === "pole") g.append(noeud("rect", { x: xa, y, width: larg, height: ligne.hauteur, fill: "#f7f9fb" }));
   const milieu = y + ligne.hauteur / 2;
-  const gras = ["pole", "lot", "tete"].includes(ligne.type);
+  const gras = ligne.critique || ["pole", "lot", "tete"].includes(ligne.type);
   const petit = ligne.type === "sous";
   const taille = petit ? 12 : 13;
   const couleur = petit || ligne.type === "tete" ? couleurCss("--couleur-texte-doux") : couleurCss("--couleur-texte");
@@ -170,6 +209,10 @@ function ligneArbre(m, ligne, y) {
   if (ligne.niveau === 0) {
     g.append(noeud("rect", { x, y: milieu - 5, width: 10, height: 10, rx: 3, fill: ligne.couleur }));
     x += 18;
+  }
+  if (ligne.critique) {
+    g.append(noeud("path", { d: `M${x} ${milieu - 5} l9 5 -9 5 z`, fill: couleurCss("--planning-critique") }));
+    x += 13;
   }
   const t = ligne.noeud;
   const finNom = xa + larg - 12 - LARGEUR_PCT - 8 - LARGEUR_RESP - 8;
@@ -198,7 +241,10 @@ function ligneArbre(m, ligne, y) {
 }
 
 function ligneTemps(m, defs, ligne, x0, y) {
-  const g = noeud("g");
+  const g = noeud("g", { opacity: ligne.estompe ? 0.28 : null });
+  for (const { p, gauche, rang, max } of ligne.pauses ?? []) {
+    g.append(texte(x0 + gauche + 2, y + 19 + 18 * rang, p.nom, { taille: 11, gras: true, max: max - 3 }));
+  }
   if (ligne.bande) g.append(noeud("rect", { x: x0, y, width: m.e.largeur, height: ligne.hauteur, fill: "#2b4a6e", "fill-opacity": 0.06 }));
   ligne.segments.forEach((s) => g.append(barre(defs, s, x0, y)));
   for (const r of ligne.livraisons) {
@@ -247,6 +293,9 @@ function fondTemps(m, x0, y0, hauteur) {
     if (!(i % 2)) g.append(noeud("rect", { x: x0 + c.x, y: y0, width: c.w, height: hauteur, fill: "rgb(230,236,243)", "fill-opacity": 0.45 }));
     g.append(noeud("line", { x1: x0 + c.x + 0.5, x2: x0 + c.x + 0.5, y1: y0, y2: y0 + hauteur, stroke: couleurCss("--couleur-bordure") }));
   });
+  for (const { x, w } of m.lignes.find((l) => l.pauses)?.pauses ?? []) {
+    g.append(noeud("rect", { x: x0 + x, y: y0, width: w, height: hauteur, fill: "url(#pause)" }));
+  }
   return g;
 }
 
@@ -254,6 +303,8 @@ function legende(x, y, largeur) {
   const g = noeud("g");
   const doux = couleurCss("--couleur-texte-doux");
   const elements = [
+    [(cx) => noeud("rect", { x: cx, y: y - 6, width: 12, height: 12, fill: "url(#pause)" }), "Pause"],
+    [(cx) => noeud("path", { d: `M${cx} ${y - 5} l10 5 -10 5 z`, fill: couleurCss("--planning-critique") }), "Chemin critique"],
     [(cx) => losange(cx + 5, y, couleurCss("--couleur-texte"), 6), "Jalon"],
     [(cx) => noeud("rect", { x: cx + 4, y: y - 6, width: 2, height: 12, fill: couleurCss("--couleur-surveiller") }), "Aujourd’hui"],
     [(cx) => boite(cx, y - 6, couleurCss("--couleur-ardoise")), "Réception prévue"],
@@ -289,6 +340,10 @@ export function construireSvg(m) {
     "font-family": police,
   });
   const defs = noeud("defs");
+  defs.append(noeud("pattern", { id: "pause", width: 8, height: 8, patternUnits: "userSpaceOnUse" },
+    noeud("rect", { width: 8, height: 8, ...teinte(couleurCss("--couleur-neutre"), 0.1) }),
+    noeud("path", { d: "M0 8 L8 0", stroke: couleurCss("--couleur-neutre"), "stroke-opacity": 0.5, "stroke-width": 2 }),
+  ));
   svg.append(defs, noeud("rect", { width: largeur, height: hauteur, fill: "#ffffff" }));
   svg.append(texte(MARGE, MARGE + 20, m.titre, { taille: 20, gras: true, max: largeurTable }));
   svg.append(texte(MARGE, MARGE + 44, m.sousTitre, { taille: 12, couleur: couleurCss("--couleur-texte-doux"), max: largeurTable }));
@@ -315,6 +370,12 @@ export function construireSvg(m) {
   svg.append(separateurs, arbre);
   const xAuj = m.e.X(m.jr(m.donnees.date_du_jour));
   if (xAuj >= 0 && xAuj <= m.e.largeur) svg.append(noeud("rect", { x: x0 + xAuj, y: yCorps, width: 2, height: hauteurLignes, fill: couleurCss("--couleur-surveiller") }));
+  if (m.liens?.length) {
+    const liens = liensCritiques(m.lignes, m.liens, m.e.largeur);
+    liens.setAttribute("x", x0);
+    liens.setAttribute("y", yCorps);
+    svg.append(liens);
+  }
   svg.append(temps);
   if (!m.lignes.some((l) => l.noeud)) svg.append(texte(MARGE + 12, yCorps + 26, "Aucune tâche à afficher.", { taille: 13, couleur: doux }));
 

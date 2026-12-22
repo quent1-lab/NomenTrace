@@ -8,10 +8,11 @@
 import { api } from "../api.js";
 import { formatDate } from "../format.js";
 import { remplacerRoute } from "../router.js";
-import { aPermission, nomEquipe, nomProjet, peutEcrire, reglagesImposes } from "../session.js";
-import { afficherErreur, couleurCss, el, masquerErreur } from "../ui.js";
-import { TAILLES, construireSvg, gabarit, telecharger } from "./planning_export.js";
-import { ouvrirFicheTache, ouvrirNouvelleTache, ouvrirOrganisation, ouvrirElement } from "./planning_fiche.js";
+import { aPermission, nomEquipe, nomProjet, reglagesImposes } from "../session.js";
+import { afficherErreur, couleurCss, el, largeur, masquerErreur } from "../ui.js";
+import { TAILLES, construireSvg, gabarit, liensCritiques, telecharger } from "./planning_export.js";
+import { initiales, ouvrirFicheTache, ouvrirNouvelleTache, ouvrirOrganisation, ouvrirElement } from "./planning_fiche.js";
+import { vueLots, vueTelephone } from "./planning_taches.js";
 
 const JOUR_MS = 86400000;
 const LARGEUR_ARBRE = 392;
@@ -40,10 +41,6 @@ function court(iso) {
 
 function pct(valeur) {
   return valeur === null || valeur === undefined ? "" : `${Math.round(valeur)} %`;
-}
-
-function initiales(nom) {
-  return (nom ?? "").replace(/\./g, "").split(/\s+/).filter(Boolean).map((m) => m[0]).join("").slice(0, 3).toUpperCase();
 }
 
 // --- Données dérivées -------------------------------------------------------------------------
@@ -121,7 +118,7 @@ function vueZoom() {
   }
   const periode = etat.donnees.periodes.find((p) => p.id === etat.periode);
   if (etat.zoom === "periode" && periode) return { d0: jr(periode.debut), n: jr(periode.fin) - jr(periode.debut) + 1 };
-  const bornes = [etat.donnees.avancement?.debut, etat.donnees.avancement?.fin, ...etat.donnees.periodes.flatMap((p) => [p.debut, p.fin]), ...etat.donnees.jalons.map((j) => j.date)].filter(Boolean).map(jr);
+  const bornes = [etat.donnees.avancement?.debut, etat.donnees.avancement?.fin, ...[...etat.donnees.periodes, ...etat.donnees.pauses].flatMap((p) => [p.debut, p.fin]), ...etat.donnees.jalons.map((j) => j.date)].filter(Boolean).map(jr);
   if (!bornes.length) return { d0: aujourdhui - 30, n: 120 };
   const d0 = Math.min(...bornes, aujourdhui) - 3;
   return { d0, n: Math.max(...bornes, aujourdhui) + 4 - d0 };
@@ -156,7 +153,7 @@ function synthese(noeud) {
   let duree = 0;
   let faite = 0;
   for (const f of datees) {
-    const d = jr(f.fin) - jr(f.debut) + 1;
+    const d = f.duree ?? (jr(f.fin) - jr(f.debut) + 1);
     duree += d;
     faite += (d * (f.avancement ?? 0)) / 100;
   }
@@ -165,15 +162,48 @@ function synthese(noeud) {
   return { id: noeud.id, nom: noeud.nom, debut, fin, avancement: duree ? (faite / duree) * 100 : 0, synthese: true };
 }
 
-function segment(e, couleur, sousTache, haut, hauteur, avecPct) {
-  if (!e.debut || !e.fin) return null;
-  const xa = etat.e.X(jr(e.debut));
-  const xb = etat.e.X(jr(e.fin) + 1);
-  const c = etat.e.clip(xa, xb);
-  if (!c) return null;
-  const fait = Math.max(0, Math.min(100, ((xa + (xb - xa) * (e.avancement ?? 0) / 100 - c.x) / c.w) * 100));
-  const nom = avecPct ? `${e.nom} · ${pct(e.avancement)}` : e.nom;
-  return { e, x: c.x, w: Math.max(2, c.w - 2), haut, hauteur, couleur, sousTache, fait, nom, termine: (e.avancement ?? 0) >= 100 };
+// Intervalles semi-ouverts. Les dates réelles incluent déjà tous les décalages du serveur.
+// Une feuille terminée figée avant la pause conserve la totalité de ses jours calendaires.
+function joursTravailles(t, pauses) {
+  const debut = jr(t.debut);
+  const fin = jr(t.fin) + 1;
+  if (!t.a_sous_taches && t.avancement >= 100 && t.duree === fin - debut) return [{ debut, fin }];
+  const plages = [];
+  let jour = debut;
+  for (const p of pauses) {
+    const avant = jr(p.debut);
+    if (avant >= fin) break;
+    if (avant > jour) plages.push({ debut: jour, fin: avant });
+    jour = Math.max(jour, jr(p.fin) + 1);
+  }
+  if (jour < fin) plages.push({ debut: jour, fin });
+  return plages;
+}
+
+function segmentsBarre(t, couleur, sousTache, avecPct) {
+  if (!t.debut || !t.fin) return [];
+  const { X, clip } = etat.e;
+  const plages = joursTravailles(t, etat.donnees.pauses);
+  const duree = plages.reduce((n, p) => n + p.fin - p.debut, 0);
+  let reste = duree * (t.avancement ?? 0) / 100;
+  const reprises = plages.slice(1).map((p) => `reprise le ${court(versIso(p.debut))}`);
+  const titre = [t.nom, `du ${formatDate(t.debut)} au ${formatDate(t.fin)}`, pct(t.avancement), ...reprises].join(", ");
+  const segments = [];
+  for (const [i, p] of plages.entries()) {
+    const commun = { e: t, couleur, sousTache, haut: 4, hauteur: 22, termine: t.avancement >= 100, titre };
+    if (i) {
+      const trait = clip(X(plages[i - 1].fin), X(p.debut));
+      if (trait) segments.push({ ...commun, ...trait, trait: true });
+    }
+    const c = clip(X(p.debut), X(p.fin));
+    if (c) {
+      const fait = Math.max(0, Math.min(100, (X(p.debut + reste) - c.x) * 100 / c.w));
+      const nom = i ? reprises[i - 1] : avecPct ? `${t.nom} · ${pct(t.avancement)}` : t.nom;
+      segments.push({ ...commun, ...c, fait, nom });
+    }
+    reste -= p.fin - p.debut;
+  }
+  return segments;
 }
 
 function idsTaches(noeud) {
@@ -192,7 +222,7 @@ const RANGS_JALONS = 3;
 const PAS_RANG_JALON = 18;
 let mesureJalon = null;
 
-function largeurNomJalon(nom) {
+function largeurNom(nom) {
   mesureJalon ??= document.createElement("canvas").getContext("2d");
   mesureJalon.font = `11px ${getComputedStyle(document.body).fontFamily}`;
   return Math.ceil(mesureJalon.measureText(nom).width);
@@ -204,7 +234,7 @@ function placerJalons(jalons) {
   const fins = [];
   const derniers = [];
   for (const p of places) {
-    const w = largeurNomJalon(p.j.nom);
+    const w = largeurNom(p.j.nom);
     // Nom à gauche du losange quand il ne tient pas à droite, au bord de la vue.
     p.gauche = largeur - p.x - 12 < w && p.x - 12 >= w;
     const debut = p.gauche ? p.x - 9 - w : p.x - 6;
@@ -223,11 +253,32 @@ function placerJalons(jalons) {
   return { places, rangs: Math.max(1, fins.length) };
 }
 
+function cheminActif() {
+  return etat.critique && etat.donnees.chemin_critique?.etat === "trace";
+}
+
 function construireLignes() {
   const lignes = [];
   const filtre = etat.filtres.pole || etat.filtres.personne || etat.filtres.surveiller || etat.filtres.sansTerminees;
   const poles = etat.donnees.poles.filter((p) => (!etat.filtres.pole || p.id === etat.filtres.pole) && garde(p));
   const visibles = poles.flatMap(idsTaches).filter((id) => garde(etat.index.taches.get(id)));
+  const pauses = etat.donnees.pauses.flatMap((p) => {
+    const c = etat.e.clip(etat.e.X(jr(p.debut)), etat.e.X(jr(p.fin) + 1));
+    return c ? [{ ...c, p }] : [];
+  });
+  if (pauses.length) {
+    // Ranger les noms sur plusieurs lignes, même pour deux pauses contiguës en vue projet.
+    const fins = [];
+    for (const pause of pauses) {
+      pause.max = Math.min(largeurNom(pause.p.nom) + 10, etat.e.largeur);
+      pause.gauche = Math.min(pause.x, etat.e.largeur - pause.max);
+      const libre = fins.findIndex((fin) => fin <= pause.gauche);
+      pause.rang = libre < 0 ? fins.length : libre;
+      fins[pause.rang] = pause.gauche + pause.max + 4;
+    }
+    const hauteur = 30 + PAS_RANG_JALON * (fins.length - 1);
+    lignes.push({ type: "tete", nom: "Pauses du dossier", hauteur, segments: [], livraisons: [], jalons: [], pauses });
+  }
   const receptions = livraisonsDe(filtre ? visibles : null);
   if (receptions.some((r) => etat.e.clip(etat.e.X(jr(r.date_prevue)) - 6, etat.e.X(jr(r.date_prevue)) + 6))) {
     lignes.push({ type: "tete", nom: "Réceptions prévues", hauteur: 30, segments: [], livraisons: receptions, jalons: [] });
@@ -236,6 +287,9 @@ function construireLignes() {
   if (jalonsProjet.some((j) => etat.e.clip(etat.e.X(jr(j.date)) - 6, etat.e.X(jr(j.date)) + 6))) {
     const { places, rangs } = placerJalons(jalonsProjet);
     lignes.push({ type: "tete", nom: "Jalons du projet", hauteur: 30 + PAS_RANG_JALON * (rangs - 1), segments: [], livraisons: [], jalons: [], places });
+  }
+  if (cheminActif()) {
+    for (const ligne of lignes) ligne.estompe = !ligne.pauses;
   }
   poles.forEach((pole, rang) => ajouter(lignes, pole, 0, pole.couleur, rang % 2 === 1));
   return lignes;
@@ -256,20 +310,25 @@ function ajouter(lignes, noeud, niveau, couleur, bande) {
   let hauteur = 30;
   if (aEnfants && !estOuvert && niveau <= 1) {
     const total = synthese(noeud);
-    const s = total ? segment(total, couleur, false, 4, 22, true) : null;
-    segments = s ? [s] : [];
+    if (total) segments = segmentsBarre(total, couleur, false, true);
   } else if (!aEnfants || niveau >= 2) {
-    const s = segment(noeud, couleur, niveau === 3, 4, 22, aEnfants);
-    segments = s ? [s] : [];
+    segments = segmentsBarre(noeud, couleur, niveau === 3, aEnfants);
   }
   const livraisons = estOuvert ? [] : livraisonsDe(idsTaches(noeud).filter((id) => etat.index.taches.has(id)));
   if (livraisons.length) {
     hauteur += 8;
     segments.forEach((s) => (s.haut += 8));
   }
+  const critique = cheminActif() && etat.chaine.has(noeud.id);
+  if (critique) {
+    const encre = couleurCss("--planning-critique");
+    for (const s of segments) Object.assign(s, { critique, couleur: encre, sousTache: false });
+  }
   const niveaux = ["pole", "lot", "tache", "sous"];
   lignes.push({
     type: niveaux[niveau],
+    critique,
+    estompe: cheminActif() && !critique,
     noeud,
     niveau,
     couleur,
@@ -303,6 +362,7 @@ function barreOutils() {
     etat.zoom === "periode" && periodes.length
       ? el("div", { class: "segmente", role: "group", "aria-label": "Période" }, periodes.map((p) => bouton(p.nom, etat.periode === p.id, () => changer({ periode: p.id }))))
       : null,
+    etat.donnees.chemin_critique ? bascule("Chemin critique", etat.critique, basculerChemin, "Voir les tâches liées qui fixent la fin", " planning-bascule--critique") : null,
     el("div", { class: "segmente", role: "group", "aria-label": "Dépliage" }, MODES.map(([code, texte]) => bouton(texte, etat.mode === code, () => { etat.bascule.clear(); changer({ mode: code }); }))),
   );
 }
@@ -312,8 +372,8 @@ function choix(libelleTexte, options, valeur, surChangement) {
   return el("label", { class: "planning-filtre" }, libelleTexte, select);
 }
 
-function bascule(texte, actif, action, aide) {
-  return el("button", { type: "button", class: `bouton bouton--petit bouton--discret planning-bascule${actif ? " planning-bascule--active" : ""}`, "aria-pressed": actif ? "true" : "false", title: aide, onclick: action }, texte);
+function bascule(texte, actif, action, aide, variante = "") {
+  return el("button", { type: "button", class: `bouton bouton--petit bouton--discret planning-bascule${actif ? " planning-bascule--active" : ""}${variante}`, "aria-pressed": actif ? "true" : "false", title: aide, onclick: action }, texte);
 }
 
 function barreFiltres() {
@@ -329,10 +389,83 @@ function barreFiltres() {
     moi ? bascule("Mes tâches", f.personne === moi, () => filtrer({ personne: f.personne === moi ? "" : moi }), "Responsable ou intervenant") : null,
     bascule("À surveiller", f.surveiller, () => filtrer({ surveiller: !f.surveiller }), "En retard, commence trop tôt ou pièces attendues"),
     bascule("Masquer les terminées", f.sansTerminees, () => filtrer({ sansTerminees: !f.sansTerminees }), "Tâches à 100 %"),
-    actif ? el("button", { type: "button", class: "bouton-lien", onclick: () => filtrer({ pole: "", personne: "", surveiller: false, sansTerminees: false }) }, "Tout afficher") : null,
+    actif ? el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: () => filtrer({ pole: "", personne: "", surveiller: false, sansTerminees: false }) }, "Tout afficher") : null,
     el("span", { class: "planning-filtres__espace" }),
-    legende(),
+    etat.vue === "gantt" ? legende() : null,
   );
+}
+
+function basculerChemin() {
+  etat.critique = !etat.critique;
+  if (cheminActif()) {
+    // Une chaîne coupée par le bord de la vue ne se lit pas : tout le projet, le temps de la voir.
+    etat.zoomAvant = etat.zoom;
+    etat.zoom = "projet";
+    etat.decalage = 0;
+    // Révéler les maillons même si le planning était replié au niveau des lots.
+    for (const pole of etat.donnees.poles) {
+      for (const lot of pole.lots) {
+        for (const t of lot.taches) {
+          const enfant = t.sous_taches.some((s) => etat.chaine.has(s.id));
+          if (enfant || etat.chaine.has(t.id)) {
+            etat.bascule.set(pole.id, true);
+            etat.bascule.set(lot.id, true);
+            if (enfant) etat.bascule.set(t.id, true);
+          }
+        }
+      }
+    }
+  } else if (etat.zoomAvant) {
+    // Rien n'est rendu si un autre zoom a été choisi entre-temps.
+    if (etat.zoom === "projet") etat.zoom = etat.zoomAvant;
+    etat.zoomAvant = null;
+  }
+  rendre();
+}
+
+function boutonMaillon(id) {
+  const t = etat.index.taches.get(id);
+  return el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: () => ouvrirFicheTache(id, contexteFiche()) }, t?.nom ?? id);
+}
+
+// Respecter les embranchements : ne jamais relier deux précédentes à égalité.
+function bandeauChemin() {
+  const c = etat.donnees.chemin_critique;
+  const zone = el("div", { class: "planning-chaine" }, el("strong", {}, "Chemin critique"));
+  if (c.etat === "sans_lien") zone.append("Reliez les tâches dans « Commence après » pour voir la chaîne.");
+  else if (c.etat === "boucle") zone.append("Retirez un lien dans « Commence après » pour ouvrir la boucle.");
+  else {
+    const entrants = new Set(c.liens.map((l) => l.vers));
+    const sorties = new Map();
+    for (const lien of c.liens) {
+      if (!sorties.has(lien.de)) sorties.set(lien.de, []);
+      sorties.get(lien.de).push(lien);
+    }
+    for (const id of etat.chaine) {
+      if (entrants.has(id)) continue;
+      const file = [id];
+      while (file.length) {
+        let courant = file.shift();
+        const suite = el("span", { class: "planning-chaine__suite" }, boutonMaillon(courant));
+        while (sorties.get(courant)?.length) {
+          const liens = sorties.get(courant);
+          const lien = liens.shift();
+          if (liens.length) file.push(courant);
+          if (lien.marge > 0) suite.append(el("span", {}, `marge de ${lien.marge} j`));
+          if (lien.marge < 0) suite.append(el("span", { class: "texte-alerte" }, "commence trop tôt"));
+          courant = lien.vers;
+          suite.append("›", boutonMaillon(courant));
+        }
+        if (!sorties.has(courant) && c.fin) suite.append(`› fin le ${court(c.fin)}`);
+        zone.append(suite);
+      }
+    }
+  }
+  if (c.plus_tard?.length) {
+    zone.append(el("strong", {}, "Sans lien, fin plus tardive"));
+    for (const t of c.plus_tard) zone.append(boutonMaillon(t.id ?? t));
+  }
+  return zone;
 }
 
 function legende() {
@@ -340,6 +473,8 @@ function legende() {
     "div",
     { class: "planning-legende" },
     el("span", {}, el("span", { class: "planning-losange" }), "Jalon"),
+    el("span", {}, el("span", { class: "planning-hachures" }), "Pause"),
+    el("span", {}, el("span", { class: "planning-fleche" }), "Chemin critique"),
     el("span", {}, el("span", { class: "planning-legende__auj" }), "Aujourd’hui"),
     el("span", {}, iconeBoite("planning-boite planning-boite--a_temps"), "Réception prévue"),
     el("span", {}, el("span", { class: "planning-legende__conflit" }), "Commence trop tôt"),
@@ -383,7 +518,6 @@ function pastilles(ligne) {
 }
 
 function celluleNom(ligne) {
-  const noeud = ligne.noeud;
   const span = el("span", { class: "planning-nom__texte" }, ligne.nom);
   const conteneur = el("span", { class: "planning-nom", title: ligne.nom }, span);
   // Nom coupé : il défile au survol, de la longueur qui dépasse.
@@ -394,15 +528,16 @@ function celluleNom(ligne) {
       span.style.setProperty("--defile", `${-depasse - 6}px`);
     }
   });
-  if (!noeud) return conteneur;
-  return el("button", { type: "button", class: "planning-nom__bouton", onclick: () => ouvrirLigne(ligne) }, conteneur);
+  return conteneur;
 }
 
 function ligneArbre(ligne) {
   const t = ligne.noeud;
   const responsable = t?.responsable_id ? etat.index.membres.get(t.responsable_id) : null;
   const classes = ["planning-ligne", `planning-ligne--${ligne.type}`];
-  if (t && ligne.niveau >= 2 && (t.avancement ?? 0) >= 100) classes.push("planning-ligne--terminee");
+  if (ligne.critique) classes.push("planning-ligne--critique");
+  if (ligne.estompe) classes.push("planning-estompe");
+  if (!ligne.critique && t && ligne.niveau >= 2 && (t.avancement ?? 0) >= 100) classes.push("planning-ligne--terminee");
   if (ligne.bande) classes.push("planning-ligne--bande");
   const div = el(
     "div",
@@ -414,11 +549,18 @@ function ligneArbre(ligne) {
         ? el("button", { type: "button", class: "bouton-icone bouton-icone--petit", "aria-label": `${ligne.ouvert ? "Replier" : "Déplier"} ${ligne.nom}`, "aria-expanded": ligne.ouvert ? "true" : "false", onclick: () => basculer(t.id, ligne.ouvert) }, chevron(ligne.ouvert))
         : null,
     ),
-    ligne.niveau === 0 ? el("span", { class: "planning-pastille" }) : null,
-    celluleNom(ligne),
-    pastilles(ligne),
-    el("span", { class: "planning-ligne__resp" }, responsable ? el("span", { class: `planning-initiales${responsable.id === etat.donnees.moi ? " planning-initiales--moi" : ""}`, title: responsable.nom }, initiales(responsable.nom)) : null),
-    el("span", { class: `planning-ligne__pct${t && (t.a_sous_taches || ligne.niveau < 2) ? " planning-ligne__pct--calcule" : ""}` }, t ? pct(t.avancement) : ""),
+    el(t ? "button" : "span", {
+      class: "planning-nom__bouton",
+      type: t ? "button" : null,
+      onclick: t ? () => ouvrirLigne(ligne) : null,
+    },
+      ligne.niveau === 0 ? el("span", { class: "planning-pastille" }) : null,
+      ligne.critique ? el("span", { class: "planning-fleche", role: "img", "aria-label": "Chemin critique" }) : null,
+      celluleNom(ligne),
+      pastilles(ligne),
+      el("span", { class: "planning-ligne__resp" }, responsable ? el("span", { class: `planning-initiales${responsable.id === etat.donnees.moi ? " planning-initiales--moi" : ""}`, title: responsable.nom, "aria-label": responsable.nom }, initiales(responsable.nom)) : null),
+      el("span", { class: `planning-ligne__pct${t && (t.a_sous_taches || ligne.niveau < 2) ? " planning-ligne__pct--calcule" : ""}` }, t ? pct(t.avancement) : ""),
+    ),
   );
   div.style.height = `${ligne.hauteur}px`;
   div.style.paddingLeft = `${8 + (ligne.niveau ?? 0) * 16}px`;
@@ -428,9 +570,22 @@ function ligneArbre(ligne) {
 
 function barre(s) {
   const t = s.e;
-  const enveloppe = el("div", { class: `planning-barre${s.termine ? " planning-barre--terminee" : ""}${t.conflit ? " planning-barre--conflit" : ""}`, title: `${t.nom}, du ${formatDate(t.debut)} au ${formatDate(t.fin)}, ${pct(t.avancement)}` });
-  const piste = el("div", { class: "planning-barre__piste" });
-  const fait = el("div", { class: "planning-barre__fait" });
+  const classes = ["planning-barre"];
+  if (s.critique) classes.push("planning-barre--critique");
+  else if (s.termine) classes.push("planning-barre--terminee");
+  if (t.conflit) classes.push("planning-barre--conflit");
+  if (s.trait) classes.push("planning-barre--trait");
+  const enveloppe = el("button", {
+    type: "button", class: classes.join(" "), title: s.titre, "aria-label": s.titre,
+    onclick: () => t.synthese ? basculer(t.id, false) : ouvrirFicheTache(t.id, contexteFiche()),
+  });
+  Object.assign(enveloppe.style, { left: `${s.x}px`, width: `${s.w}px`, top: `${s.haut}px`, height: `${s.hauteur}px` });
+  if (s.trait) {
+    enveloppe.style.color = s.couleur;
+    return enveloppe;
+  }
+  const piste = el("span", { class: "planning-barre__piste" });
+  const fait = el("span", { class: "planning-barre__fait" });
   const texte = el("span", { class: "planning-barre__texte" }, t.attend_pieces ? iconeBoite("planning-boite planning-boite--pieces") : null, s.nom);
   // Même texte en clair sur la partie faite : lisible des deux côtés du remplissage.
   const texteClair = el("span", { class: "planning-barre__texte planning-barre__texte--clair", "aria-hidden": "true" }, t.attend_pieces ? iconeBoite("planning-boite planning-boite--pieces") : null, s.nom);
@@ -438,26 +593,31 @@ function barre(s) {
   fait.append(texteClair);
   piste.append(texte, fait);
   enveloppe.append(piste);
-  Object.assign(enveloppe.style, { left: `${s.x}px`, width: `${s.w}px`, top: `${s.haut}px`, height: `${s.hauteur}px` });
   piste.style.background = s.sousTache ? couleurCss("--couleur-neutre-fond") : `${s.couleur}30`;
-  fait.style.width = `${s.fait}%`;
+  largeur(fait, s.fait);
   fait.style.background = s.sousTache ? `${s.couleur}aa` : s.couleur;
   // Nom coupé dans la barre : bulle du nom complet au survol, ancrée pour rester dans le Gantt.
   requestAnimationFrame(() => {
     if (texte.scrollWidth > texte.clientWidth + 1) {
-      const bulle = el("span", { class: "planning-bulle" }, `${s.nom}, ${court(t.debut)} › ${court(t.fin)}`);
+      const bulle = el("span", { class: "planning-bulle" }, s.titre);
       if (s.x > etat.e.largeur - 260) bulle.classList.add("planning-bulle--droite");
       enveloppe.append(bulle);
     }
   });
-  // Barre de synthèse d'un pôle ou d'un lot replié : un clic le déplie.
-  enveloppe.addEventListener("click", () => (t.synthese ? basculer(t.id, false) : ouvrirFicheTache(t.id, contexteFiche())));
+
   return enveloppe;
 }
 
 function ligneTemps(ligne) {
   const div = el("div", { class: `planning-temps__ligne${ligne.bande ? " planning-temps__ligne--bande" : ""}` });
   div.style.height = `${ligne.hauteur}px`;
+  if (ligne.estompe) div.classList.add("planning-estompe");
+  for (const { p, gauche, rang, max } of ligne.pauses ?? []) {
+    const titre = `${p.nom}, du ${formatDate(p.debut)} au ${formatDate(p.fin)}`;
+    const nom = el("span", { class: "planning-jalon__nom planning-pause__nom", title: titre }, p.nom);
+    Object.assign(nom.style, { left: `${gauche}px`, top: `${7 + PAS_RANG_JALON * rang}px`, maxWidth: `${max}px` });
+    div.append(nom);
+  }
   ligne.segments.forEach((s) => div.append(barre(s)));
   for (const r of ligne.livraisons) {
     const x = etat.e.X(jr(r.date_prevue));
@@ -542,7 +702,7 @@ function entete() {
   return el("div", { class: "planning-entete" }, el("div", { class: "planning-entete__arbre" }, el("span", { class: "planning-entete__nom" }, "Pôle, lot, tâche"), el("span", { class: "planning-ligne__resp", title: "Responsable" }, "Resp."), el("span", { class: "planning-ligne__pct" }, "Av.")), tempsEntete);
 }
 
-function fondTemps() {
+function fondTemps(pauses) {
   const fond = el("div", { class: "planning-temps__fond" });
   etat.donnees.periodes.forEach((p, i) => {
     const c = etat.e.clip(etat.e.X(jr(p.debut)), etat.e.X(jr(p.fin) + 1));
@@ -551,6 +711,11 @@ function fondTemps() {
     Object.assign(b.style, { left: `${c.x}px`, width: `${c.w}px` });
     fond.append(b);
   });
+  for (const { x, w } of pauses) {
+    const bande = el("div", { class: "planning-temps__periode planning-hachures" });
+    Object.assign(bande.style, { left: `${x}px`, width: `${w}px` });
+    fond.append(bande);
+  }
   const x = etat.e.X(jr(etat.donnees.date_du_jour));
   if (x >= 0 && x <= etat.e.largeur) {
     const trait = el("div", { class: "planning-temps__aujourdhui" });
@@ -566,11 +731,13 @@ function rendreGantt() {
   etat.e = echelle(largeur);
   const lignes = construireLignes();
   const arbre = el("div", { class: "planning-arbre" }, lignes.map(ligneArbre));
-  const temps = el("div", { class: "planning-temps" }, fondTemps(), lignes.map(ligneTemps));
+  const pauses = lignes.find((l) => l.pauses)?.pauses ?? [];
+  const liens = cheminActif() ? liensCritiques(lignes, etat.donnees.chemin_critique.liens, largeur) : null;
+  const temps = el("div", { class: "planning-temps" }, fondTemps(pauses), liens, lignes.map(ligneTemps));
   temps.style.width = `${largeur}px`;
   glisserDansLeTemps(temps);
   const vide = !etat.donnees.poles.length
-    ? el("p", { class: "texte-doux planning-vide" }, "Le planning est vide. ", aPermission("planning") ? el("button", { type: "button", class: "bouton-lien", onclick: () => ouvrirOrganisation(contexteFiche()) }, "Organiser les pôles et les lots") : "Un administrateur ou la permission planning l’organise.")
+    ? el("p", { class: "texte-doux planning-vide" }, "Le planning est vide. ", aPermission("planning") ? el("button", { type: "button", class: "bouton bouton--discret", onclick: () => ouvrirOrganisation(contexteFiche()) }, "Organiser les pôles et les lots") : "Un administrateur ou la permission planning l’organise.")
     : !lignes.some((l) => l.noeud)
       ? el("p", { class: "texte-doux planning-vide" }, "Aucune tâche ne répond aux filtres.")
       : null;
@@ -627,91 +794,19 @@ function glisserDansLeTemps(temps) {
   );
 }
 
-// --- Téléphone : Mes tâches ---------------------------------------------------------------------
-
-function feuilles() {
-  const liste = [];
-  for (const t of etat.index.taches.values()) {
-    if (t.a_sous_taches) continue;
-    liste.push(t);
-  }
-  return liste;
-}
-
-function rendreTelephone(conteneur) {
-  const moi = etat.donnees.moi;
-  // Sans choix fait ici, ses propres tâches ; « Tout le monde » est un choix, retenu à part.
-  const personne = etat.filtres.personne || (etat.toutLeMonde ? "" : moi) || "";
-  const aujourdhui = jr(etat.donnees.date_du_jour);
-  const groupes = [["En retard", []], ["Échéance cette semaine", []], ["Échéance ce mois-ci", []], ["Plus tard", []]];
-  for (const t of feuilles()) {
-    if (t.avancement >= 100) continue;
-    const parent = etat.index.parents.get(t.id);
-    const gens = [t.responsable_id, ...t.intervenants, ...(parent ? [parent.responsable_id, ...parent.intervenants] : [])];
-    if (personne && !gens.includes(personne)) continue;
-    const fin = jr(t.fin);
-    const rang = t.en_retard ? 0 : fin - aujourdhui <= 7 ? 1 : fin - aujourdhui <= 31 ? 2 : 3;
-    groupes[rang][1].push(t);
-  }
-  const personnes = [["", "Tout le monde"], ...etat.donnees.membres.map((m) => [m.id, m.id === moi ? `${m.nom} (moi)` : m.nom])];
-  conteneur.replaceChildren(
-    el("div", { class: "titre-page" }, el("h1", {}, moi && personne === moi ? "Mes tâches" : "Tâches")),
-    choix("Personne", personnes, personne, (v) => {
-      etat.toutLeMonde = !v;
-      filtrer({ personne: v });
-    }),
-    ...groupes.filter(([, liste]) => liste.length).map(([titre, liste]) =>
-      el("section", { class: "planning-mobile__groupe" }, el("h2", { class: titre === "En retard" ? "texte-alerte" : "" }, titre), liste.sort((a, b) => a.fin.localeCompare(b.fin)).map(carteTache)),
-    ),
-    groupes.every(([, liste]) => !liste.length) ? el("p", { class: "texte-doux" }, "Aucune tâche en cours.") : "",
-    el("p", { class: "texte-doux texte-petit planning-mobile__note" }, "Le Gantt complet s’ouvre sur ordinateur."),
-  );
-}
-
-function cheminDe(t) {
-  for (const pole of etat.donnees.poles) {
-    for (const lot of pole.lots) {
-      if (lot.id === t.lot_id) {
-        const parent = etat.index.parents.get(t.id);
-        return { texte: [pole.nom, lot.nom, parent?.nom].filter(Boolean).join(" › "), couleur: pole.couleur };
-      }
-    }
-  }
-  return { texte: "", couleur: couleurCss("--couleur-neutre") };
-}
-
-function carteTache(t) {
-  const { texte, couleur } = cheminDe(t);
-  const peut = aPermission("planning") || [t.responsable_id, ...t.intervenants].includes(etat.donnees.moi);
-  const carte = el(
-    "article",
-    { class: "planning-carte" },
-    el("span", { class: "texte-doux texte-petit" }, texte),
-    el("button", { type: "button", class: "planning-carte__nom", onclick: () => ouvrirFicheTache(t.id, contexteFiche()) }, t.nom),
-    el("span", { class: "texte-doux texte-petit" }, `${court(t.debut)} › ${court(t.fin)}`),
-    el("div", { class: "planning-carte__puces" }, pastilles({ noeud: t, niveau: 2 })),
-    peutEcrire() && peut
-      ? el("div", { class: "planning-carte__avancement", role: "group", "aria-label": `Avancement de ${t.nom}` }, [0, 25, 50, 75, 100].map((v) => bouton(`${v} %`, Math.round(t.avancement) === v, () => regler(t.id, v))))
-      : el("span", { class: "texte-petit" }, `Avancement ${pct(t.avancement)}`),
-  );
-  carte.style.borderLeftColor = couleur;
-  return carte;
-}
-
-async function regler(identifiant, avancement) {
-  try {
-    await api.patchTache(identifiant, { avancement });
-    masquerErreur();
-    await recharger();
-  } catch (erreur) {
-    afficherErreur(erreur);
-  }
-}
-
 // --- État, navigation -------------------------------------------------------------------------
 
 function contexteFiche() {
-  return { donnees: etat.donnees, index: etat.index, recharger, rangsBlocs: etat.rangsBlocs };
+  const ctx = { donnees: etat.donnees, index: etat.index, recharger, rangsBlocs: etat.rangsBlocs };
+  if (etat.vue === "taches" && !telephone.matches) {
+    ctx.choisir = (id) => {
+      const t = etat.index.taches.get(id);
+      const parent = etat.index.parents.get(id);
+      etat.selection = { lot: parent?.lot_id ?? t?.lot_id, tache: id };
+      rendre();
+    };
+  }
+  return ctx;
 }
 
 function ouvrirLigne(ligne) {
@@ -726,7 +821,11 @@ function basculer(id, etaitOuvert) {
 
 function memoriser() {
   const f = etat.filtres;
-  remplacerRoute("/planning", { zoom: etat.zoom, periode: etat.periode, mode: etat.mode, pole: f.pole, personne: f.personne, surveiller: f.surveiller ? 1 : "", sans_terminees: f.sansTerminees ? 1 : "" });
+  const personne = telephone.matches ? etat.personneMobile : f.personne;
+  remplacerRoute("/planning", {
+    vue: etat.vue, zoom: etat.zoom, periode: etat.periode, mode: etat.mode,
+    pole: f.pole, personne, surveiller: f.surveiller ? 1 : "", sans_terminees: f.sansTerminees ? 1 : "",
+  });
 }
 
 function changer(modifs) {
@@ -744,27 +843,38 @@ function filtrer(modifs) {
 }
 
 function rendre() {
-  if (telephone.matches) {
-    rendreTelephone(etat.conteneur);
+  const page = etat.conteneur;
+  const ctx = { ...contexteFiche(), jr, court, pct, bouton, choix, pastilles };
+  etat.mobile = telephone.matches;
+  if (etat.mobile) {
+    const personne = etat.personneMobile === "tous" ? "" : etat.personneMobile || etat.donnees.moi || "";
+    page.replaceChildren(...vueTelephone(ctx, personne, (valeur) => changer({ personneMobile: valeur || "tous" })));
     return;
   }
-  if (!etat.conteneur.contains(etat.zoneGantt)) {
-    etat.zoneGantt = el("section", { class: "planning-gantt", "aria-label": "Gantt" });
-    etat.conteneur.replaceChildren(etat.zoneTitre, etat.zoneOutils, etat.zoneFiltres, etat.zoneGantt);
+  const entete = titre();
+  if (etat.vue === "taches") {
+    page.replaceChildren(entete, barreFiltres(), vueLots(ctx, etat.selection, garde, etat.filtres.pole));
+    return;
   }
-  const av = etat.donnees.avancement?.avancement;
-  etat.zoneTitre.querySelector(".planning-titre__avancement").textContent = av === null || av === undefined ? "" : `Avancement du projet ${pct(av)}`;
+  const haut = etat.zoneGantt.scrollTop;
   etat.zoneOutils.replaceChildren(barreOutils());
-  etat.zoneFiltres.replaceChildren(barreFiltres());
+  page.replaceChildren(entete, etat.zoneOutils, barreFiltres(), ...(etat.critique ? [bandeauChemin()] : []), etat.zoneGantt);
   rendreGantt();
+  etat.zoneGantt.scrollTop = haut;
 }
 
 async function recharger() {
   try {
     const donnees = await api.getPlanning();
     donnees.poles.forEach((p, rang) => (p.couleur = couleurPole(p, rang)));
+    donnees.pauses = (donnees.pauses ?? []).sort((a, b) => a.debut.localeCompare(b.debut));
     etat.donnees = donnees;
+    etat.chaine = new Set((donnees.chemin_critique?.taches ?? []).map((t) => t.id ?? t));
+    if (!donnees.chemin_critique) etat.critique = false;
     etat.index = indexer(donnees);
+    for (const t of etat.index.taches.values()) {
+      if (t.critique) etat.chaine.add(t.id);
+    }
     if (!donnees.periodes.some((p) => p.id === etat.periode)) {
       const courante = donnees.periodes.find((p) => p.debut <= donnees.date_du_jour && donnees.date_du_jour <= p.fin);
       etat.periode = (courante ?? donnees.periodes[0])?.id ?? "";
@@ -815,6 +925,7 @@ async function exporter() {
     const projet = [nomProjet(), nomEquipe()].filter(Boolean).join(" · ");
     const dessin = construireSvg({
       lignes: construireLignes(),
+      liens: cheminActif() ? etat.donnees.chemin_critique.liens : [],
       e: etat.e,
       graduations: decoupage(),
       donnees: etat.donnees,
@@ -855,14 +966,19 @@ function menuExport() {
 }
 
 function titre() {
+  const av = etat.donnees.avancement?.avancement;
   return el(
     "div",
     { class: "titre-page planning-titre" },
-    el("div", { class: "planning-titre__gauche" }, el("h1", {}, "Planning"), el("span", { class: "texte-doux texte-petit planning-titre__avancement" })),
+    el("div", { class: "planning-titre__gauche" }, el("h1", {}, "Planning"),
+      el("div", { class: "segmente", role: "group", "aria-label": "Vue du planning" },
+        bouton("Gantt", etat.vue === "gantt", () => changer({ vue: "gantt" })),
+        bouton("Tâches", etat.vue === "taches", () => changer({ vue: "taches" }))),
+      av == null ? null : el("span", { class: "texte-doux texte-petit planning-titre__avancement" }, `Avancement du projet ${pct(av)}`)),
     el(
       "div",
       { class: "planning-titre__actions" },
-      menuExport(),
+      etat.vue === "gantt" ? menuExport() : null,
       el("button", { type: "button", class: "bouton bouton--discret si-planning", onclick: () => ouvrirOrganisation(contexteFiche()) }, "Organiser"),
       el("button", { type: "button", class: "bouton bouton--discret si-planning", onclick: () => ouvrirElement("jalons", null, contexteFiche()) }, "Nouveau jalon"),
       el("button", { type: "button", class: "bouton si-planning", onclick: () => ouvrirNouvelleTache(contexteFiche()) }, "Nouvelle tâche"),
@@ -879,6 +995,10 @@ export async function afficherPlanning(conteneur, parametres) {
   conteneur.replaceChildren(page);
   etat = {
     conteneur: page,
+    vue: parametres.get("vue") === "taches" ? "taches" : "gantt",
+    selection: {},
+    critique: false,
+    personneMobile: parametres.get("personne") || "",
     zoom: parametres.get("zoom") || "periode",
     periode: parametres.get("periode") || "",
     mode: parametres.get("mode") || "lots",
@@ -886,22 +1006,22 @@ export async function afficherPlanning(conteneur, parametres) {
     bascule: new Map(),
     filtres: {
       pole: parametres.get("pole") || "",
-      personne: parametres.get("personne") || "",
+      personne: parametres.get("personne") === "tous" ? "" : parametres.get("personne") || "",
       surveiller: parametres.get("surveiller") === "1",
       sansTerminees: parametres.get("sans_terminees") === "1",
     },
     rangsBlocs: new Map(tries.map((b, rang) => [b.code, rang])),
-    zoneTitre: titre(),
     zoneOutils: el("div"),
-    zoneFiltres: el("div"),
-    zoneGantt: null,
+    zoneGantt: el("section", { class: "planning-gantt", "aria-label": "Gantt" }),
   };
   if (surRedimension) window.removeEventListener("resize", surRedimension);
   let minuterie = null;
   surRedimension = () => {
     clearTimeout(minuterie);
     minuterie = setTimeout(() => {
-      if (etat?.donnees && etat.conteneur.isConnected && location.hash.startsWith("#/planning")) rendre();
+      if (!etat?.donnees || !etat.conteneur.isConnected || !location.hash.startsWith("#/planning")) return;
+      if (etat.mobile !== telephone.matches) rendre();
+      else if (!etat.mobile && etat.vue === "gantt") rendreGantt();
     }, 150);
   };
   window.addEventListener("resize", surRedimension);

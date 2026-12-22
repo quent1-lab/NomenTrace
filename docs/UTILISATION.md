@@ -809,9 +809,36 @@ commander » ou « Commandé ». L'avancement d'un pôle, d'un lot ou d'une tâc
 n'est pas saisi : il se calcule sur les tâches qu'il contient, au prorata de leur durée (voir
 [MODELE.md](MODELE.md#planning)).
 
+### Les pauses
+
+Une pause posée par le dossier (vacances, fermeture) barre le Gantt d'une bande hachurée à son
+nom. Le travail s'arrête à son premier jour et reprend après : tout ce qui suit est repoussé de
+sa longueur, que les tâches soient liées ou non, et une tâche en cours se coupe en deux
+morceaux, le second marqué de sa date de reprise. Les durées et les écarts ne changent pas ; les
+jalons et les périodes gardent leur date. La fiche d'une tâche repoussée rappelle ses dates
+d'avant la pause. Une date saisie un jour de pause est refusée, avec les deux jours possibles.
+Une tâche déjà terminée garde ses dates. Un projet ne pose pas de pause lui-même.
+
+### Le chemin critique
+
+Le bouton « Chemin critique » montre la chaîne de tâches qui fixe la date de fin : un retard sur
+l'une d'elles, au-delà de sa marge, repousse la fin. La vue passe à « Projet entier », la chaîne
+ressort en violet avec un triangle devant chaque tâche et une flèche entre elles, et le reste
+s'estompe. Un bandeau la résume dans l'ordre, avec la marge entre deux tâches ou « commence trop
+tôt » ; chaque tâche s'y ouvre d'un clic. Le calcul suit les liens « Commence après » : sans
+lien, il n'y a pas de chemin, et le bandeau le dit. Une tâche sans lien qui finit plus tard que la
+chaîne y est signalée, car elle mérite souvent d'être reliée. Un second clic rend la vue
+précédente.
+
+### L'onglet « Tâches »
+
+À côté du Gantt, « Tâches » présente le même travail en trois colonnes : les lots, les tâches du
+lot choisi, et la fiche de la tâche choisie, qui se règle sur place. Toute la zone d'une tâche
+s'ouvre au clic. Les personnes y tiennent en initiales, leur nom complet au survol.
+
 ### Filtrer
 
-Les filtres « Pôle » et « Personne » restreignent le Gantt. « Mes tâches »
+Les filtres « Pôle » et « Personne » restreignent le Gantt et l'onglet « Tâches ». « Mes tâches »
 retient celles dont vous êtes responsable ou intervenant. « À surveiller » garde les tâches
 en retard, qui commencent trop tôt ou qui attendent des pièces. « Masquer les terminées »
 cache les tâches à 100 %. « Tout afficher » remet tous les filtres à zéro. Le dépliage, le
@@ -834,9 +861,10 @@ se nomme `planning-<projet>-<date>-<taille>`.
 
 Un clic sur une barre ou sur un nom ouvre la fiche, dans le
 panneau de droite : nom, dates, avancement, responsable, intervenants, « Commence après »
-(les tâches précédentes), « Pièces attendues » (des composants, ou des ensembles : un
+(les tâches précédentes), la marge avant de repousser la fin de la chaîne, « Pièces attendues » (des composants, ou des ensembles : un
 ensemble compte ses composants et ceux de ses sous-ensembles), les sous-tâches, et
-l'historique des modifications. Les dates et l'avancement d'une tâche à sous-tâches s'y
+l'historique des modifications. La fiche ne montre que le responsable et les intervenants
+choisis ; pour en ajouter un, taper quelques lettres de son nom ou ses initiales. Les dates et l'avancement d'une tâche à sous-tâches s'y
 affichent mais ne se modifient pas : on règle ses sous-tâches. « Décaler les suivantes »
 montre d'abord, dans une confirmation, la nouvelle date de chaque tâche suivante, en
 chaîne, pour qu'aucune ne commence avant la fin de ses précédentes ; rien n'est écrit
@@ -872,8 +900,9 @@ consulte seulement.
 
 Le Gantt complet s'ouvre sur ordinateur. Sur un écran étroit, l'écran
 devient « Mes tâches » : les tâches non terminées de la personne choisie (la vôtre par
-défaut), groupées en « En retard », « Échéance cette semaine », « Échéance ce mois-ci » et
-« Plus tard », chacune en carte qui ouvre sa fiche.
+défaut), groupées en « En retard », « Dans les 7 jours », « De 8 à 31 jours » et « Ensuite ».
+Toute la carte ouvre la fiche, et cinq boutons au pied règlent l'avancement sans l'ouvrir. Le
+choix de la personne, « Tout le monde » compris, reste dans l'adresse de la page.
 
 ## Garder l'état du projet à une date : les jalons
 
@@ -1155,7 +1184,17 @@ le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles et
 des identifiants, choisi à la création. Les fournisseurs viennent de l'organisme (voir plus
 bas).
 
-Le dossier peut aussi poser un cadre de planning commun à ses projets : des périodes et des jalons, par exemple une « Fin du projet » ou une revue annuelle. La gestion de l'organisme les saisit dans l'onglet « Planning » des paramètres communs, qui reprend les deux listes du planning d'un projet. Chaque élément reçoit un code propre au dossier, `D-PER-01` pour une période et `D-JAL-001` pour un jalon, identique dans tous les projets ; un code déjà donné n'est jamais redonné, même si l'élément est archivé. Une création ou une modification est recopiée aussitôt dans chaque projet du dossier, où l'élément ne se règle plus (voir « Organiser » plus haut). Archiver un élément le retire des projets sans rien y supprimer. Pour un jalon, la case « Prendre un instantané de chaque projet à cette date » ne se coche que pour une date à venir, et le tableau affiche « Prévu le JJ/MM/AAAA » puis « Pris le JJ/MM/AAAA » une fois la date passée, sans compter les projets. Tant qu'un projet a pris l'instantané d'un jalon, la date de ce jalon ne change plus : le serveur refuse, nomme les projets concernés (un projet hors ligne compte comme l'ayant pris, faute de pouvoir le vérifier) et propose de créer un autre jalon. Un projet qui quitte le dossier garde ses périodes et ses jalons, qui redeviennent modifiables.
+Le dossier peut aussi poser un cadre de planning commun à ses projets : des pauses, des périodes et des jalons, par exemple une « Fin du projet » ou une revue annuelle. La gestion de l'organisme les saisit dans l'onglet « Planning » des paramètres communs, qui reprend les deux listes du planning d'un projet. Chaque élément reçoit un code propre au dossier, `D-PER-01` pour une période et `D-JAL-001` pour un jalon, identique dans tous les projets ; un code déjà donné n'est jamais redonné, même si l'élément est archivé. Une création ou une modification est recopiée aussitôt dans chaque projet du dossier, où l'élément ne se règle plus (voir « Organiser » plus haut). Archiver un élément le retire des projets sans rien y supprimer. Pour un jalon, la case « Prendre un instantané de chaque projet à cette date » ne se coche que pour une date à venir, et le tableau affiche « Prévu le JJ/MM/AAAA » puis « Pris le JJ/MM/AAAA » une fois la date passée, sans compter les projets. Tant qu'un projet a pris l'instantané d'un jalon, la date de ce jalon ne change plus : le serveur refuse, nomme les projets concernés (un projet hors ligne compte comme l'ayant pris, faute de pouvoir le vérifier) et propose de créer un autre jalon. Un projet qui quitte le dossier garde ses périodes et ses jalons, qui redeviennent modifiables.
+
+Une pause se pose dans le même onglet, avec son premier et son dernier jour. Avant d'écrire,
+« Voir l'effet » montre pour chaque projet les tâches qui bougent, la nouvelle date de fin et les
+jalons dépassés ; de même pour déplacer ou retirer une pause. Retirer une pause rend aux tâches
+leurs dates d'avant.
+
+« Remplacer les périodes des projets » cherche les périodes créées par les projets qui font
+double emploi avec celles du dossier : même nom, ou mêmes dates à un jour près. La liste s'affiche
+projet par projet, chaque ligne se décoche, et les périodes acceptées sont archivées, pas
+supprimées. Les autres périodes des projets ne sont pas touchées.
 
 Sur la page du dossier, les panneaux « Dossier » et « Autonomie des projets » sont repliés
 par défaut pour que la page tienne à l'écran ; leur titre porte une ligne de résumé (l'enveloppe

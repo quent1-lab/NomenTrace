@@ -25,11 +25,15 @@ function lots(ctx) {
   return ctx.donnees.poles.flatMap((p) => p.lots.map((l) => [l.id, `${p.nom} › ${l.nom}`]));
 }
 
-function membres(ctx) {
-  return ctx.donnees.membres.map((m) => [m.id, m.nom]);
+export function initiales(nom) {
+  return (nom ?? "").replace(/\./g, "").split(/\s+/).filter(Boolean).map((m) => m[0]).join("").slice(0, 3).toUpperCase();
 }
 
-async function executer(action, ctx, message = null) {
+export function concerne(tache, moi) {
+  return Boolean(moi && [tache.responsable_id, ...tache.intervenants].includes(moi));
+}
+
+async function executer(action, ctx, message = null, alerte = null) {
   try {
     await action();
     masquerErreur();
@@ -37,21 +41,84 @@ async function executer(action, ctx, message = null) {
     await ctx.recharger();
     return true;
   } catch (erreur) {
-    afficherErreur(erreur);
+    if (alerte) {
+      alerte.replaceChildren(erreur.message);
+      alerte.scrollIntoView({ block: "nearest" });
+    } else afficherErreur(erreur);
     return false;
   }
 }
 
-// --- Cases à cocher (intervenants) et listes à puces (précédentes, pièces) ----------------------
-
-function casesMembres(ctx, coches, actif) {
-  return el(
-    "div",
-    { class: "planning-cases" },
-    ctx.donnees.membres.map((m) =>
-      el("label", { class: "planning-case" }, el("input", { type: "checkbox", name: "intervenants", value: m.id, checked: coches.includes(m.id), disabled: !actif }), m.nom),
-    ),
-  );
+// La liste de membres n'apparaît qu'en réponse à une recherche.
+function equipe(ctx, tache, ecrit) {
+  let responsable = tache.responsable_id ?? null;
+  const autres = new Set(tache.intervenants ?? []);
+  const element = el("div", { class: "planning-equipe" });
+  const normaliser = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  function champ(libelle, unique, actif) {
+    const zone = el("div", { class: "planning-puces" });
+    const resultats = el("div", { class: "planning-resultats" });
+    const recherche = el("input", {
+      type: "search", class: "champ", placeholder: "Nom ou initiales",
+      "aria-label": unique ? "Chercher un responsable" : "Ajouter un intervenant",
+      oninput: chercher,
+      onkeydown: (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          resultats.querySelector("button")?.click();
+        }
+      },
+    });
+    function chercher() {
+      const mot = normaliser(recherche.value.trim());
+      resultats.replaceChildren();
+      if (!mot) return;
+      const trouves = ctx.donnees.membres.filter((m) => m.id !== responsable && !autres.has(m.id)
+        && normaliser(`${m.nom} ${initiales(m.nom)} ${m.id}`).includes(mot));
+      for (const m of trouves) {
+        resultats.append(el("button", {
+          type: "button", class: "bouton bouton--discret",
+          onclick: () => {
+            if (unique) responsable = m.id;
+            else autres.add(m.id);
+            recherche.value = "";
+            dessiner();
+            recherche.focus();
+          },
+        }, `${m.nom} · ${m.id}`));
+      }
+      if (!trouves.length) resultats.append(el("span", { class: "texte-doux" }, "Aucun résultat."));
+    }
+    function remplir(ids) {
+      zone.replaceChildren();
+      for (const id of ids) {
+        const nom = ctx.index.membres.get(id)?.nom ?? id;
+        const retirer = actif ? el("button", {
+          type: "button", class: "planning-puce__retirer", "aria-label": `Retirer ${nom}`,
+          onclick: () => {
+            if (unique) responsable = null;
+            else autres.delete(id);
+            dessiner();
+            recherche.focus();
+          },
+        }, "×") : null;
+        zone.append(el("span", { class: "planning-puce" }, nom, retirer));
+      }
+      if (!ids.length) zone.append(el("span", { class: "texte-doux" }, unique ? "Sans responsable" : "Aucun intervenant"));
+      chercher();
+    }
+    element.append(el("div", { class: "ligne-champ" }, el("span", { class: "ligne-champ__libelle" }, libelle),
+      zone, actif ? recherche : null, resultats));
+    return remplir;
+  }
+  const principal = champ("Responsable", true, ecrit("responsable_id"));
+  const intervenants = champ("Intervenants", false, ecrit("intervenants"));
+  function dessiner() {
+    principal(responsable ? [responsable] : []);
+    intervenants([...autres]);
+  }
+  dessiner();
+  return { element, responsable: () => responsable, intervenants: () => [...autres] };
 }
 
 // Liste éditable : puces retirables et une liste de choix pour ajouter.
@@ -81,10 +148,10 @@ function listeEditable(options, valeurs, actif, videTexte) {
 // --- Fiche d'une tâche ------------------------------------------------------------------------
 
 function chemin(ctx, tache) {
+  const parent = ctx.index.parents.get(tache.id);
   for (const pole of ctx.donnees.poles) {
-    const lot = pole.lots.find((l) => l.id === tache.lot_id);
+    const lot = pole.lots.find((l) => l.id === (parent?.lot_id ?? tache.lot_id));
     if (lot) {
-      const parent = ctx.index.parents.get(tache.id);
       return [pole.nom, lot.nom, parent?.nom].filter(Boolean).join(" › ");
     }
   }
@@ -122,7 +189,7 @@ async function decaler(identifiant, ctx) {
   }
   const texte = apercu.map((d) => `${d.nom} : +${d.jours} j, du ${formatDate(d.debut)} au ${formatDate(d.fin)}`).join("\n");
   if (!window.confirm(`Décaler ${apercu.length} tâche(s) ?\n\n${texte}`)) return;
-  if (await executer(() => api.appliquerDecalage(identifiant), ctx, `${apercu.length} tâche(s) décalée(s).`)) ouvrirFicheTache(identifiant, ctx);
+  if (await executer(() => api.appliquerDecalage(identifiant), ctx, `${apercu.length} tâche(s) décalée(s).`) && !ctx.choisir) ouvrirFicheTache(identifiant, ctx);
 }
 
 function sectionSousTaches(ctx, tache, calcul) {
@@ -131,26 +198,13 @@ function sectionSousTaches(ctx, tache, calcul) {
   return el(
     "section",
     { class: "planning-fiche__section" },
-    el("div", { class: "planning-fiche__titre" }, el("h3", {}, "Sous-tâches"), el("button", { type: "button", class: "bouton-lien si-planning", onclick: () => ouvrirNouvelleTache(ctx, { parent: tache }) }, "Ajouter une sous-tâche")),
-    sous.length
-      ? el(
-          "table",
-          { class: "table table--dense" },
-          el(
-            "tbody",
-            {},
-            sous.map((s) =>
-              el(
-                "tr",
-                {},
-                el("td", {}, el("button", { type: "button", class: "bouton-lien", onclick: () => ouvrirFicheTache(s.id, ctx) }, s.nom)),
-                el("td", { class: "texte-doux" }, ctx.index.membres.get(s.responsable_id)?.nom ?? ""),
-                el("td", { class: "texte-doux" }, `${formatDate(s.debut)} › ${formatDate(s.fin)}`),
-                el("td", { class: "nombre" }, pct(s.avancement)),
-              ),
-            ),
-          ),
-        )
+    el("div", { class: "planning-fiche__titre" }, el("h3", {}, "Sous-tâches"),
+      el("button", { type: "button", class: "bouton bouton--discret si-planning", onclick: () => ouvrirNouvelleTache(ctx, { parent: tache }) }, "Ajouter une sous-tâche")),
+    sous.length ? sous.map((s) => el("button", {
+      type: "button", class: "bouton bouton--discret planning-sous-tache",
+      onclick: () => ctx.choisir ? ctx.choisir(s.id) : ouvrirFicheTache(s.id, ctx),
+    }, el("strong", {}, s.nom), ctx.index.membres.get(s.responsable_id)?.nom,
+    el("span", {}, `${formatDate(s.debut)} › ${formatDate(s.fin)} · ${pct(s.avancement)}`)))
       : el("p", { class: "texte-doux texte-petit" }, "Aucune sous-tâche."),
   );
 }
@@ -195,23 +249,41 @@ async function sectionHistorique(identifiant, ctx) {
   return section;
 }
 
-export async function ouvrirFicheTache(identifiant, ctx) {
+function report(tache, pauses) {
+  const { debut_saisi: debut, fin_saisie: fin } = tache;
+  if (!debut || !fin || (debut === tache.debut && fin === tache.fin)) return null;
+  // Toutes les pauses antérieures à la fin réelle contribuent, même avant le début.
+  const noms = (pauses ?? []).filter((p) => p.debut <= tache.fin).map((p) => p.nom);
+  return el("p", { class: "texte-doux" }, `Prévue du ${formatDate(debut)} au ${formatDate(fin)}, repoussée par ${noms.join(", ") || "les pauses du dossier"}.`);
+}
+
+function texteMarge(jours) {
+  if (jours > 0) return `Peut glisser de ${jours} j sans repousser la fin de la chaîne.`;
+  if (jours === 0) return "Aucune marge : tout retard repousse la fin de la chaîne.";
+  return `Il manque ${-jours} j pour que la suite tienne ses dates.`;
+}
+
+export async function ouvrirFicheTache(identifiant, ctx, zone = null) {
   let tache;
   let composants;
   let ensembles;
   try {
     [tache, composants, ensembles] = await Promise.all([api.getTache(identifiant), api.getComposants({ tri: "id" }), api.getEnsembles()]);
   } catch (erreur) {
-    afficherErreur(erreur);
+    if (zone) zone.replaceChildren(el("p", { class: "texte-alerte", role: "alert" }, erreur.message));
+    else afficherErreur(erreur);
     return;
   }
+  if (zone && !zone.isConnected) return;
   const calcul = ctx.index.taches.get(identifiant) ?? { ...tache, sous_taches: [] };
   const planning = aPermission("planning");
-  const concerne = [tache.responsable_id, ...tache.intervenants].includes(ctx.donnees.moi);
-  const ecrit = (champ) => peutEcrire() && (planning || (concerne && CHAMPS_DU_RESPONSABLE.has(champ)));
+  const assigne = concerne(tache, ctx.donnees.moi);
+  const ecrit = (champ) => peutEcrire() && (planning || (assigne && CHAMPS_DU_RESPONSABLE.has(champ)));
   const calcule = calcul.a_sous_taches;
   const actif = (champ) => (ecrit(champ) ? {} : { disabled: true });
 
+  const personnes = equipe(ctx, tache, ecrit);
+  const alerte = el("div", { class: "texte-alerte", role: "alert" });
   const autres = [...ctx.index.taches.values()].filter((t) => t.id !== identifiant && t.parent_id !== identifiant && t.id !== tache.parent_id).map((t) => [t.id, t.nom]);
   const precedentes = listeEditable(autres, tache.precedentes, ecrit("precedentes"), "Aucune");
   const optionsPieces = [...ensembles.map((e) => [`E:${e.code}`, `Ensemble ${e.code} · ${e.nom}`]), ...composants.map((c) => [`C:${c.id}`, `${c.id} · ${c.designation}`])];
@@ -228,16 +300,19 @@ export async function ouvrirFicheTache(identifiant, ctx) {
       { class: "planning-fiche__grille" },
       ligneChamp("Début", calcule ? el("span", { class: "planning-fiche__calcule" }, formatDate(calcul.debut)) : champDate("debut", tache.debut, actif("debut"))),
       ligneChamp("Fin", calcule ? el("span", { class: "planning-fiche__calcule" }, formatDate(calcul.fin)) : champDate("fin", tache.fin, actif("fin"))),
-      ligneChamp("Responsable", champChoix("responsable_id", membres(ctx), tache.responsable_id, { vide: "Personne" })),
     ),
+    calcule ? null : report(tache, ctx.donnees.pauses),
+    calcul.marge_jours == null ? null : el("p", { class: calcul.marge_jours < 0 ? "texte-alerte" : "" }, texteMarge(calcul.marge_jours)),
     calcule
       ? el("div", { class: "planning-fiche__avancement" }, el("strong", {}, pct(calcul.avancement)), el("span", { class: "texte-doux texte-petit" }, "Calculé sur les sous-tâches, au prorata de leur durée."))
       : ligneChamp("Avancement (%)", el("input", { class: "champ champ--nombre", type: "number", name: "avancement", min: "0", max: "100", step: "5", value: String(tache.avancement), ...actif("avancement") })),
-    ligneChamp("Intervenants", casesMembres(ctx, tache.intervenants, ecrit("intervenants"))),
+    personnes.element,
     ligneChamp("Commence après", precedentes.element),
     ligneChamp("Pièces attendues", pieces.element, { aide: "Un ensemble compte ses composants et ceux de ses sous-ensembles." }),
   );
-  if (!ecrit("responsable_id")) formulaire.elements.namedItem("responsable_id").disabled = true;
+  function fermer() {
+    if (!zone) fermerPanneau();
+  }
 
   const conflits = suivantesEnConflit(ctx, identifiant);
   const enchainement = conflits.length
@@ -257,52 +332,59 @@ export async function ouvrirFicheTache(identifiant, ctx) {
     if (ecrit("nom") && lire("nom").value.trim() !== tache.nom) modifs.nom = lire("nom").value.trim();
     if (!calcule) {
       for (const champ of ["debut", "fin"]) if (ecrit(champ) && lire(champ).value !== tache[champ]) modifs[champ] = lire(champ).value;
+      if ("debut" in modifs || "fin" in modifs) {
+        modifs.debut_lu = tache.debut;
+        modifs.fin_lue = tache.fin;
+      }
       if (ecrit("avancement") && Number(lire("avancement").value) !== tache.avancement) modifs.avancement = Number(lire("avancement").value);
     }
-    if (ecrit("responsable_id") && (lire("responsable_id").value || null) !== tache.responsable_id) modifs.responsable_id = lire("responsable_id").value || null;
-    const intervenants = [...formulaire.querySelectorAll('input[name="intervenants"]:checked')].map((c) => c.value);
+    if (ecrit("responsable_id") && personnes.responsable() !== tache.responsable_id) modifs.responsable_id = personnes.responsable();
+    const intervenants = personnes.intervenants();
     if (ecrit("intervenants") && intervenants.sort().join() !== [...tache.intervenants].sort().join()) modifs.intervenants = intervenants;
     if (ecrit("precedentes") && precedentes.valeurs().sort().join() !== [...tache.precedentes].sort().join()) modifs.precedentes = precedentes.valeurs();
     const choisies = pieces.valeurs();
     const nouvelles = { composants: choisies.filter((v) => v.startsWith("C:")).map((v) => v.slice(2)), ensembles: choisies.filter((v) => v.startsWith("E:")).map((v) => v.slice(2)) };
     if (ecrit("pieces") && JSON.stringify([...nouvelles.composants].sort()) + JSON.stringify([...nouvelles.ensembles].sort()) !== JSON.stringify([...tache.pieces.composants].sort()) + JSON.stringify([...tache.pieces.ensembles].sort())) modifs.pieces = nouvelles;
-    if (!Object.keys(modifs).length) {
-      fermerPanneau();
-      return;
-    }
-    if (await executer(() => api.patchTache(identifiant, modifs), ctx)) fermerPanneau();
+    if (!Object.keys(modifs).length) return fermer();
+    if (await executer(() => api.patchTache(identifiant, modifs), ctx, null, alerte)) fermer();
   }
 
   formulaire.addEventListener("submit", enregistrer);
   const actions = el(
     "div",
     { class: "actions-formulaire" },
-    el("button", { type: "button", class: "bouton bouton--discret bouton--danger si-planning", onclick: async () => { if (window.confirm(`Archiver la tâche « ${tache.nom} » ?`) && (await executer(() => api.archiverTache(identifiant), ctx, "Tâche archivée."))) fermerPanneau(); } }, "Archiver"),
+    el("button", { type: "button", class: "bouton bouton--discret bouton--danger si-planning", onclick: async () => { if (window.confirm(`Archiver la tâche « ${tache.nom} » ?`) && (await executer(() => api.archiverTache(identifiant), ctx, "Tâche archivée."))) fermer(); } }, "Archiver"),
     el("span", { class: "planning-fiche__espace" }),
-    el("button", { type: "button", class: "bouton bouton--discret", onclick: () => fermerPanneau() }, "Fermer"),
-    peutEcrire() && (planning || concerne) ? el("button", { type: "submit", class: "bouton" }, "Enregistrer") : null,
+    zone ? null : el("button", { type: "button", class: "bouton bouton--discret", onclick: fermer }, "Fermer"),
+    peutEcrire() && (planning || assigne) ? el("button", { type: "submit", class: "bouton" }, "Enregistrer") : null,
   );
   // append écrit « null » en texte : sans conflit, pas de bandeau de décalage.
-  formulaire.append(...[enchainement, sectionSousTaches(ctx, tache, calcul), actions].filter(Boolean));
-  ouvrirPanneau(tache.nom, el("div", {}, formulaire, await sectionHistorique(identifiant, ctx)));
-  // Le bouton « Enregistrer » est dans le formulaire ; le reste de la fiche est en dessous.
+  formulaire.append(...[enchainement, sectionSousTaches(ctx, tache, calcul), alerte, actions].filter(Boolean));
+  const contenu = el("div", { class: "planning-detail" }, formulaire);
+  if (zone) zone.replaceChildren(contenu);
+  else ouvrirPanneau(tache.nom, contenu);
+  contenu.append(await sectionHistorique(identifiant, ctx));
 }
 
 // --- Nouvelle tâche ---------------------------------------------------------------------------
 
-export function ouvrirNouvelleTache(ctx, { parent = null } = {}) {
+export function ouvrirNouvelleTache(ctx, { parent = null, lot = null } = {}) {
   const listeLots = lots(ctx);
   if (!parent && !listeLots.length) {
     afficherErreur("Créez d’abord un pôle et un lot (bouton « Organiser »).");
     return;
   }
   const aujourdhui = ctx.donnees.date_du_jour;
+  const personnes = equipe(ctx, {}, () => aPermission("planning"));
+  const alerte = el("div", { class: "texte-alerte", role: "alert" });
   const formulaire = el(
     "form",
-    { class: "formulaire" },
-    parent ? el("p", { class: "texte-doux texte-petit" }, `Sous-tâche de « ${parent.nom} »`) : ligneChamp("Lot", champChoix("lot_id", listeLots, listeLots[0][0], { requis: true }), { requis: true }),
+    { class: "formulaire planning-fiche" },
+    parent ? el("p", { class: "texte-doux texte-petit" }, `Sous-tâche de « ${parent.nom} »`) : ligneChamp("Lot", champChoix("lot_id", listeLots, lot ?? listeLots[0][0], { requis: true }), { requis: true }),
     ligneChamp("Nom", champTexte("nom", "", { required: true }), { requis: true }),
-    el("div", { class: "planning-fiche__grille" }, ligneChamp("Début", champDate("debut", aujourdhui, { required: true }), { requis: true }), ligneChamp("Fin", champDate("fin", aujourdhui, { required: true }), { requis: true }), ligneChamp("Responsable", champChoix("responsable_id", membres(ctx), null, { vide: "Personne" }))),
+    el("div", { class: "planning-fiche__grille" }, ligneChamp("Début", champDate("debut", aujourdhui, { required: true }), { requis: true }), ligneChamp("Fin", champDate("fin", aujourdhui, { required: true }), { requis: true })),
+    personnes.element,
+    alerte,
     el("div", { class: "actions-formulaire" }, el("button", { type: "button", class: "bouton bouton--discret", onclick: () => fermerPanneau() }, "Annuler"), el("button", { type: "submit", class: "bouton" }, "Créer")),
   );
   formulaire.addEventListener("submit", async (e) => {
@@ -311,11 +393,14 @@ export function ouvrirNouvelleTache(ctx, { parent = null } = {}) {
     const corps = { nom: f.namedItem("nom").value.trim(), debut: f.namedItem("debut").value, fin: f.namedItem("fin").value };
     if (parent) corps.parent_id = parent.id;
     else corps.lot_id = f.namedItem("lot_id").value;
-    if (f.namedItem("responsable_id").value) corps.responsable_id = f.namedItem("responsable_id").value;
+    if (personnes.responsable()) corps.responsable_id = personnes.responsable();
+    if (personnes.intervenants().length) corps.intervenants = personnes.intervenants();
     let creee = null;
-    if (await executer(async () => (creee = await api.createTache(corps)), ctx)) {
-      if (parent) ouvrirFicheTache(parent.id, ctx);
-      else ouvrirFicheTache(creee.id, ctx);
+    if (await executer(async () => (creee = await api.createTache(corps)), ctx, null, alerte)) {
+      if (ctx.choisir) {
+        fermerPanneau();
+        ctx.choisir(creee.id);
+      } else ouvrirFicheTache(parent?.id ?? creee.id, ctx);
     }
   });
   ouvrirPanneau(parent ? "Nouvelle sous-tâche" : "Nouvelle tâche", formulaire);
@@ -402,7 +487,7 @@ async function creerPolesParBloc(ctx) {
 }
 
 function lienElement(chemin, noeud, ctx, texte = noeud.nom) {
-  return el("button", { type: "button", class: "bouton-lien", onclick: () => ouvrirElement(chemin, noeud, ctx) }, texte);
+  return el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: () => ouvrirElement(chemin, noeud, ctx) }, texte);
 }
 
 // --- Éléments archivés : désarchiver depuis l'organisation ----------------------------------
@@ -515,9 +600,9 @@ export function ouvrirOrganisation(ctx) {
     el(
       "section",
       { class: "planning-fiche__section" },
-      el("div", { class: "planning-fiche__titre" }, el("h3", {}, "Pôles et lots"), el("button", { type: "button", class: "bouton-lien", onclick: () => creerPolesParBloc(ctx) }, "Créer un pôle par bloc")),
+      el("div", { class: "planning-fiche__titre" }, el("h3", {}, "Pôles et lots"), el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: () => creerPolesParBloc(ctx) }, "Créer un pôle par bloc")),
       d.poles.length
-        ? el("ul", { class: "planning-organisation__liste" }, d.poles.map((p) => el("li", {}, lienElement("poles", p, ctx), el("ul", {}, p.lots.map((l) => el("li", {}, lienElement("lots", l, ctx))), el("li", {}, el("button", { type: "button", class: "bouton-lien texte-petit", onclick: () => ouvrirElement("lots", null, ctx, { pole_id: p.id }) }, "+ Lot"))))))
+        ? el("ul", { class: "planning-organisation__liste" }, d.poles.map((p) => el("li", {}, lienElement("poles", p, ctx), el("ul", {}, p.lots.map((l) => el("li", {}, lienElement("lots", l, ctx))), el("li", {}, el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: () => ouvrirElement("lots", null, ctx, { pole_id: p.id }) }, "+ Lot"))))))
         : el("p", { class: "texte-doux texte-petit" }, "Aucun pôle."),
       el("button", { type: "button", class: "bouton bouton--petit", onclick: () => ouvrirElement("poles", null, ctx) }, "+ Pôle"),
     ),
