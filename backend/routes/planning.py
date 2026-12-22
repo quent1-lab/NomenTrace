@@ -30,13 +30,14 @@ Conn = Annotated[sqlite3.Connection, Depends(get_conn)]
 ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 
 # Chemin de l'API → table ; et champs obligatoires à la création.
-TableChemin = Literal["membres", "poles", "lots", "periodes", "jalons"]
+TableChemin = Literal["membres", "poles", "lots", "periodes", "jalons", "pauses"]
 TABLES: dict[str, str] = {
     "membres": "membre",
     "poles": "pole",
     "lots": "lot_planning",
     "periodes": "periode",
     "jalons": "jalon",
+    "pauses": "pause",
 }
 OBLIGATOIRES: dict[str, tuple[str, ...]] = {
     "membre": ("nom",),
@@ -44,6 +45,7 @@ OBLIGATOIRES: dict[str, tuple[str, ...]] = {
     "lot_planning": ("nom", "pole_id"),
     "periode": ("nom", "debut", "fin"),
     "jalon": ("nom", "date"),
+    "pause": ("nom", "debut", "fin"),
 }
 
 
@@ -55,9 +57,9 @@ def _dossier_de_reference(projet: str) -> str | None:
 
 
 def _exiger_cadre(chemin: str, projet: str) -> None:
-    """Dans la référence d'un dossier, seules les périodes et les jalons se règlent."""
-    if _dossier_de_reference(projet) and chemin not in ("periodes", "jalons"):
-        raise ErreurMetier("Le dossier ne pose que des périodes et des jalons.", 403)
+    """Dans la référence d'un dossier, seuls les périodes, jalons et pauses se règlent."""
+    if _dossier_de_reference(projet) and chemin not in ("periodes", "jalons", "pauses"):
+        raise ErreurMetier("Le dossier ne pose que des périodes, des jalons et des pauses.", 403)
 
 
 def _valeurs(table: str, corps: ElementPlanning) -> dict:
@@ -219,6 +221,8 @@ def create_element(
     dossier = _dossier_de_reference(projet)
     if dossier:
         return planning_dossier.create(conn, comptes_conn, dossier, table, valeurs)
+    if table == "pause":
+        raise ErreurMetier("Une pause se pose dans le planning du dossier.", 403)
     return planning.create(conn, table, valeurs)
 
 

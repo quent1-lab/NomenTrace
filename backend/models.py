@@ -608,6 +608,15 @@ class ReceptionCommune(Modele):
     lignes: list[ReceptionLigneCommune] = Field(min_length=1)
 
 
+class ApercuPause(Modele):
+    """Pause à poser (dates seules), à déplacer (`id` et dates) ou à retirer (`id`, `retirer`)."""
+
+    id: str | None = None
+    debut: str | None = Field(default=None, pattern=MOTIF_DATE)
+    fin: str | None = Field(default=None, pattern=MOTIF_DATE)
+    retirer: bool = False
+
+
 class PeriodeAcceptee(Modele):
     projet: str = Field(min_length=1)
     id: str = Field(min_length=1)
@@ -827,6 +836,9 @@ class TacheModif(Modele):
     lot_id: str | None = None
     debut: DatePlanning | None = None
     fin: DatePlanning | None = None
+    # Dates affichées à l'ouverture de la fiche : si elles ont changé depuis, 409.
+    debut_lu: DatePlanning | None = None
+    fin_lue: DatePlanning | None = None
     avancement: int | None = Field(default=None, ge=0, le=100)
     responsable_id: str | None = None
     ordre: int | None = None

@@ -37,11 +37,12 @@ ROUTES_REFERENCE: tuple[str, ...] = (
     "/api/journal",
     "/api/historique",
 )
-# Planning sous la référence d'un dossier (PLA-04) : sa lecture, ses périodes et ses jalons, rien
-# d'autre (ni tâches, ni pôles, ni comparaison) ; les routes refusent le reste par elles-mêmes.
+# Planning sous la référence d'un dossier (PLA-04) : sa lecture, ses périodes, jalons et
+# pauses, rien d'autre (ni tâches, ni pôles, ni comparaison) ; les routes refusent le reste.
 ROUTES_PLANNING_REFERENCE: tuple[str, ...] = (
     "/api/planning/periodes",
     "/api/planning/jalons",
+    "/api/planning/pauses",
     "/api/planning/archives",
 )
 # Sous la référence d'un organisme : la liste des fournisseurs, et les listes en lecture

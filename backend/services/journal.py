@@ -30,6 +30,7 @@ CLES_PRIMAIRES: dict[str, str] = {
     "lot_planning": "id",
     "tache": "id",
     "periode": "id",
+    "pause": "id",
     "jalon": "id",
 }
 

@@ -4,6 +4,9 @@ Une sous-tâche est rangée dans le lot de sa tâche. Les dates et l'avancement 
 a des sous-tâches sont déduits (vue v_tache) : ils ne se saisissent pas. Les listes
 (intervenants, tâches précédentes, pièces attendues) se remplacent en entier et le journal
 garde l'ancienne et la nouvelle liste.
+
+Les dates reçues et rendues sont celles du calendrier réel, pauses comprises ; la conversion vers
+les dates enregistrées se fait ici (calendrier.py).
 """
 
 import sqlite3
@@ -11,14 +14,16 @@ from datetime import date
 from typing import Any
 
 from backend import db
-from backend.erreurs import ErreurMetier, Introuvable
-from backend.services import journal, planning, planning_lecture
+from backend.erreurs import Conflit, ErreurMetier, Introuvable
+from backend.services import calendrier, journal, planning, planning_lecture
 
 COLONNES_TACHE: frozenset[str] = frozenset(
-    {"nom", "debut", "fin", "avancement", "responsable_id", "ordre", "lot_id"}
+    {"nom", "avancement", "responsable_id", "ordre", "lot_id"}
 )
 # Ce qu'un contributeur sans la permission planning peut changer sur ses propres tâches.
-CHAMPS_DU_RESPONSABLE: frozenset[str] = frozenset({"debut", "fin", "avancement", "intervenants"})
+CHAMPS_DU_RESPONSABLE: frozenset[str] = frozenset(
+    {"debut", "fin", "debut_lu", "fin_lue", "avancement", "intervenants"}
+)
 CHAMPS_DEDUITS: frozenset[str] = frozenset({"debut", "fin", "avancement"})
 
 
@@ -58,6 +63,7 @@ def create_tache(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> dict:
         planning.verifier_dates(valeurs["debut"], valeurs["fin"])
         if valeurs.get("responsable_id"):
             _verifier_membres(conn, [valeurs["responsable_id"]])
+        pauses = calendrier.Calendrier(conn)
         identifiant = planning.nouvel_id(conn, "tache")
         conn.execute(
             "INSERT INTO tache (id, lot_id, parent_id, nom, debut, fin, avancement,"
@@ -67,8 +73,8 @@ def create_tache(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> dict:
                 lot,
                 valeurs.get("parent_id"),
                 valeurs["nom"],
-                valeurs["debut"],
-                valeurs["fin"],
+                pauses.enregistrer(valeurs["debut"]),
+                pauses.enregistrer(valeurs["fin"]),
                 valeurs.get("avancement", 0),
                 valeurs.get("responsable_id"),
                 valeurs.get("ordre", 0),
@@ -77,6 +83,62 @@ def create_tache(conn: sqlite3.Connection, valeurs: dict[str, Any]) -> dict:
         journal.write_journal(conn, "tache", identifiant, "creation", None, valeurs["nom"])
         _appliquer_listes(conn, identifiant, valeurs)
     return get_tache(conn, identifiant)
+
+
+def _dates_a_enregistrer(
+    conn: sqlite3.Connection, actuel: dict, modifications: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, tuple[str, str]]]:
+    """Colonnes de dates à écrire, et changements affichés à journaliser {champ: (avant, après)}.
+
+    Une date égale à celle affichée n'est pas une modification : la date enregistrée ne bouge pas.
+    """
+    pauses = calendrier.Calendrier(conn)
+    debut, fin = calendrier.dates_affichees(pauses, actuel)
+    nouveau_debut = modifications.get("debut") or debut
+    nouvelle_fin = modifications.get("fin") or fin
+    saisies = {"debut", "fin"} & set(modifications)
+    lues = (modifications.get("debut_lu") or debut, modifications.get("fin_lue") or fin)
+    if saisies and lues != (debut, fin):
+        raise Conflit(
+            "Les dates de cette tâche ont changé depuis l'ouverture de sa fiche : elle va"
+            f" maintenant du {debut} au {fin}. Rechargez la page avant de la modifier."
+        )
+    planning.verifier_dates(nouveau_debut, nouvelle_fin)
+    changes = {
+        champ: (avant, apres)
+        for champ, avant, apres in (("debut", debut, nouveau_debut), ("fin", fin, nouvelle_fin))
+        if avant != apres
+    }
+    avancement = modifications.get("avancement")
+    terminee = (actuel["avancement"] if avancement is None else avancement) >= 100
+    if actuel["hors_pauses"] and not terminee:
+        # Rouverte : elle rejoint le calendrier commun, au jour travaillé le plus proche.
+        enregistre = pauses.debut_au_plus_tot(nouveau_debut)
+        dates = {
+            "debut": enregistre,
+            "fin": max(enregistre, pauses.fin_au_plus_tard(nouvelle_fin)),
+            "hors_pauses": 0,
+        }
+        return dates, changes
+    if actuel["hors_pauses"]:
+        return {champ: apres for champ, (_, apres) in changes.items()}, changes
+    return {champ: pauses.enregistrer(apres) for champ, (_, apres) in changes.items()}, changes
+
+
+def _ecrire_dates(
+    conn: sqlite3.Connection,
+    identifiant: str,
+    dates: dict[str, Any],
+    changes: dict[str, tuple[str, str]],
+) -> None:
+    # En une instruction : la contrainte « fin ≥ début » ne voit pas d'état intermédiaire.
+    conn.execute(
+        "UPDATE tache SET debut = COALESCE(?, debut), fin = COALESCE(?, fin),"
+        " hors_pauses = COALESCE(?, hors_pauses) WHERE id = ?",
+        (dates.get("debut"), dates.get("fin"), dates.get("hors_pauses"), identifiant),
+    )
+    for champ, (avant, apres) in changes.items():
+        journal.write_journal(conn, "tache", identifiant, champ, avant, apres)
 
 
 def patch_tache(conn: sqlite3.Connection, identifiant: str, modifications: dict[str, Any]) -> dict:
@@ -95,18 +157,18 @@ def patch_tache(conn: sqlite3.Connection, identifiant: str, modifications: dict[
             planning.lire(conn, "lot_planning", modifications["lot_id"])
         if modifications.get("responsable_id"):
             _verifier_membres(conn, [modifications["responsable_id"]])
-        planning.verifier_dates(
-            modifications.get("debut", actuel["debut"]), modifications.get("fin", actuel["fin"])
-        )
+        dates, dates_changees = _dates_a_enregistrer(conn, actuel, modifications)
         simples = {k: v for k, v in modifications.items() if k in COLONNES_TACHE}
         changes = journal.update_with_journal(conn, "tache", identifiant, simples, COLONNES_TACHE)
+        if dates:
+            _ecrire_dates(conn, identifiant, dates, dates_changees)
         if "lot_id" in changes:
             conn.execute(
                 "UPDATE tache SET lot_id = ? WHERE parent_id = ?",
                 (changes["lot_id"], identifiant),
             )
         listes = _appliquer_listes(conn, identifiant, modifications)
-        if changes or listes:
+        if changes or listes or dates:
             planning.toucher(conn, "tache", identifiant)
     return get_tache(conn, identifiant)
 
@@ -238,8 +300,12 @@ def _set_pieces(conn: sqlite3.Connection, identifiant: str, pieces: dict[str, li
 
 
 def get_tache(conn: sqlite3.Connection, identifiant: str) -> dict:
-    """Tâche telle que saisie, avec ses listes."""
+    """Tâche avec ses listes ; `debut` et `fin` sont les dates affichées, `debut_saisi` et
+    `fin_saisie` celles d'avant les pauses."""
     ligne = planning.lire(conn, "tache", identifiant, actif=False)
+    ligne["debut_saisi"], ligne["fin_saisie"] = ligne["debut"], ligne["fin"]
+    affichees = calendrier.dates_affichees(calendrier.Calendrier(conn), ligne)
+    ligne["debut"], ligne["fin"] = affichees
     ligne["intervenants"] = [
         lien["membre_id"]
         for lien in db.fetch_all(
@@ -286,9 +352,10 @@ def decaler_suivantes(conn: sqlite3.Connection, identifiant: str, jour: date) ->
     """Applique l'aperçu de `planning_lecture.decalage_suivantes`, tout ou rien."""
     with db.transaction(conn):
         decalages = planning_lecture.decalage_suivantes(conn, identifiant, jour)
+        avant = calendrier.feuilles(conn)
         for d in decalages:
-            journal.update_with_journal(
-                conn, "tache", d["id"], {"debut": d["debut"], "fin": d["fin"]}, COLONNES_TACHE
-            )
+            dates = {"debut": d.pop("debut_saisi"), "fin": d.pop("fin_saisie"), "hors_pauses": 0}
+            changes = {c: (avant[d["id"]][c], d[c]) for c in ("debut", "fin")}
+            _ecrire_dates(conn, d["id"], dates, changes)
             planning.toucher(conn, "tache", d["id"])
     return decalages

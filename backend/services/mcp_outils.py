@@ -366,7 +366,8 @@ OUTILS: tuple[Outil, ...] = (
     ),
     Outil(
         "get_tache",
-        "Tâche du planning telle que saisie : dates, avancement, responsable, intervenants,"
+        "Tâche du planning : dates affichées (pauses du dossier comprises, `debut_saisi` et"
+        " `fin_saisie` sans elles), avancement, responsable, intervenants,"
         " tâches précédentes, pièces attendues.",
         "GET",
         "/api/planning/taches/{identifiant}",

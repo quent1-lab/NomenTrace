@@ -175,6 +175,19 @@ def test_tache_decalee_deux_fois_garde_sa_duree(client: TestClient) -> None:
     assert dates[essai] == ("2027-02-16", "2027-02-18", 9)
 
 
+def test_suivante_d_une_tache_decalee_et_en_retard(client: TestClient) -> None:
+    """Le 10, une tâche non finie décalée au 2 finit au mieux aujourd'hui : la suivante repart
+    le 11, sans conflit restant."""
+    lot = _lot(client)
+    a = _tache(client, lot, "2027-02-01", "2027-02-01", 100)
+    b = _tache(client, lot, "2027-02-01", "2027-02-01", precedentes=[a])
+    c = _tache(client, lot, "2027-02-03", "2027-02-04", precedentes=[b])
+    url = f"/api/planning/taches/{a}/decalage"
+    apercu = client.get(url, params={"jour": "2027-02-10"}).json()
+    dates = {t["id"]: (t["debut"], t["fin"]) for t in apercu}
+    assert dates == {b: ("2027-02-02", "2027-02-02"), c: ("2027-02-11", "2027-02-12")}
+
+
 def test_cycle_refuse(client: TestClient) -> None:
     lot = _lot(client)
     a = _tache(client, lot, "2026-11-01", "2026-11-05")

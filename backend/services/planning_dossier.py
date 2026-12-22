@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier
-from backend.services import journal, planning
+from backend.services import calendrier, journal, planning
 
 if TYPE_CHECKING:
     from backend.services.projets import Registre
@@ -33,9 +33,14 @@ if TYPE_CHECKING:
 COLONNES: dict[str, tuple[str, ...]] = {
     "periode": ("nom", "debut", "fin", "archive"),
     "jalon": ("nom", "date", "instantane", "archive"),
+    "pause": ("nom", "debut", "fin", "archive"),
 }
 PREFIXES: dict[str, str] = {"periode": "D-PER-", "jalon": "D-JAL-"}
-COMPTEURS: dict[str, str] = {"periode": "compteur_periode", "jalon": "compteur_jalon"}
+COMPTEURS: dict[str, str] = {
+    "periode": "compteur_periode",
+    "jalon": "compteur_jalon",
+    "pause": "compteur_pause",
+}
 
 
 # --- Lecture ------------------------------------------------------------------------------------
@@ -121,7 +126,18 @@ def _inserer(conn: sqlite3.Connection, table: str, dossier: str, voulu: dict, jo
 
 
 def synchroniser(conn: sqlite3.Connection, dossier: str, jour: str, rapport: Rapport) -> None:
-    """Accorde périodes et jalons du dossier dans le projet (verrou levé par l'appelant)."""
+    """Accorde périodes, jalons et pauses du dossier dans le projet (verrou levé par l'appelant).
+
+    Les pauses d'un ancien dossier sont archivées : elles s'ajouteraient aux nouvelles. Une tâche
+    déjà terminée garde les dates qu'elle affichait.
+    """
+    avant = calendrier.feuilles(conn)
+    for (identifiant,) in conn.execute(
+        "SELECT id FROM main.pause WHERE archive = 0 AND dossier <> ?", (dossier,)
+    ).fetchall():
+        conn.execute("UPDATE main.pause SET archive = 1 WHERE id = ?", (identifiant,))
+        journal.write_journal(conn, "pause", identifiant, "archive", 0, 1)
+        rapport.desactivees += 1
     for table in COLONNES:
         voulues = _lignes_reference(conn, "ref", table)
         extra = ", instantane_le" if table == "jalon" else ""
@@ -159,6 +175,7 @@ def synchroniser(conn: sqlite3.Connection, dossier: str, jour: str, rapport: Rap
                 )
                 journal.write_journal(conn, table, identifiant, "archive", 0, 1)
                 rapport.desactivees += 1
+    calendrier.figer_terminees(conn, avant)
 
 
 # --- Écriture dans la référence -----------------------------------------------------------------
@@ -172,7 +189,9 @@ def nouvel_id(
     conn: sqlite3.Connection, conn_comptes: sqlite3.Connection, dossier: str, table: str
 ) -> str:
     """Code suivant du dossier : compteur de la base commune, jamais redescendu."""
-    prefixe = PREFIXES[table]
+    # Le code d'une pause porte celui du dossier : passé d'un dossier à l'autre, un projet garde
+    # les anciennes, archivées, sans que les codes se heurtent.
+    prefixe = f"PAU-{dossier}-" if table == "pause" else PREFIXES[table]
     colonne = COMPTEURS[table]
     lignes = conn.execute(
         f"SELECT id FROM {table} WHERE id LIKE ?",  # noqa: S608 - table de COLONNES
@@ -191,7 +210,7 @@ def nouvel_id(
             f"UPDATE dossier SET {colonne} = ? WHERE code = ?",  # noqa: S608 - COMPTEURS
             (numero, dossier),
         )
-    largeur = 2 if table == "periode" else 3
+    largeur = 3 if table == "jalon" else 2
     return f"{prefixe}{numero:0{largeur}d}"
 
 
@@ -212,12 +231,12 @@ def create(
 ) -> dict:
     """Crée une période ou un jalon du dossier dans la référence ; journalisé."""
     if table not in COLONNES:
-        raise ErreurMetier("Le dossier ne pose que des périodes et des jalons.", 403)
+        raise ErreurMetier("Le dossier ne pose que des périodes, des jalons et des pauses.", 403)
     if valeurs.get("pole_id") is not None:
         raise ErreurMetier("Un jalon du dossier est rattaché au projet, pas à un pôle.")
     colonnes = sorted(set(valeurs) & planning.COLONNES[table] - {"pole_id"})
     with db.transaction(conn):
-        if table == "periode":
+        if table in ("periode", "pause"):
             planning.verifier_dates(valeurs["debut"], valeurs["fin"])
         identifiant = nouvel_id(conn, conn_comptes, dossier, table)
         champs = ["id", "dossier", *colonnes]
@@ -267,7 +286,7 @@ def verifier_patch(
 ) -> None:
     """Contrôles d'une modification dans la référence, avant écriture."""
     if table not in COLONNES:
-        raise ErreurMetier("Le dossier ne pose que des périodes et des jalons.", 403)
+        raise ErreurMetier("Le dossier ne pose que des périodes, des jalons et des pauses.", 403)
     if modifications.get("pole_id") is not None:
         raise ErreurMetier("Un jalon du dossier est rattaché au projet, pas à un pôle.")
     if table != "jalon" or "date" not in modifications:

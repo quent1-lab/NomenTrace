@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Request
 from backend.arrondi import round_output
 from backend.deps import Compte, get_conn_comptes
 from backend.models import (
+    ApercuPause,
     DossierCreation,
     DossierModif,
     MembreOrganisme,
@@ -28,6 +29,7 @@ from backend.services import (
     autonomie,
     budgets,
     hierarchie,
+    planning_pauses,
     planning_periodes,
     projets,
     reference,
@@ -124,6 +126,15 @@ def read_dossier(code: str, request: Request, compte: Compte, conn: ConnComptes)
 def read_registre_achats(code: str, request: Request, compte: Compte, conn: ConnComptes) -> dict:
     registre = request.app.state.registre
     return round_output(registre_achats.get_registre(conn, registre, compte, code))
+
+
+@router.post("/dossiers/{code}/planning/pauses/apercu")
+def preview_pause(
+    code: str, corps: ApercuPause, request: Request, compte: Compte, conn: ConnComptes
+) -> dict:
+    """Effet d'une pause sur le planning de chaque projet du dossier ; n'écrit rien."""
+    registre = request.app.state.registre
+    return planning_pauses.apercu(conn, registre, compte, code, corps.model_dump())
 
 
 @router.get("/dossiers/{code}/planning/periodes-en-double")

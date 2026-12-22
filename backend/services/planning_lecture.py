@@ -16,6 +16,7 @@ import sqlite3
 from datetime import date, timedelta
 
 from backend import db
+from backend.services import calendrier, planning_chemin
 
 DELAI_PIECES_JOURS = 7
 NON_RECU: tuple[str, ...] = ("A commander", "Commande")
@@ -141,6 +142,7 @@ def get_planning(conn: sqlite3.Connection, jour: date | None = None) -> dict:
     taches = _taches(conn)
     _listes(conn, taches)
     _calculer(conn, taches, jour)
+    chemin = planning_chemin.marquer(taches, calendrier.Calendrier(conn))
     lots = db.fetch_all(conn, "SELECT * FROM v_lot_planning ORDER BY ordre, nom")
     poles = db.fetch_all(conn, "SELECT * FROM v_pole ORDER BY ordre, nom")
     for lot in lots:
@@ -155,7 +157,9 @@ def get_planning(conn: sqlite3.Connection, jour: date | None = None) -> dict:
         "date_du_jour": jour.isoformat(),
         "avancement": db.fetch_one(conn, "SELECT * FROM v_planning"),
         "poles": poles,
+        "chemin_critique": chemin,
         "periodes": db.fetch_all(conn, "SELECT * FROM periode WHERE archive = 0 ORDER BY debut"),
+        "pauses": db.fetch_all(conn, "SELECT * FROM pause WHERE archive = 0 ORDER BY debut"),
         "jalons": db.fetch_all(conn, "SELECT * FROM jalon WHERE archive = 0 ORDER BY date"),
         "membres": db.fetch_all(
             conn, "SELECT id, nom, compte_id FROM membre WHERE archive = 0 ORDER BY nom"
@@ -176,8 +180,11 @@ def decalage_suivantes(conn: sqlite3.Connection, identifiant: str, jour: date) -
     for t in taches.values():
         for p in t["precedentes"]:
             suivantes.setdefault(p, []).append(t["id"])
-    fins = {t_id: t["fin_effective"] for t_id, t in taches.items()}
-    debuts = {t_id: t["debut"] for t_id, t in taches.items()}
+    pauses = calendrier.Calendrier(conn)
+    # En dates enregistrées, sans pause : une tâche décalée garde sa durée de travail.
+    fins = {t_id: pauses.fin_au_plus_tard(t["fin_effective"]) for t_id, t in taches.items()}
+    debuts = {t_id: pauses.debut_au_plus_tot(t["debut"]) for t_id, t in taches.items()}
+    aujourdhui = pauses.fin_au_plus_tard(jour.isoformat())
     decalages: dict[str, dict] = {}
     file = list(suivantes.get(identifiant, []))
     while file:
@@ -187,17 +194,22 @@ def decalage_suivantes(conn: sqlite3.Connection, identifiant: str, jour: date) -
             continue
         borne = max(fins[p] for p in t["precedentes"])
         if debuts[t_id] <= borne:
-            # Toujours compté depuis les dates saisies : une tâche décalée deux fois garde sa durée.
-            jours = (_jour(borne) - _jour(t["debut"])).days + 1
-            debut = (_jour(t["debut"]) + timedelta(days=jours)).isoformat()
-            fin = (_jour(t["fin"]) + timedelta(days=jours)).isoformat()
+            duree = _jour(t["fin_saisie"]) - _jour(t["debut_saisi"])
+            debut_saisi = (_jour(borne) + timedelta(days=1)).isoformat()
+            fin_saisie = (_jour(debut_saisi) + duree).isoformat()
+            debut = pauses.afficher(debut_saisi)
             decalages[t_id] = {
                 "id": t_id,
                 "nom": t["nom"],
                 "debut": debut,
-                "fin": fin,
-                "jours": jours,
+                "fin": pauses.afficher(fin_saisie),
+                "jours": (_jour(debut) - _jour(t["debut"])).days,
+                "debut_saisi": debut_saisi,
+                "fin_saisie": fin_saisie,
             }
-            debuts[t_id], fins[t_id] = debut, fin
+            # Non terminée, elle ne finit pas avant aujourd'hui, où qu'elle ait été décalée.
+            finie = (t["avancement"] or 0) >= 100
+            debuts[t_id] = debut_saisi
+            fins[t_id] = fin_saisie if finie else max(fin_saisie, aujourdhui)
             file.extend(suivantes.get(t_id, []))
     return list(decalages.values())

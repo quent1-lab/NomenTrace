@@ -63,6 +63,7 @@ affectation n'est pas une anomalie : c'est un état normal.
 | `tache_dependance` | « Commence après » : la tâche ne commence qu'une fois la précédente finie. Le service refuse les cycles ; un déclencheur refuse un lien entre une tâche et sa propre sous-tâche. | `tache_id`, `precedente_id` |
 | `tache_piece` | Pièces attendues par une tâche : un composant (`composant_id`) ou un ensemble (`ensemble_code`), l'un ou l'autre. | `id` |
 | `periode` | Période nommée du projet, qui sert de zoom au planning : `nom`, `debut`, `fin`. | `id` (`PER-01`) |
+| `pause` | Jours sans travail posés par le dossier (migration 050) : `nom`, `debut`, `fin` (dernier jour, inclus), `dossier`. Saisie dans la référence du dossier et recopiée dans ses projets ; un projet n'en crée pas. | `id` (`PAU-<dossier>-01`) |
 | `jalon` | Date repère du projet (`nom`, `date`), rattachée ou non à un pôle : c'est un jalon du projet, pas seulement du planning. Depuis la migration 042 il peut porter un instantané : `instantane` (0 ou 1, demandé), `instantane_le` (horodatage réel de la prise, vide tant qu'elle est seulement prévue), `instantane_schema` (version du schéma de la copie) et `instantane_synthese` (chiffres du jour de la prise, en JSON, pleine précision). Depuis la migration 043, `instantane_premier_le` garde l'horodatage de la toute première prise quand l'instantané a été refait, et reste vide sinon. Les deux tables `periode` et `jalon` portent depuis la migration 048 une colonne `dossier` (code du dossier d'origine, vide pour un élément du projet) : les éléments posés par le dossier y sont recopiés sous les codes `D-PER-01` et `D-JAL-001`. | `id` (`JAL-001`) |
 | `date_reference` | Une seule ligne (migration 041) : `jour`, vide dans la base d'un projet. Un instantané de jalon y inscrit sa date de prise, à laquelle ses calculs datés sont évalués. | `id` (1) |
 
@@ -129,7 +130,8 @@ Aucune vue ne lit non plus la date du jour directement : celles qui comparent un
 | `v_ensemble_attribut` | Migration 047 : pour chaque ensemble et chaque attribut de type nombre, la somme cumulée sur l'ensemble et ses descendants non archivés (`v_ensemble_descendant`), `nb_pieces_sans_valeur`, `nb_pieces_sans_objet` et `nb_pieces`. |
 | `v_attribut_projet` | Migration 047 : pour chaque attribut de type nombre, la somme sur le besoin du projet, la part hors ensemble et les pièces sans valeur, pour le projet et pour la part hors ensemble. |
 | `v_qualite_composant` | Chaque composant, archivés compris : contrôles de qualité (désignation trop courte, fonction vide, achat sans prix ou sans fournisseur, besoin nul, lien invalide, valeur de liste désactivée, fournisseur archivé) et traces qui interdisent sa suppression. Les doublons probables sont repérés à part, par le moteur de l'import. |
-| `v_tache_feuille` | Feuilles du planning (migration 036) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. Porte la durée prévue (`duree`, en jours de calendrier, bornes comprises) et `duree_faite`. |
+| `v_pause_reunie` | Migration 050 : pauses actives, celles qui se chevauchent ou se touchent réunies en une, avec leur longueur et `indice`, première date enregistrée qu'elles repoussent (numéro de jour julien). |
+| `v_tache_feuille` | Feuilles du planning (migration 036, refaite en 050) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. `debut` et `fin` sont les dates réelles, pauses comprises ; `duree` est la durée prévue en jours, bornes comprises et pauses exclues, avec `duree_faite`. |
 | `v_tache` | Chaque tâche non archivée avec ses dates et son avancement : les siens si c'est une feuille, ceux de ses sous-tâches sinon (`a_sous_taches`). Les valeurs saisies restent lisibles (`debut_saisi`, `fin_saisie`, `avancement_saisi`) mais ne comptent plus pour une tâche à sous-tâches. |
 | `v_lot_planning`, `v_pole`, `v_planning` | Début, fin, durée et avancement d'un lot, d'un pôle et de tout le projet, sur les feuilles des lots et des pôles non archivés. |
 
@@ -653,6 +655,25 @@ chaîne. Chaque suivante dont le début est avant ou à la fin effective de ses 
 est repoussée du nombre de jours de chevauchement, début et fin ensemble, et pousse à son
 tour les siennes. Une tâche à sous-tâches n'est pas décalée elle-même. L'aperçu n'écrit
 rien ; l'application est tout ou rien et journalisée.
+
+**Pauses.** Une pause du dossier (vacances, fermeture) retire ses jours du planning : tout ce
+qui suit son premier jour est repoussé de sa longueur, que les tâches soient liées ou non.
+Durées, ordre et écarts ne changent pas ; jalons et périodes ne bougent pas. Avec une pause du 9
+au 14, une tâche du 5 au 14 va du 5 au 20 et une tâche du 16 au 20 va du 22 au 26. Les dates
+enregistrées (`tache.debut`, `tache.fin`) ignorent les pauses et ne sont jamais réécrites par
+l'une d'elles : la vue `v_tache_feuille` les projette, et retirer la pause rend les dates
+d'avant. À l'écriture, une date tapée est convertie dans l'autre sens
+(`services/calendrier.py`) ; un jour de pause est refusé, avec les deux jours possibles. Une
+tâche déjà terminée quand la pause arrive garde les dates qu'elle affichait (`tache.hors_pauses`
+à 1, ses dates enregistrées sont alors ses dates réelles) ; rouverte, elle rejoint le calendrier
+commun. Un projet qui entre dans un autre dossier voit les pauses de l'ancien archivées.
+
+**Chemin critique** (`services/planning_chemin.py`). C'est la chaîne de tâches liées qui fixe la
+fin : on part de la tâche liée non terminée qui finit le plus tard et on remonte, à chaque pas, à
+la ou aux précédentes qui finissent le plus tard. Un lien sur une tâche mère vaut pour ses
+sous-tâches. La marge d'un lien compte les jours travaillés libres entre la fin d'une tâche et le
+début de la suivante ; celle d'une tâche, les jours dont elle peut glisser sans repousser la fin
+de la chaîne. Une tâche sans lien qui finit plus tard est signalée à part.
 
 **Droits.** La permission `planning` d'un contributeur ouvre la structure et les tâches.
 Sans elle, il règle seulement les dates, l'avancement et les intervenants des tâches dont

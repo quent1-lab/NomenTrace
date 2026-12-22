@@ -11,7 +11,7 @@ from typing import Any
 
 from backend import db
 from backend.erreurs import Conflit, ErreurMetier, Introuvable
-from backend.services import journal
+from backend.services import calendrier, journal
 
 # Préfixe et largeur du numéro de chaque table : liste blanche des tables du planning.
 PREFIXES: dict[str, tuple[str, int]] = {
@@ -21,6 +21,7 @@ PREFIXES: dict[str, tuple[str, int]] = {
     "tache": ("TAC-", 4),
     "periode": ("PER-", 2),
     "jalon": ("JAL-", 3),
+    "pause": ("PAU-", 2),
 }
 LIBELLES: dict[str, str] = {
     "membre": "Membre",
@@ -29,6 +30,7 @@ LIBELLES: dict[str, str] = {
     "tache": "Tâche",
     "periode": "Période",
     "jalon": "Jalon",
+    "pause": "Pause",
 }
 # Colonnes modifiables par l'API, table par table.
 COLONNES: dict[str, frozenset[str]] = {
@@ -37,6 +39,7 @@ COLONNES: dict[str, frozenset[str]] = {
     "lot_planning": frozenset({"nom", "pole_id", "ordre"}),
     "periode": frozenset({"nom", "debut", "fin"}),
     "jalon": frozenset({"nom", "date", "pole_id"}),
+    "pause": frozenset({"nom", "debut", "fin"}),
 }
 # Tables qui ont une colonne modifie_le.
 HORODATEES: frozenset[str] = frozenset({"membre", "pole", "lot_planning", "tache", "jalon"})
@@ -86,13 +89,14 @@ def dossier_courant(conn: sqlite3.Connection) -> str | None:
 
 def exiger_du_projet(conn: sqlite3.Connection, table: str, ligne: dict) -> None:
     """Refus clair (avant le déclencheur) d'écrire un élément posé par le dossier courant."""
-    if table not in ("periode", "jalon") or not ligne.get("dossier"):
+    if table not in ("periode", "jalon", "pause") or not ligne.get("dossier"):
         return
     if ligne["dossier"] == dossier_courant(conn):
-        quoi = "La période" if table == "periode" else "Le jalon"
+        feminin = table != "jalon"
+        quoi = {"periode": "La période", "pause": "La pause"}.get(table, "Le jalon")
         raise Conflit(
-            f"{quoi} « {ligne['nom']} » est posé{'e' if table == 'periode' else ''} par le"
-            f" dossier : {'elle' if table == 'periode' else 'il'} se règle dans les paramètres"
+            f"{quoi} « {ligne['nom']} » est posé{'e' if feminin else ''} par le"
+            f" dossier : {'elle' if feminin else 'il'} se règle dans les paramètres"
             " communs du dossier."
         )
 
@@ -150,13 +154,16 @@ def patch(
                 f"L'instantané du jalon « {identifiant} » a été pris le"
                 f" {actuel['instantane_le'][:10]} : sa date ne change plus."
             )
-        if table == "periode":
+        if table in ("periode", "pause"):
             verifier_dates(
                 modifications.get("debut", actuel["debut"]), modifications.get("fin", actuel["fin"])
             )
+        avant = calendrier.feuilles(conn) if table == "pause" else {}
         changes = journal.update_with_journal(
             conn, table, identifiant, modifications, COLONNES[table]
         )
+        if table == "pause":
+            calendrier.figer_terminees(conn, avant)
         if changes and table in HORODATEES:
             toucher(conn, table, identifiant)
     return lire(conn, table, identifiant, actif=False)
@@ -196,9 +203,12 @@ def archiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
                     f"{LIBELLES[table]} « {identifiant} » contient encore {nombre} {libelle} :"
                     " archivez-les d'abord."
                 )
+        avant = calendrier.feuilles(conn) if table == "pause" else {}
         journal.update_with_journal(
             conn, table, identifiant, {"archive": 1}, frozenset({"archive"})
         )
+        if table == "pause":
+            calendrier.figer_terminees(conn, avant)
         if table in HORODATEES:
             toucher(conn, table, identifiant)
 
@@ -213,7 +223,10 @@ def desarchiver(conn: sqlite3.Connection, table: str, identifiant: str) -> None:
             lire(conn, parent, ligne[colonne])
         if table == "tache" and ligne["parent_id"]:
             lire(conn, "tache", ligne["parent_id"])
+        avant = calendrier.feuilles(conn) if table == "pause" else {}
         journal.unarchive(conn, table, identifiant)
+        if table == "pause":
+            calendrier.figer_terminees(conn, avant)
         if table in HORODATEES:
             toucher(conn, table, identifiant)
 
@@ -225,7 +238,8 @@ _ARCHIVES: dict[str, str] = {
     "poles": "SELECT id, nom, NULL AS parent FROM pole WHERE archive = 1",
     "lots": "SELECT l.id, l.nom, p.nom AS parent FROM lot_planning l"
     " JOIN pole p ON p.id = l.pole_id WHERE l.archive = 1",
-    "taches": "SELECT t.id, t.nom, COALESCE(m.nom, l.nom) AS parent, t.debut, t.fin FROM tache t"
+    "taches": "SELECT t.id, t.nom, COALESCE(m.nom, l.nom) AS parent, t.debut, t.fin, t.hors_pauses"
+    " FROM tache t"
     " LEFT JOIN tache m ON m.id = t.parent_id"
     " LEFT JOIN lot_planning l ON l.id = COALESCE(t.lot_id, m.lot_id) WHERE t.archive = 1",
     "periodes": "SELECT id, nom, NULL AS parent, debut, fin FROM periode WHERE archive = 1"
@@ -234,14 +248,22 @@ _ARCHIVES: dict[str, str] = {
     "jalons": "SELECT id, nom, NULL AS parent, date, instantane_le FROM jalon WHERE archive = 1"
     " AND COALESCE(dossier, '') <> COALESCE((SELECT dossier FROM reglages_imposes"
     " WHERE id = 1 AND actif = 1), '#')",
+    "pauses": "SELECT id, nom, NULL AS parent, debut, fin FROM pause WHERE archive = 1"
+    " AND dossier <> COALESCE((SELECT dossier FROM reglages_imposes"
+    " WHERE id = 1 AND actif = 1), '#')",
 }
 
 
 def list_archives(conn: sqlite3.Connection) -> dict[str, list[dict]]:
     """Éléments archivés du planning, par sorte, avec le nom de leur parent (lot, tâche, pôle)."""
-    return {
+    archives = {
         sorte: db.fetch_all(conn, requete + " ORDER BY 1") for sorte, requete in _ARCHIVES.items()
     }
+    pauses = calendrier.Calendrier(conn)
+    for tache in archives["taches"]:
+        tache["debut"], tache["fin"] = calendrier.dates_affichees(pauses, tache)
+        del tache["hors_pauses"]
+    return archives
 
 
 # --- Membres --------------------------------------------------------------------------------
