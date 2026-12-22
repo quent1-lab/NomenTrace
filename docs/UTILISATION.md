@@ -1244,7 +1244,8 @@ dans « Modifier » une fois connu, se répartit au prorata de l'estimé de chaq
 lignes plus sa part des frais : avec 300 € de lignes pour un projet, 100 € pour l'autre et
 20 € de port, un réel de 410 € donne 302,62 € et 107,38 €. Une ligne sans prix compte pour
 zéro dans l'estimé et la page la signale. Le statut « Livré » se déduit des réceptions et ne
-se choisit pas.
+se choisit pas. Passer la commande au statut « Commandé » lui donne le type Commande et
+commande ses lignes dans chaque projet, même si elle avait été créée comme devis.
 
 Un responsable achats du dossier n'a pas à quitter la page Achats d'un projet pour régler la
 commande commune : en haut de sa commande « Commune CC-003 », un bandeau rappelle qu'elle

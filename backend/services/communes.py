@@ -334,6 +334,9 @@ def create_commune(
     emp = emplacements(conn, registre, dossier)
     _check_fournisseur(emp, valeurs["fournisseur_nom"])
     _check_statut(valeurs)
+    valeurs = {**valeurs, **commandes.type_au_statut(valeurs)}
+    if valeurs.get("statut") in commandes.STATUTS_ENGAGES and not valeurs.get("date_commande"):
+        valeurs["date_commande"] = date.today().isoformat()
     ref = _ouvrir_ref(emp, compte)
     try:
         if valeurs.get("taux_tva") is None:
@@ -366,7 +369,12 @@ def patch_commune(
     try:
         avant = _get(ref, numero)
         apres = {**avant, **modifs}
-        modifs = {**modifs, **commandes.date_devis_au_statut(avant, apres)}
+        modifs = {
+            **modifs,
+            **commandes.type_au_statut(apres),
+            **commandes.date_devis_au_statut(avant, apres),
+        }
+        apres = {**apres, **modifs}
         engagee = communes_sync.est_engagee(apres["type"], apres["statut"])
         if (not engagee or modifs.get("archive")) and _a_recu(ref, emp, numero):
             raise ErreurMetier(

@@ -18,7 +18,7 @@ import sqlite3
 from typing import Any
 
 from backend import db
-from backend.services import communes, communes_sync, journal, suivi_achats
+from backend.services import commandes, communes, communes_sync, journal, suivi_achats
 from backend.services.communes_sync import Emplacements
 from backend.services.droits import Utilisateur
 from backend.services.projets import Registre
@@ -252,6 +252,8 @@ def appliquer(
             for champ in ("montant_commande_ht", "mode_reel"):
                 if champ in changements:
                     retenu[champ] = changements[champ]
+        # Un statut retenu sans son type : la commune passée reste une commande.
+        retenu |= commandes.type_au_statut({**commune, **retenu})
         if retenu:
             _ecrire(emp, compte, numero, retenu, par_ligne)
     suivi_achats.ajouter_lignes(modele, lignes_a_transmettre(emp))

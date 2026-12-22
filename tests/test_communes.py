@@ -20,7 +20,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend import db
+from backend import config, db
 from backend.main import create_app
 from backend.services import authentification, communes, communes_sync, suivi_achats
 from tests.test_comptes import PROJET, connecter, creer_compte, navigateur
@@ -35,7 +35,7 @@ from tests.test_hierarchie import (
     serveur,
 )
 from tests.test_reference import base, lire
-from tests.test_suivi_achats import _modele
+from tests.test_suivi_achats import COMMANDE, _modele
 
 URL = "/api/dossiers/epreuve/communes"
 ORG = "org-meca"
@@ -921,3 +921,87 @@ def test_type_de_frais_absent_d_un_projet_refuse_avant_ecriture(
     assert reponse.status_code == 409, reponse.text
     assert "type de frais" in reponse.json()["erreur"]
     assert (copie(app, PROJET, exemple), copie(app, "beta", exemple)) == avant
+
+
+# --- Type d'une commune passée --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("type_initial", ["Commande", "Devis"])
+def test_commune_commandee_commande_ses_composants(
+    app: FastAPI, client: TestClient, type_initial: str
+) -> None:
+    """Passer une commune à « Commandé » commande les pièces de chaque projet, devis compris."""
+    numero = nouvelle(client, type=type_initial, statut="Devis recu")
+    pieces = {p: composant(client, p, "Farnell") for p in (PROJET, "beta")}
+    ajouter(client, numero, [ligne(p, c, 500, 1.0) for p, c in pieces.items()])
+    reponse = client.patch(f"{URL}/{numero}", json={"statut": "Commande"})
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json()["type"] == "Commande"
+    _verifier_commandees(app, pieces)
+
+
+def _verifier_commandees(app: FastAPI, pieces: dict[str, str]) -> None:
+    for projet, piece in pieces.items():
+        lu = lire(
+            app,
+            projet,
+            "SELECT v.statut_appro, v.qte_commandee, l.statut_ligne FROM v_composant v"
+            " JOIN ligne_commande l ON l.composant_id = v.id WHERE v.id = ?",
+            (piece,),
+        )
+        assert lu == [("Commande", 500, "Commandee")], projet
+
+
+def test_commune_creee_commandee_est_une_commande(app: FastAPI, client: TestClient) -> None:
+    numero = nouvelle(client, type="Devis", statut="Commande")
+    commune = client.get(f"{URL}/{numero}").json()
+    assert commune["type"] == "Commande" and commune["date_commande"]
+    pieces = {PROJET: composant(client, PROJET, "Farnell")}
+    ajouter(client, numero, [ligne(PROJET, pieces[PROJET], 500, 1.0)])
+    _verifier_commandees(app, pieces)
+
+
+def test_migration_049_rattrape_les_communes_passees(app: FastAPI, client: TestClient) -> None:
+    """Commune restée « Devis » au statut Commandé : la migration corrige l'en-tête et sa
+    version, la reprise du démarrage accorde les copies et leurs lignes."""
+    numero = nouvelle(client, type="Devis", statut="Devis recu")
+    pieces = {p: composant(client, p, "Farnell") for p in (PROJET, "beta")}
+    ajouter(client, numero, [ligne(p, c, 500, 1.0) for p, c in pieces.items()])
+    emp = emplacements(app)
+    ref = db.connect(emp.reference, creer=False)
+    try:
+        ref.execute("UPDATE commune SET statut = 'Commande' WHERE numero = ?", (numero,))
+        ref.commit()
+        communes_sync.synchroniser(emp, numero)
+        assert copie(app, "beta", numero)["type"] == "Devis"
+        migration = next(config.DOSSIER_MIGRATIONS.glob("049_*.sql"))
+        ref.executescript(migration.read_text(encoding="utf-8"))
+        ref.commit()
+    finally:
+        ref.close()
+    assert communes_sync.en_retard(emp) == [numero]
+    comptes = _comptes(app)
+    try:
+        communes.reprendre(comptes, app.state.registre)
+    finally:
+        comptes.close()
+    assert communes_sync.en_retard(emp) == []
+    _verifier_commandees(app, pieces)
+
+
+def test_suivi_statut_retenu_sans_le_type(
+    app: FastAPI, client: TestClient, transmise: bytes
+) -> None:
+    """Classeur qui dit « commandé », type décoché dans la revue : la commune est engagée."""
+    assert client.patch(f"{URL}/CC-001", json={"type": "Devis"}).status_code == 200
+    classeur, modele = suivi_achats.ouvrir(transmise)
+    for rang in modele.lignes():
+        if modele.reference(rang):
+            for colonne in modele.colonnes.values():
+                modele.feuille.cell(rang, colonne).fill = COMMANDE
+    flux = io.BytesIO()
+    classeur.save(flux)
+    reponse = _suivi(client, f"{URL}/suivi", flux.getvalue(), {"CC-001": ["statut"]})
+    assert reponse.status_code == 200, reponse.text
+    assert client.get(f"{URL}/CC-001").json()["type"] == "Commande"
+    assert copie(app, "beta", "CC-001")["engagee"] == 1
