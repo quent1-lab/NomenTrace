@@ -3717,20 +3717,15 @@ body:not(.avec-suivi) .si-suivi {
   margin-top: var(--espace-1);
 }
 
+/* Commandes communes : préparation et fiche par équipe. */
 .commun__colonnes {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
   gap: var(--espace-4);
   align-items: start;
 }
 
-.commun__cote {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-4);
-}
-
-/* Commandes communes : colonne principale (projets, lignes, frais) et infos de la commune. */
+.commun__cote,
 .commun__principal {
   display: flex;
   flex-direction: column;
@@ -3738,13 +3733,173 @@ body:not(.avec-suivi) .si-suivi {
   min-width: 0;
 }
 
-.commun__colonnes--commune {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 1.15fr);
+.panneau-lateral:has(.commune-preparation) {
+  width: min(1120px, 100%);
+  overflow-wrap: anywhere;
+}
+
+.commune-preparation .ligne-champ > .champ {
+  min-width: 0;
+}
+
+.commune-preparation .commun__cote {
+  position: sticky;
+  top: 0;
+}
+
+:is(.commune-preparation, .commune-fiche) :is(.panneau, h3) {
+  margin: 0;
+}
+
+:is(.commune-preparation, .commune-fiche, .liste-communes) .actions,
+.commune-fiche .ligne-compacte,
+.commune-preparation .titre-section {
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+
+.commune-preparation .titre-section,
+.commune-fiche .registre__bilan {
+  justify-content: space-between;
+}
+
+.liste-communes .bouton[aria-pressed="true"] {
+  background: var(--couleur-ardoise-clair);
+  box-shadow: inset 0 0 0 1px var(--couleur-ardoise);
+}
+
+.liste-communes .table-defilante {
+  margin-top: var(--espace-2);
+}
+
+.commune-fiche .etapes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-top: var(--espace-3);
+}
+
+.commune-fiche .etapes__etape {
+  padding-bottom: var(--espace-2);
+  border-bottom: 4px solid var(--couleur-neutre-fond);
+}
+
+.commune-fiche .etapes__etape--faite {
+  border-color: var(--couleur-conforme);
+}
+
+.commune-fiche .etapes__etape--courante {
+  border-color: var(--couleur-surveiller);
+}
+
+.commune-besoin,
+.commune-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espace-2);
+  padding-block: var(--espace-3);
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.commune-besoin {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 40%);
+  align-items: center;
+}
+
+.commune-choix {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  cursor: pointer;
+}
+
+.commune-choix input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--couleur-ardoise);
+}
+
+.commune-prix {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
+  gap: var(--espace-2);
+}
+
+.commune-prix .ligne-champ {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.commune-prix .champ {
+  width: 100%;
+}
+
+.commune-prix [aria-invalid="true"] {
+  border-color: var(--couleur-alerte);
+}
+
+.commune-prix .champ:disabled {
+  background: var(--couleur-neutre-fond);
+}
+
+:is(.commune-fiche, .commune-preparation) a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: var(--espace-1) var(--espace-2);
+  border: 1px solid var(--couleur-ardoise);
+  border-radius: var(--rayon);
+  color: var(--couleur-ardoise);
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+:is(.commune-fiche, .commune-preparation) :is(a, .bouton--discret):hover {
+  background: var(--couleur-ardoise-clair);
+}
+
+.commune-fiche .formulaire-ligne > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* La table de documents partagée tient dans la colonne latérale. */
+.commune-fiche .section-documents :is(table, tbody) {
+  display: block;
+}
+
+.commune-fiche .section-documents tr {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.commune-fiche .section-documents td {
+  border: 0;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.commune-fiche .section-documents thead {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.commune-fiche .section-documents .bouton-icone {
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
 }
 
 .infos-commune {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--espace-2) var(--espace-3);
   margin: 0;
 }
@@ -3755,14 +3910,6 @@ body:not(.avec-suivi) .si-suivi {
 
 .infos-commune dd {
   margin: 0;
-}
-
-.ligne-resume td {
-  padding-bottom: var(--espace-3);
-}
-
-.actions-ligne {
-  white-space: nowrap;
 }
 
 .formulaire-ligne--repli {
@@ -3814,21 +3961,65 @@ body:not(.avec-suivi) .si-suivi {
     padding: var(--espace-3) var(--espace-4);
   }
 
-  .commun__colonnes {
+  .commun__colonnes,
+  .commune-besoin {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .commune-preparation .commun__cote {
+    position: static;
+  }
+
+  .commune-fiche .etapes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--espace-1);
+  }
+
+  .commune-fiche .etapes__etape {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .page-commune .champ-fichier::file-selector-button,
+  .page-commune :is(.commune-choix, .commune-fiche a, .commune-preparation a, .bouton-icone,
+    .bandeau-erreur__fermer, .champ-fichier, .panneau-lateral .filtre-case) {
+    min-width: 44px;
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .commune-fiche .panneau--recap-stock :is(.table-defilante, table, tbody) {
+    display: block;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .commune-fiche .panneau--recap-stock thead {
+    display: none;
+  }
+
+  .commune-fiche .panneau--recap-stock tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border-bottom: 1px solid var(--couleur-bordure);
+  }
+
+  .commune-fiche .panneau--recap-stock td {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+    border: 0;
+    text-align: left;
+  }
+
+  .commune-fiche .panneau--recap-stock td:nth-child(3)::before { content: "Équipe · "; }
+  .commune-fiche .panneau--recap-stock td:nth-child(4)::before { content: "Pièces ajoutées · "; }
+  .commune-fiche .panneau--recap-stock td:nth-child(5)::before { content: "Stock · "; }
+  .commune-fiche .panneau--recap-stock td:nth-child(6)::before { content: "Emplacement · "; }
 }
 
 .entete__projet a {
   color: inherit;
-}
-
-.commun__cote .ligne-champ {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.commun__cote .ligne-champ__aide {
-  grid-column: 1;
 }
 
 /* Réglages de l'organisme et du dossier, dépliables ou ouverts sur leur référence. */
@@ -3967,11 +4158,12 @@ body:not(.avec-suivi) .si-suivi {
     color: var(--couleur-texte-doux);
   }
 
-  .liste-communes td:nth-child(3)::before { content: "Projets"; }
+  .liste-communes td:nth-child(3)::before { content: "Équipes"; }
   .liste-communes td:nth-child(4)::before { content: "Statut"; }
   .liste-communes td:nth-child(5)::before { content: "Livraison annoncée"; }
-  .liste-communes td:nth-child(6)::before { content: "Estimé HT"; }
-  .liste-communes td:nth-child(7)::before { content: "Réel HT"; }
+  .liste-communes td:nth-child(6)::before { content: "Reçu / commandé"; }
+  .liste-communes td:nth-child(7)::before { content: "Estimé HT"; }
+  .liste-communes td:nth-child(8)::before { content: "Réel HT"; }
 }
 
 @media (max-width: 600px) {

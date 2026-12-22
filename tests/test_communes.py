@@ -218,6 +218,16 @@ def test_candidats_et_lignes_portent_le_lien_produit(client: TestClient) -> None
     assert [x["lien_produit"] for x in lignes] == [lien]
 
 
+def test_suivi_du_service_achats_suit_le_reglage_du_dossier(client: TestClient) -> None:
+    """Les pages communes n'ont pas de session de projet : l'option vient des communes."""
+    numero = nouvelle(client)
+    for valeur in ("1", "0"):
+        reglage = {"suivi_service_achats": valeur}
+        assert client.patch("/p/ref-epreuve/api/parametres", json=reglage).status_code == 200
+        assert client.get(URL).json()["suivi_actif"] is (valeur == "1")
+        assert client.get(f"{URL}/{numero}").json()["suivi_actif"] is (valeur == "1")
+
+
 def test_ligne_refusee_n_ecrit_dans_aucun_projet(app: FastAPI, client: TestClient) -> None:
     """Un composant inconnu du second projet : rien n'est ajouté au premier."""
     numero = nouvelle(client)

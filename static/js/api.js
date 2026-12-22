@@ -200,6 +200,17 @@ function avecParametres(chemin, parametres = {}) {
   return texte ? `${chemin}?${texte}` : chemin;
 }
 
+// Sur la page du dossier, le bilan et la liste des communes demandent le même registre.
+// Mutualiser la lecture simultanée sans conserver de données après la réponse.
+const registresEnCours = new Map();
+function getRegistreAchats(code) {
+  if (!registresEnCours.has(code)) {
+    registresEnCours.set(code, requete("GET", `/api/dossiers/${code}/commandes`)
+      .finally(() => registresEnCours.delete(code)));
+  }
+  return registresEnCours.get(code);
+}
+
 export const api = {
   getSante: () => requete("GET", "/api/sante"),
   getSession: () => requete("GET", "/api/session"),
@@ -224,7 +235,7 @@ export const api = {
     requete("PATCH", `/api/organismes/${organisme}/membres/${id}`, { profil }),
   retirerMembreOrganisme: (organisme, id) => requete("DELETE", `/api/organismes/${organisme}/membres/${id}`),
   getDossier: (code) => requete("GET", `/api/dossiers/${code}`),
-  getRegistreAchats: (code) => requete("GET", `/api/dossiers/${code}/commandes`),
+  getRegistreAchats,
   // Effet d'une pause sur les projets du dossier, sans rien écrire.
   apercuPause: (code, valeurs) => requete("POST", `/api/dossiers/${code}/planning/pauses/apercu`, valeurs),
   getPeriodesEnDouble: (code) => requete("GET", `/api/dossiers/${code}/planning/periodes-en-double`),
@@ -255,7 +266,8 @@ export const api = {
   getCommuneDuDossier: (dossier, numero) => requete("GET", `/api/dossiers/${dossier}/communes/${numero}`, undefined, { nu: true }),
   patchCommuneDuDossier: (dossier, numero, modifs) => requete("PATCH", `/api/dossiers/${dossier}/communes/${numero}`, modifs, { nu: true }),
   archiveCommune: (dossier, numero) => requete("DELETE", `/api/dossiers/${dossier}/communes/${numero}`),
-  getCandidatsCommune: (dossier, numero) => requete("GET", `/api/dossiers/${dossier}/communes/${numero}/candidats`),
+  getCandidatsCommune: (dossier, numero) =>
+    requete("GET", `/api/dossiers/${dossier}/communes${numero ? "/" + numero : ""}/candidats`),
   addLignesCommune: (dossier, numero, lignes) => requete("POST", `/api/dossiers/${dossier}/communes/${numero}/lignes`, { lignes }),
   patchLigneCommune: (dossier, numero, projet, id, modifs) =>
     requete("PATCH", `/api/dossiers/${dossier}/communes/${numero}/lignes/${projet}/${id}`, modifs),

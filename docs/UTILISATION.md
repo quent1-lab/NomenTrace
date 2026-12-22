@@ -1278,23 +1278,34 @@ gère depuis la page du dossier, panneau « Commandes communes », par les respo
 achats du dossier et les administrateurs de l'organisme aux profils « Gestion complète » et
 « Achats et stock ». Les autres la consultent.
 
-« Nouvelle commande commune » demande le fournisseur, pris dans la liste de l'organisme. Si
+« Nouvelle commande commune » demande le fournisseur, pris dans la liste de l'organisme, et montre
+aussitôt ce que chaque équipe a encore à lui commander. Tout est coché : on décoche, on ajuste les
+lots et les prix, et la part de chaque équipe se recalcule à côté. La commande se crée en une fois
+avec ses lignes ; si une ligne est refusée, rien n'est créé et la saisie reste. Si
 l'organisme laisse les fournisseurs libres et qu'un projet participant ne l'a pas (ou l'a
 archivé), la fiche lui est remise dans sa liste au moment de la copie de la commande. Si
 des listes sont libres dans le dossier, un projet qui n'a pas un type de frais choisi refuse
 la commande, avec un message : il faut l'ajouter à ses listes avant de synchroniser. Sur
-la page de la commande, « Ajouter des composants » propose, projet par projet, les
-composants de ce fournisseur qui restent à commander, avec la quantité qui manque ; on coche
-ceux qu'on prend. Un composant d'un autre fournisseur s'ajoute à la main, en choisissant le
+la page de la commande, « Ajouter des composants » rouvre le même écran. Un composant d'un autre fournisseur s'ajoute à la main, en choisissant le
 projet puis le composant. Un projet rejoint la commande avec sa première ligne. Les lignes
 se modifient, s'annulent ou se suppriment depuis la même page ; les frais (livraison,
 douane…) s'y ajoutent aussi.
+
+La page de la commande montre en tête les cinq étapes (besoins, devis, validation, commande,
+réception) et un seul bouton, la prochaine action : marquer le devis demandé, puis reçu, le
+valider, passer commande, réceptionner. Passer commande annonce d'abord combien de lignes de
+combien d'équipes sont commandées. « Modifier l'en-tête » donne accès à tout le reste (statut choisi
+librement, dates, références, montant réel). Dans la liste, toute la ligne ouvre la commande, et
+des filtres séparent les devis, les livraisons attendues et les commandes terminées.
+
+Les actions du suivi d'un service achats n'apparaissent sur ces pages que si l'option est activée
+dans les paramètres communs du dossier.
 
 Chaque projet présent a dans ses achats sa propre commande, marquée « Commune CC-003 ». Elle
 porte ses seules lignes, sa part des frais et sa part du montant réel, et compte dans son
 engagé comme toute commande. Elle s'y consulte sans se modifier. Les frais se partagent à
 parts égales entre les projets qui ont au moins une ligne non annulée. Le montant réel, saisi
-dans « Modifier » une fois connu, se répartit au prorata de l'estimé de chaque projet, ses
+dans « Modifier l'en-tête » une fois connu, se répartit au prorata de l'estimé de chaque projet, ses
 lignes plus sa part des frais : avec 300 € de lignes pour un projet, 100 € pour l'autre et
 20 € de port, un réel de 410 € donne 302,62 € et 107,38 €. Une ligne sans prix compte pour
 zéro dans l'estimé et la page la signale. Le statut « Livré » se déduit des réceptions et ne

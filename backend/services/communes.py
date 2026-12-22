@@ -184,13 +184,18 @@ def list_communes(
         participants = {
             c["numero"]: communes_sync.lire_participants(ref, c["numero"]) for c in lignes
         }
+        suivi_actif = parametres.suivi_actif(ref)
     finally:
         ref.close()
     noms = noms_des_projets(conn, sorted({p for ps in participants.values() for p in ps}))
     for commune in lignes:
         commune["statut_affiche"] = statut_affiche(commune)
         commune["projets"] = [noms[p] for p in participants[commune["numero"]]]
-    return {"acheteur": peut_acheter(conn, compte, dossier), "communes": lignes}
+    return {
+        "acheteur": peut_acheter(conn, compte, dossier),
+        "suivi_actif": suivi_actif,
+        "communes": lignes,
+    }
 
 
 def get_commune(
@@ -214,6 +219,7 @@ def _lecture(conn: sqlite3.Connection, emp: Emplacements, numero: str, acheteur:
         participants = communes_sync.lire_participants(ref, numero)
         frais = communes_sync.lire_frais(ref, numero)
         reel_lignes = communes_sync.lire_reel_lignes(ref, commune)
+        suivi_actif = parametres.suivi_actif(ref)
         types_frais = db.fetch_all(
             ref,
             "SELECT code, libelle, actif FROM valeur_liste WHERE liste = 'type_frais'"
@@ -248,6 +254,7 @@ def _lecture(conn: sqlite3.Connection, emp: Emplacements, numero: str, acheteur:
             commune["type"], commune["statut"], [ligne for lp in lignes.values() for ligne in lp]
         ),
         "acheteur": acheteur,
+        "suivi_actif": suivi_actif,
         "projets": projets,
         "frais": frais,
         "nb_presents": sum(1 for p in parts.values() if p["present"]),
