@@ -29,6 +29,7 @@ from backend.services import (
     hierarchie,
     projets,
     reference,
+    registre_achats,
     retrait_projet,
 )
 
@@ -115,6 +116,12 @@ def delete_membre(code: str, identifiant: int, compte: Compte, conn: ConnComptes
 @router.get("/dossiers/{code}")
 def read_dossier(code: str, request: Request, compte: Compte, conn: ConnComptes) -> dict:
     return round_output(accueil.get_vue_dossier(conn, request.app.state.registre, compte, code))
+
+
+@router.get("/dossiers/{code}/commandes")
+def read_registre_achats(code: str, request: Request, compte: Compte, conn: ConnComptes) -> dict:
+    registre = request.app.state.registre
+    return round_output(registre_achats.get_registre(conn, registre, compte, code))
 
 
 @router.patch("/dossiers/{code}")

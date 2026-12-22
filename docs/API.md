@@ -155,6 +155,7 @@ la synchronisation (`synchronisation` : projets écrits, projets hors ligne, `pe
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
+| GET | `/api/dossiers/{code}/commandes` | Registre des achats du dossier : commandes propres de chaque projet et communes (une seule ligne, `projets` porte la part de chacun), alertes `en_retard` et `a_receptionner`, `montant_ht` et sa nature (`Reel`, `Estime`, `Devis`), `totaux` ; `hors_ligne` et `fermes` nomment les projets non lus, `complet` est alors faux |
 | GET, POST | `/api/dossiers/{code}/communes` | Communes actives avec projets, statut, estimé et réel, `acheteur` ; nouvelle commune (`fournisseur_nom` de la liste de l'organisme, champs d'une commande) |
 | GET | `/api/dossiers/{code}/communes/fournisseurs` | Fournisseurs validés de l'organisme |
 | GET, PATCH, DELETE | `/api/dossiers/{code}/communes/{numero}` | Commune, lignes par projet, part de chaque projet, frais, projets hors ligne ; modification de l'en-tête (Livré et Livré partiel refusés, 400) ; archivage, copies comprises. La page Achats d'un projet appelle aussi GET et PATCH, sans le préfixe `/p/<code>`, pour le responsable achats (`acheteur`) |

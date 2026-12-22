@@ -133,7 +133,7 @@ def emplacements(conn: sqlite3.Connection, registre: Registre, dossier: dict) ->
     )
 
 
-def _noms(conn: sqlite3.Connection, codes: list[str]) -> dict[str, str]:
+def noms_des_projets(conn: sqlite3.Connection, codes: list[str]) -> dict[str, str]:
     """Nom affiché de chaque projet : son équipe, à défaut son code."""
     noms = {}
     for code in codes:
@@ -173,7 +173,7 @@ def list_communes(
         }
     finally:
         ref.close()
-    noms = _noms(conn, sorted({p for ps in participants.values() for p in ps}))
+    noms = noms_des_projets(conn, sorted({p for ps in participants.values() for p in ps}))
     for commune in lignes:
         commune["statut_affiche"] = commune["statut_deduit"] or commune["statut"]
         commune["projets"] = [noms[p] for p in participants[commune["numero"]]]
@@ -215,7 +215,7 @@ def _lecture(conn: sqlite3.Connection, emp: Emplacements, numero: str, acheteur:
         if p in emp.projets
     }
     parts = communes_sync.repartir(lignes, frais, commune["montant_commande_ht"], reel_lignes)
-    noms = _noms(conn, list(participants))
+    noms = noms_des_projets(conn, list(participants))
     projets = [
         {
             "projet": p,
@@ -281,7 +281,7 @@ def list_candidats(
     """
     dossier = _dossier(conn, compte, code, ecriture=True)
     emp = emplacements(conn, registre, dossier)
-    noms = _noms(conn, list(emp.projets))
+    noms = noms_des_projets(conn, list(emp.projets))
     resultat = []
     for projet, base in sorted(emp.projets.items()):
         lecture = db.connect(base, creer=False)
