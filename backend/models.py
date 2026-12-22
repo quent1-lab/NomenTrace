@@ -737,6 +737,7 @@ class McpReglage(Modele):
 
 class JetonApiCreation(Modele):
     nom: str = Field(min_length=1, max_length=60)
+    duree_jours: int = Field(default=90, ge=1, le=365)
 
 
 class OrganismeModif(Modele):

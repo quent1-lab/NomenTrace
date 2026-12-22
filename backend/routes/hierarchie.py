@@ -5,6 +5,7 @@ l'organisme ou le dossier visé (services/hierarchie.py).
 """
 
 import sqlite3
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -35,6 +36,7 @@ from backend.services import (
     reference,
     registre_achats,
     retrait_projet,
+    sauvegarde_nuit,
 )
 
 router = APIRouter(prefix="/api", tags=["hierarchie"])
@@ -43,7 +45,14 @@ ConnComptes = Annotated[sqlite3.Connection, Depends(get_conn_comptes)]
 
 @router.get("/accueil")
 def read_accueil(request: Request, compte: Compte, conn: ConnComptes) -> dict:
-    return round_output(accueil.get_accueil(conn, request.app.state.registre, compte))
+    etat = request.app.state
+    resultat = round_output(accueil.get_accueil(conn, etat.registre, compte))
+    resultat["alertes"] = (
+        sauvegarde_nuit.alertes(etat.dossier_data, datetime.now()) if compte.admin_serveur else []
+    )
+    if resultat["alertes"]:
+        resultat["destination"] = None  # l'accueil porte un avertissement : ne pas le sauter
+    return resultat
 
 
 # --- Organismes ---------------------------------------------------------------------------------

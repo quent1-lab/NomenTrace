@@ -98,7 +98,7 @@ périmètre.
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
-| GET | `/api/accueil` | Projets visibles, rangés par organisme et dossier, avec accès et résumé ; `destination` quand le compte n'a qu'un projet ; `achats` par dossier dont le compte ouvre la page : totaux du registre des commandes et `complet`, `null` sinon ou si le dossier est hors ligne ; `a_valider` par organisme : nombre de fournisseurs « à valider » de sa liste, pour la gestion de l'organisme et le profil « Achats et stock » (`null` pour les autres) |
+| GET | `/api/accueil` | Projets visibles, rangés par organisme et dossier, avec accès et résumé ; `alertes` : avertissements sur la sauvegarde nocturne, pour l'administrateur du serveur seul (liste vide sinon) ; `destination` quand le compte n'a qu'un projet ; `achats` par dossier dont le compte ouvre la page : totaux du registre des commandes et `complet`, `null` sinon ou si le dossier est hors ligne ; `a_valider` par organisme : nombre de fournisseurs « à valider » de sa liste, pour la gestion de l'organisme et le profil « Achats et stock » (`null` pour les autres) |
 | POST | `/api/organismes` | Nouvel organisme (`code`, `nom`) ; administrateur du serveur |
 | GET, PATCH | `/api/organismes/{code}` | Dossiers, budget cumulé, administrateurs (pour la gestion) ; `enveloppe_ht` et `achats` (comme `/api/accueil`) de chaque dossier ; PATCH : `nom`, `saisie_budget` (`HT` ou `TTC`, unité de saisie des budgets) et `fournisseurs_libres` (booléen : liste de fournisseurs propre à chaque projet ou imposée ; gestion de l'organisme) ; la lecture donne `fournisseurs_libres` et `a_valider` (même règle que l'accueil) ; passer à `false` répond 409 si la liste de l'organisme, recopiée, changerait une ligne existante d'un projet, avec le détail par projet ; une réponse réussie porte aussi `propagation`, le rapport de l'accord des projets |
 | DELETE | `/api/organismes/{code}?confirmation=<code>` | Suppression de l'organisme entier : ses dossiers, leurs projets et sa liste de fournisseurs `org-<code>` ; administrateur du serveur seul (403 sinon), `confirmation` égale au code (400 sinon) ; tout part à la corbeille |
@@ -410,11 +410,11 @@ référence.
 
 | Méthode | Chemin | Rôle |
 |---|---|---|
-| GET | `/api/mcp/reglage` | Réglage d'accès (`acces` : `ferme`, `admin` ou `membres`), `autorise` pour le compte, jetons actifs (les siens, tous pour l'administrateur ; aucun en mode local) |
+| GET | `/api/mcp/reglage` | Réglage d'accès (`acces` : `ferme`, `admin` ou `membres`), `autorise` pour le compte, jetons non révoqués, avec `expire_le` (`null` : sans expiration) et `expire` (les siens, tous pour l'administrateur ; aucun en mode local) |
 | PATCH | `/api/mcp/reglage` | Change l'accès (`acces`) ; administrateur. Fermer l'accès révoque tous les jetons du projet |
-| POST | `/api/mcp/jetons` | Nouveau jeton personnel (`nom`), valable pour ce seul projet ; le jeton en clair n'est rendu que dans cette réponse. 409 en mode local |
+| POST | `/api/mcp/jetons` | Nouveau jeton personnel (`nom`, `duree_jours` de 1 à 365, 90 par défaut), valable pour ce seul projet jusqu'à `expire_le` ; le jeton en clair n'est rendu que dans cette réponse. 409 en mode local |
 | DELETE | `/api/mcp/jetons/{identifiant}` | Révoque un jeton : le sien, ou n'importe lequel pour l'administrateur |
-| POST | `/api/mcp` | Point d'entrée MCP (JSON-RPC : `initialize`, `ping`, `tools/list`, `tools/call`), authentifié par `Authorization: Bearer <jeton>` et non par la session ; 401 si le jeton est absent, inconnu, révoqué ou sans accès au projet. En mode local, pas de jeton mais l'accès doit être ouvert (403 sinon) |
+| POST | `/api/mcp` | Point d'entrée MCP (JSON-RPC : `initialize`, `ping`, `tools/list`, `tools/call`), authentifié par `Authorization: Bearer <jeton>` et non par la session ; 401 si le jeton est absent, inconnu, expiré, révoqué ou sans accès au projet. En mode local, pas de jeton mais l'accès doit être ouvert (403 sinon) |
 
 Chaque outil correspond à une route existante (lecture du pilotage, des composants, des
 ensembles, des commandes, des fournisseurs et du stock ; écriture des composants, des

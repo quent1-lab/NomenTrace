@@ -80,6 +80,14 @@ function sectionAcces(reglage, recharger) {
   );
 }
 
+const DUREES = [["30", "30 jours"], ["90", "90 jours"], ["365", "1 an"]];
+
+function expiration(j) {
+  if (!j.expire_le) return "n'expire pas";
+  const jour = formatDate(j.expire_le.slice(0, 10));
+  return j.expire ? el("span", { class: "texte-alerte" }, `expiré le ${jour}`) : jour;
+}
+
 function tableJetons(reglage, recharger) {
   if (!reglage.jetons.length) return el("p", { class: "texte-doux" }, "Aucun jeton actif.");
   const lignes = reglage.jetons.map((j) => {
@@ -101,11 +109,12 @@ function tableJetons(reglage, recharger) {
       estAdmin() ? el("td", {}, j.proprietaire) : null,
       el("td", { class: "jetons__cree" }, horodatage(j.cree_le)),
       el("td", {}, horodatage(j.dernier_usage)),
+      el("td", {}, expiration(j)),
       el("td", {}, revoquer),
     );
   });
   // « Créé le » se masque au téléphone : le bouton « Révoquer » reste visible sans défiler.
-  const entetes = [["Nom"], estAdmin() ? ["Compte"] : null, ["Créé le", "jetons__cree"], ["Dernier usage"], [""]].filter(Boolean);
+  const entetes = [["Nom"], estAdmin() ? ["Compte"] : null, ["Créé le", "jetons__cree"], ["Dernier usage"], ["Expire le"], [""]].filter(Boolean);
   return el(
     "div",
     { class: "table-cadre" },
@@ -115,24 +124,26 @@ function tableJetons(reglage, recharger) {
 
 function sectionJetons(reglage, recharger) {
   const nom = champTexte("nom", "", { maxlength: "60", placeholder: "Par exemple : portable" });
+  const duree = champChoix("duree_jours", DUREES, "90");
   const formulaire = el(
     "form",
     { class: "formulaire formulaire--reglages", novalidate: true },
     ligneChamp("Nom du jeton", nom, { requis: true, aide: "Pour le reconnaître et le révoquer : l'ordinateur ou l'outil qui s'en sert." }),
+    ligneChamp("Valable", duree, { aide: "Passé ce délai, l'assistant est refusé : créer un nouveau jeton." }),
     el("div", { class: "actions-formulaire" }, el("button", { type: "submit", class: "bouton" }, "Créer un jeton")),
   );
   formulaire.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!nom.value.trim()) return afficherErreur("Donner un nom au jeton.");
     try {
-      const cree = await api.createJetonMcp({ nom: nom.value.trim() });
+      const cree = await api.createJetonMcp({ nom: nom.value.trim(), duree_jours: Number(duree.value) });
       masquerErreur();
       await recharger();
       document.querySelector("[data-jeton-cree]")?.replaceChildren(
         el(
           "div",
           { class: "message message-ok" },
-          el("p", {}, "Jeton créé. Il ne sera plus affiché : le copier maintenant et le garder comme un mot de passe."),
+          el("p", {}, `Jeton créé, valable jusqu'au ${formatDate(cree.expire_le.slice(0, 10))}. Il ne sera plus affiché : le copier maintenant et le garder comme un mot de passe.`),
           copiable(cree.jeton, "Jeton"),
           el("p", {}, "Pour brancher Claude Code sur ce projet, lancer dans un terminal :"),
           copiable(commande(cree.jeton), "Commande Claude Code"),

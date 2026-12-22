@@ -42,7 +42,7 @@ def update_reglage(
 def create_jeton(
     corps: JetonApiCreation, request: Request, compte: Connecte, conn: ConnComptes
 ) -> dict:
-    return jetons_api.create_jeton(conn, compte, get_projet(request), corps.nom)
+    return jetons_api.create_jeton(conn, compte, get_projet(request), corps.nom, corps.duree_jours)
 
 
 @router.delete("/mcp/jetons/{identifiant}", status_code=204)
@@ -92,7 +92,7 @@ async def post_mcp(request: Request) -> Response:
     else:
         utilisateur_id = _compte_du_jeton(request, projet)
         if utilisateur_id is None:
-            return _refus_jeton("Jeton absent, inconnu, révoqué ou sans accès à ce projet.")
+            return _refus_jeton("Jeton absent, inconnu, expiré, révoqué ou sans accès à ce projet.")
     try:
         message = json.loads(await request.body())
     except json.JSONDecodeError, UnicodeDecodeError:

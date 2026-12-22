@@ -124,8 +124,9 @@ contrôlée. En mode local, aucun jeton n'est demandé, mais l'ouverture du proj
 
 ## Points restants
 
-Les jetons d'assistant IA n'expirent pas : ils vivent jusqu'à leur révocation. La connexion
-par OAuth, pour claude.ai ou une application, reste à venir. Et une donnée lue par
+Un jeton d'assistant IA expire un an au plus après sa création, 90 jours par défaut. Ceux créés
+avant cette règle n'ont pas de date : ils vivent jusqu'à leur révocation, et l'onglet Assistant
+IA les signale par « n'expire pas ». La connexion par OAuth, pour claude.ai ou une application, reste à venir. Et une donnée lue par
 l'assistant (une désignation, une note) peut contenir une consigne que le modèle suivrait :
 les droits du compte et la liste blanche limitent les dégâts, sans supprimer ce risque.
 
@@ -145,9 +146,8 @@ une version recompilée avec un module tiers. La connexion n'a donc pas de limit
 au niveau du proxy. Elle reste protégée par l'application : six traitements simultanés au
 plus, verrouillages par compte et par adresse.
 
-Une sauvegarde nocturne qui échoue ne prévient personne, et l'adresse d'envoi vers le
-bucket expire à la date choisie à sa création : à surveiller, comme l'indique le guide de
-déploiement.
+Une sauvegarde nocturne qui échoue, ou une adresse d'envoi qui va expirer, s'affiche sur l'accueil
+de l'administrateur du serveur. Aucun courriel ne part : qui n'ouvre pas l'accueil n'en sait rien.
 
 ## L'hébergement
 

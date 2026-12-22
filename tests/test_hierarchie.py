@@ -645,3 +645,16 @@ def test_resume_porte_le_cout_estime(app: FastAPI) -> None:
         c["code"]: c for o in accueil["organismes"] for d in o["dossiers"] for c in d["projets"]
     }
     assert cartes[PROJET]["resume"]["cout_ht"] == 3184.98
+
+
+def test_dossier_ouvert_malgre_une_base_devenue_illisible(app: FastAPI) -> None:
+    """Base abîmée pendant que le serveur tourne : la page du dossier reste consultable."""
+    client = serveur(app)
+    creer_projet(client)
+    base = app.state.registre.projets["beta"].base
+    for journal in base.parent.glob(f"{base.name}-*"):
+        journal.unlink()
+    base.write_bytes(b"illisible" * 2000)
+    reponse = client.get("/api/dossiers/epreuve")
+    assert reponse.status_code == 200, reponse.text
+    assert reponse.json()["a_jour"]["beta"] is False

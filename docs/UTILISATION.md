@@ -1369,7 +1369,9 @@ protocole MCP, comme Claude Code. L'accès est fermé tant que l'administrateur 
 ouvert, aux administrateurs seuls ou à tous les membres du projet. Fermer l'accès révoque
 d'un coup tous les jetons : le rouvrir plus tard ne les ressuscite pas.
 
-Un compte autorisé crée son jeton en lui donnant un nom, celui de l'ordinateur par exemple.
+Un compte autorisé crée son jeton en lui donnant un nom, celui de l'ordinateur par exemple, et une
+durée : 30 jours, 90 jours ou un an. Passé ce délai, l'assistant est refusé et il faut un nouveau
+jeton. Un jeton créé avant l'arrivée des durées n'expire pas : la liste le dit.
 Le jeton s'affiche une seule fois, avec un bouton pour le copier ; il vaut pour ce projet
 seul, au nom de ce compte. Il se révoque à tout moment, par son propriétaire ou par un
 administrateur, qui voit tous les jetons du projet avec leur dernier usage. Dans Claude

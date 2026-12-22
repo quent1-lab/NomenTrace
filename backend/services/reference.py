@@ -312,11 +312,16 @@ def etat_des_projets(conn: sqlite3.Connection, registre: Registre, dossier: str)
         if emp is None:
             resultat[code] = False
             continue
-        lecture = db.connect(emp.base, creer=False)
+        # Une base devenue illisible ne ferme pas la page du dossier entier.
         try:
-            resultat[code] = propagation.etat(lecture).get("empreinte") == voulue
-        finally:
-            lecture.close()
+            lecture = db.connect(emp.base, creer=False)
+            try:
+                resultat[code] = propagation.etat(lecture).get("empreinte") == voulue
+            finally:
+                lecture.close()
+        except sqlite3.Error as erreur:
+            journal_log.error("Réglages du projet « %s » illisibles : %s", code, erreur)
+            resultat[code] = False
     return resultat
 
 

@@ -293,8 +293,8 @@ Requests) › Créer :
 1. Cible : le bucket.
 2. Type d'accès : autoriser les écritures d'objet seulement (Permit object writes), sans
    lecture ni listage.
-3. Expiration : une date lointaine, un an par exemple. Noter dans son agenda de la
-   renouveler avant.
+3. Expiration : une date lointaine, un an par exemple. La reporter dans
+   `NOMENTRACE_SAUVEGARDE_EXPIRE` (ci-dessous) : l'accueil prévient trente jours avant.
 
 Oracle affiche alors une adresse qui finit par `/o/`, une seule fois : la copier. Elle
 permet d'écrire dans le bucket et rien d'autre.
@@ -306,6 +306,7 @@ echo "age1…" | sudo tee -a /etc/nomentrace/cles_sauvegarde.txt
 sudo tee /etc/nomentrace/sauvegarde.env >/dev/null <<'FIN'
 NOMENTRACE_SAUVEGARDE_URL=https://objectstorage.REGION.oraclecloud.com/p/…/b/nomentrace-sauvegardes/o/
 NOMENTRACE_SAUVEGARDE_CLES=/etc/nomentrace/cles_sauvegarde.txt
+NOMENTRACE_SAUVEGARDE_EXPIRE=AAAA-MM-JJ
 FIN
 sudo systemctl enable --now nomentrace-sauvegarde.timer
 ```
@@ -328,8 +329,11 @@ L'offre gratuite couvre 20 Go dans Object Storage. Avec 31 archives gardées, la
 d'une archive, qui suit surtout celle des documents joints, doit rester sous 600 Mo
 environ. La taille de chaque envoi est dans le journal.
 
-Une sauvegarde qui échoue ne prévient personne : l'outil n'envoie aucun courriel. Jeter un
-œil au bucket de temps en temps, ou à `systemctl status nomentrace-sauvegarde`.
+Chaque passage laisse sa trace dans `data/sauvegarde_nuit/`. L'accueil de Nomentrace affiche
+un avertissement à l'administrateur du serveur quand la dernière sauvegarde a échoué, avec
+l'étape en cause, quand rien n'est parti depuis deux jours, ou quand l'adresse d'envoi expire
+dans le mois. L'outil n'envoie aucun courriel : il faut ouvrir l'accueil pour le voir. Le détail
+d'un échec est dans `journalctl -u nomentrace-sauvegarde`.
 
 ## 8. Restaurer une sauvegarde
 

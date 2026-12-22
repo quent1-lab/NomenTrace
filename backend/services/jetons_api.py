@@ -4,11 +4,13 @@ L'administrateur du projet ouvre l'accès aux administrateurs seuls ou à tous l
 (`projet.mcp_acces`, fermé par défaut). Un membre autorisé crée alors un jeton personnel,
 valable pour ce seul projet : le jeton en clair n'est montré qu'une fois, seule son
 empreinte SHA-256 est gardée. Le jeton n'ouvre que la route MCP ; les droits sont ceux du
-compte, relus à chaque appel, comme l'ouverture du projet.
+compte, relus à chaque appel, comme l'ouverture du projet. Un jeton expire à la date choisie
+à sa création ; ceux d'avant la migration 016 n'ont pas de date et valent jusqu'à révocation.
 """
 
 import logging
 import sqlite3
+from datetime import timedelta
 
 from backend import db
 from backend.erreurs import ErreurMetier, Introuvable
@@ -59,7 +61,9 @@ def _maintenant() -> str:
     return authentification.horodatage(authentification.maintenant())
 
 
-def create_jeton(conn: sqlite3.Connection, utilisateur: Utilisateur, projet: str, nom: str) -> dict:
+def create_jeton(
+    conn: sqlite3.Connection, utilisateur: Utilisateur, projet: str, nom: str, duree_jours: int
+) -> dict:
     """Nouveau jeton du compte pour ce projet ; le jeton en clair n'est rendu qu'ici."""
     if utilisateur.id is None:
         raise ErreurMetier("Mode local : aucun jeton n'est nécessaire sur ce poste.", 409)
@@ -68,29 +72,36 @@ def create_jeton(conn: sqlite3.Connection, utilisateur: Utilisateur, projet: str
     if not nom:
         raise ErreurMetier("Donner un nom au jeton, par exemple celui de l'ordinateur.")
     jeton = PREFIXE_JETON + authentification.nouveau_jeton()
+    fin = authentification.maintenant() + timedelta(days=duree_jours)
+    expire_le = authentification.horodatage(fin)
     with db.transaction(conn):
         curseur = conn.execute(
-            "INSERT INTO jeton_api (utilisateur_id, projet, nom, empreinte) VALUES (?, ?, ?, ?)",
-            (utilisateur.id, projet, nom, authentification.empreinte_jeton(jeton)),
+            "INSERT INTO jeton_api (utilisateur_id, projet, nom, empreinte, expire_le)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (utilisateur.id, projet, nom, authentification.empreinte_jeton(jeton), expire_le),
         )
     journal_log.info("Jeton MCP « %s » créé pour %s sur %s.", nom, utilisateur.nom, projet)
-    return {"id": curseur.lastrowid, "nom": nom, "jeton": jeton}
+    return {"id": curseur.lastrowid, "nom": nom, "jeton": jeton, "expire_le": expire_le}
 
 
 def list_jetons(conn: sqlite3.Connection, utilisateur: Utilisateur, projet: str) -> list[dict]:
-    """Jetons actifs : les siens, ou tous ceux du projet pour l'administrateur."""
+    """Jetons non révoqués, expirés compris : les siens, ou tous pour l'administrateur."""
     requete = (
-        "SELECT j.id, j.nom, j.cree_le, j.dernier_usage, u.nom AS proprietaire,"
+        "SELECT j.id, j.nom, j.cree_le, j.dernier_usage, j.expire_le, u.nom AS proprietaire,"
+        " coalesce(j.expire_le <= ?, 0) AS expire,"
         " j.utilisateur_id = ? AS a_moi"
         " FROM jeton_api j JOIN utilisateur u ON u.id = j.utilisateur_id"
         " WHERE j.projet = ? AND j.revoque_le IS NULL"
     )
-    params: tuple = (utilisateur.id, projet)
+    params: tuple = (_maintenant(), utilisateur.id, projet)
     if not utilisateur.admin:
         requete += " AND j.utilisateur_id = ?"
         params = (*params, utilisateur.id)
     lignes = db.fetch_all(conn, requete + " ORDER BY j.cree_le DESC, j.id DESC", params)
-    return [{**ligne, "a_moi": bool(ligne["a_moi"])} for ligne in lignes]
+    return [
+        {**ligne, "a_moi": bool(ligne["a_moi"]), "expire": bool(ligne["expire"])}
+        for ligne in lignes
+    ]
 
 
 def revoke_jeton(
@@ -114,16 +125,17 @@ def revoke_jeton(
 
 
 def authentifier(conn: sqlite3.Connection, jeton: str, projet: str) -> int | None:
-    """Compte d'un jeton valable sur ce projet, ou None (jeton inconnu, révoqué, d'un autre
-    projet, compte désactivé, accès fermé ou plus autorisé pour ce compte)."""
+    """Compte d'un jeton valable sur ce projet, ou None (jeton inconnu, révoqué, expiré,
+    d'un autre projet, compte désactivé, accès fermé ou plus autorisé pour ce compte)."""
     if not jeton.startswith(PREFIXE_JETON):
         return None
     ligne = db.fetch_one(
         conn,
         "SELECT j.id, j.utilisateur_id FROM jeton_api j JOIN utilisateur u"
         " ON u.id = j.utilisateur_id"
-        " WHERE j.empreinte = ? AND j.projet = ? AND j.revoque_le IS NULL AND u.actif = 1",
-        (authentification.empreinte_jeton(jeton), projet),
+        " WHERE j.empreinte = ? AND j.projet = ? AND j.revoque_le IS NULL AND u.actif = 1"
+        " AND (j.expire_le IS NULL OR j.expire_le > ?)",
+        (authentification.empreinte_jeton(jeton), projet, _maintenant()),
     )
     if ligne is None:
         return None

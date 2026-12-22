@@ -111,6 +111,9 @@ async function afficherAccueil() {
   );
   const vide = !accueil.organismes.length && !horsDossier.length;
   const sections = [
+    accueil.alertes.length
+      ? el("div", { class: "fiche__note", role: "alert" }, accueil.alertes.map((a) => el("p", {}, a)))
+      : null,
     serveur
       ? el("div", { class: "actions actions--droite" }, el("button", { type: "button", class: "bouton", onclick: nouvelOrganisme }, "Nouvel organisme"))
       : null,

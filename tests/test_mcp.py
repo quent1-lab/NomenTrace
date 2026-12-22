@@ -8,6 +8,7 @@ import asyncio
 import base64
 import json
 import sqlite3
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -412,3 +413,50 @@ def test_mode_local_sans_jeton_mais_ouverture_exigee(
         reponse = client.post(f"/p/{projet}/api/mcp", json=corps)
         assert reponse.status_code == 200, reponse.text
         assert reponse.json()["result"]["isError"] is False
+
+
+# --- Durée de vie des jetons ---------------------------------------------------------------------
+
+
+def _expirer(app: FastAPI, quand: str | None) -> None:  # noqa: F811
+    conn = db.connect(app.state.chemin_comptes)
+    try:
+        with db.transaction(conn):
+            conn.execute("UPDATE jeton_api SET expire_le = ?", (quand,))
+    finally:
+        conn.close()
+
+
+def test_jeton_expire_est_refuse(app: FastAPI, admin: TestClient) -> None:  # noqa: F811
+    ouvrir(admin, "admin")
+    client = assistant(app, jeton(admin))
+    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    assert client.post(MCP, json=ping).status_code == 200
+    _expirer(app, "2020-01-01T00:00:00")
+    refus = client.post(MCP, json=ping)
+    assert refus.status_code == 401 and "expiré" in refus.json()["erreur"]
+    (lu,) = admin.get(f"/p/{PROJET}/api/mcp/reglage").json()["jetons"]
+    assert lu["expire"] is True
+
+
+def test_duree_du_jeton_choisie_a_la_creation(admin: TestClient) -> None:  # noqa: F811
+    ouvrir(admin, "admin")
+    url = f"/p/{PROJET}/api/mcp/jetons"
+    for corps, jours in (({"nom": "x"}, 90), ({"nom": "y", "duree_jours": 365}, 365)):
+        cree = admin.post(url, json=corps).json()
+        attendu = datetime.now() + timedelta(days=jours)
+        assert abs(datetime.fromisoformat(cree["expire_le"]) - attendu) < timedelta(minutes=1)
+    assert admin.post(url, json={"nom": "z", "duree_jours": 9999}).status_code == 422
+
+
+def test_jeton_d_avant_la_duree_de_vie_reste_valable(
+    app: FastAPI,  # noqa: F811
+    admin: TestClient,  # noqa: F811
+) -> None:
+    """Un assistant déjà branché n'est pas coupé par la mise à jour."""
+    ouvrir(admin, "admin")
+    client = assistant(app, jeton(admin))
+    _expirer(app, None)
+    assert rpc(client, "ping")["result"] == {}
+    (lu,) = admin.get(f"/p/{PROJET}/api/mcp/reglage").json()["jetons"]
+    assert lu["expire_le"] is None and lu["expire"] is False
