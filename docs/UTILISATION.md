@@ -1294,7 +1294,8 @@ douane…) s'y ajoutent aussi.
 La page de la commande montre en tête les cinq étapes (besoins, devis, validation, commande,
 réception) et un seul bouton, la prochaine action : marquer le devis demandé, puis reçu, le
 valider, passer commande, réceptionner. Passer commande annonce d'abord combien de lignes de
-combien d'équipes sont commandées. « Modifier l'en-tête » donne accès à tout le reste (statut choisi
+combien d'équipes sont commandées. Chaque ligne se règle par « Modifier » : lots, prix, commentaire, et de quoi l'annuler ou la
+supprimer tant que rien n'est reçu. « Modifier l'en-tête » donne accès à tout le reste (statut choisi
 librement, dates, références, montant réel). Dans la liste, toute la ligne ouvre la commande, et
 des filtres séparent les devis, les livraisons attendues et les commandes terminées.
 

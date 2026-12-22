@@ -87,9 +87,10 @@ function nomPole(jalon) {
 function tableJalons(jalons) {
   const lignes = jalons.map((j) => {
     const pole = nomPole(j);
-    return el("tr", { class: j.id === etat.choisi ? "ligne-choisie" : null },
+    // Toute la ligne s'ouvre ; le clic du bouton, utile au clavier, remonte jusqu'à elle.
+    return el("tr", { class: `ligne-cliquable${j.id === etat.choisi ? " ligne-choisie" : ""}`, onclick: () => choisir(j.id) },
       el("td", {},
-        el("button", { type: "button", class: "bouton-lien", onclick: () => choisir(j.id) }, j.nom),
+        el("button", { type: "button", class: "bouton-lien" }, j.nom),
         pole ? el("span", { class: "texte-doux texte-petit" }, ` · ${pole}`) : null,
         j.doublon_dossier ? el("div", { class: "planning-periodes__doublon" }, "Même nom qu'un jalon du dossier. Si c'est le même, archivez le vôtre.") : null,
       ),
@@ -99,7 +100,7 @@ function tableJalons(jalons) {
     );
   });
   return el("div", { class: "defilement-x" },
-    el("table", { class: "table" },
+    el("table", { class: "table table--jalons" },
       el("thead", {}, el("tr", {}, el("th", {}, "Jalon"), el("th", {}, "Date"), el("th", {}, "Origine"), el("th", {}, "Instantané"))),
       el("tbody", {}, lignes),
     ),

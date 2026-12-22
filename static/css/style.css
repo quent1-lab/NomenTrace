@@ -1398,7 +1398,17 @@ td.editable:hover {
 }
 
 .fil a {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--espace-2);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
   text-decoration: none;
+}
+
+.fil a:hover {
+  border-color: var(--couleur-ardoise);
+  background: var(--couleur-ardoise-clair);
 }
 
 .actions {
@@ -2595,17 +2605,30 @@ td.editable:hover {
   margin: 0;
 }
 
+/* Action secondaire dans une ligne ou un texte : petite, mais avec le contour d'un bouton. */
 .bouton-lien {
-  padding: 0;
-  border: 0;
+  padding: 1px var(--espace-2);
+  border: 1px solid currentColor;
+  border-radius: var(--rayon);
   background: transparent;
   color: var(--couleur-ardoise);
   font: inherit;
+  font-size: var(--taille-petit);
   cursor: pointer;
 }
 
 .bouton-lien:hover {
-  text-decoration: underline;
+  background: var(--couleur-ardoise-clair);
+}
+
+:is(.barre-selection, .stock-selection, .montage-annulation) .bouton-lien:hover {
+  background: rgb(255 255 255 / 15%);
+}
+
+.menu-plus__liste .bouton-lien {
+  width: 100%;
+  padding: var(--espace-1) var(--espace-2);
+  text-align: left;
 }
 
 /* --- Arborescence d'ensembles ---------------------------------------------------------------- */
@@ -3805,6 +3828,10 @@ body:not(.avec-suivi) .si-suivi {
   align-items: center;
 }
 
+.commune-ligne > .bouton {
+  justify-self: start;
+}
+
 .commune-choix {
   display: flex;
   align-items: center;
@@ -4376,8 +4403,11 @@ fieldset.verrou {
     min-height: 36px;
   }
 
+  .fil a,
   .bouton-lien {
-    padding: var(--espace-2) var(--espace-1);
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--espace-1) var(--espace-3);
   }
 
   /* Petite icône, grande zone de toucher, sans décaler le texte autour. */
@@ -4567,7 +4597,6 @@ fieldset.verrou {
 
 .montage-annulation .bouton-lien {
   color: #ffffff;
-  text-decoration: underline;
 }
 
 @media (max-width: 800px) {
@@ -4683,7 +4712,6 @@ body.peut-ecrire .table--composants .colonne-fixe {
 
 .barre-selection .bouton-lien {
   color: #ffffff;
-  text-decoration: underline;
 }
 
 .barre-selection__espace {
@@ -6305,6 +6333,7 @@ a.tb-ens:hover .tb-nom, a.tb-poste:hover .tb-nom, a.tb-nom:hover { color: var(--
   margin: 0;
 }
 
+.table--jalons tr.ligne-cliquable:hover td,
 .ligne-choisie td {
   background: var(--couleur-ardoise-clair);
 }
@@ -6933,7 +6962,6 @@ body.mode-instantane {
 .stock-selection .bouton-lien {
   margin-left: auto;
   color: #ffffff;
-  text-decoration: underline;
 }
 
 /* Fenêtre courte : centrée au bureau, feuille en bas d'écran au téléphone. */

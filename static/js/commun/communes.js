@@ -15,7 +15,7 @@ import { reception } from "../reception.js";
 import { TYPES_COMMANDE } from "../valeurs.js";
 import { ouvrirSuivi } from "../pages/achats_suivi.js";
 import { afficherCompte, formulairePanneau } from "./elements.js";
-import { champPrix, confirmerCommande, preparerCommune, STATUTS_CHOISIS } from "./communes_preparation.js";
+import { champPrix, confirmerCommande, nomsManquants, preparerCommune, STATUTS_CHOISIS } from "./communes_preparation.js";
 
 function adresseCommune(dossier, numero) {
   return `/d/${dossier}/#/communes/${numero}`;
@@ -261,6 +261,30 @@ function archiver() {
   });
 }
 
+async function changerStatutLigne(projet, ligne, statut) {
+  await api.patchLigneCommune(etat.code, etat.numero, projet.projet, ligne.id, { statut_ligne: statut });
+  fermerPanneau({ silencieux: true });
+  await recharger();
+}
+
+// Une ligne déjà reçue, même en partie, ne se retire plus.
+function retraitLigne(projet, ligne) {
+  if (ligne.qte_recue > 0) return el("p", { class: "texte-doux" }, "Cette ligne a des pièces reçues : elle ne peut plus être annulée ni supprimée.");
+  const supprimer = () => {
+    if (!confirm(`Supprimer la ligne ${ligne.composant_id} ?`)) return;
+    agir(async () => {
+      await api.deleteLigneCommune(etat.code, etat.numero, projet.projet, ligne.id);
+      fermerPanneau({ silencieux: true });
+      await recharger();
+    });
+  };
+  return el("fieldset", {}, el("legend", {}, "Retirer de la commande"),
+    el("p", { class: "texte-doux" }, "Annulée, la ligne reste visible et peut être rétablie. Supprimée, elle disparaît."),
+    el("div", { class: "actions" },
+      bouton("Annuler la ligne", () => agir(() => changerStatutLigne(projet, ligne, "Annulee"))),
+      el("button", { type: "button", class: "bouton bouton--danger", onclick: supprimer }, "Supprimer la ligne")));
+}
+
 function modifierLigne(projet, ligne) {
   const formulaire = formulairePanneau(
     [
@@ -280,30 +304,16 @@ function modifierLigne(projet, ligne) {
       await recharger();
     },
   );
+  formulaire.append(retraitLigne(projet, ligne));
   suivreModifications(formulaire);
   ouvrirPanneau(`${ligne.composant_id} · ${projet.nom}`, formulaire);
 }
 
-function actionsLigne(projet, ligne) {
+function actionLigne(projet, ligne) {
   if (!modifiable(etat.commune)) return null;
-  const annulee = ligne.statut_ligne === "Annulee";
-  const basculer = () =>
-    agir(async () => {
-      const statut = annulee ? "A commander" : "Annulee";
-      await api.patchLigneCommune(etat.code, etat.numero, projet.projet, ligne.id, { statut_ligne: statut });
-      await recharger();
-    });
-  const supprimer = () => {
-    if (!confirm(`Supprimer la ligne ${ligne.composant_id} ?`)) return;
-    agir(async () => {
-      await api.deleteLigneCommune(etat.code, etat.numero, projet.projet, ligne.id);
-      await recharger();
-    });
-  };
-  return el("div", { class: "actions" },
-    annulee ? null : bouton("Modifier", () => modifierLigne(projet, ligne)),
-    ligne.qte_recue > 0 ? null : bouton(annulee ? "Rétablir" : "Annuler", basculer),
-    ligne.qte_recue > 0 ? null : el("button", { type: "button", class: "bouton bouton--danger", onclick: supprimer }, "Supprimer"));
+  return ligne.statut_ligne === "Annulee"
+    ? bouton("Rétablir", () => agir(() => changerStatutLigne(projet, ligne, "A commander")))
+    : bouton("Modifier", () => modifierLigne(projet, ligne));
 }
 
 function lignesProjet(p) {
@@ -327,7 +337,7 @@ function lignesProjet(p) {
       l.pu_ht_devis == null ? el("span", { class: "texte-surveiller" }, "Sans prix")
         : el("span", {}, `${formatMontant(l.pu_ht_devis)} × ${formatNombre(l.qte_commandee)} = ${formatMontant(l.pu_ht_devis * l.qte_commandee)} HT`),
       l.commentaire ? el("div", { class: "texte-doux" }, l.commentaire) : null,
-      actionsLigne(p, l))));
+      actionLigne(p, l))));
 }
 
 function sectionLignes() {
@@ -529,7 +539,7 @@ function rendre() {
     el("span", { class: "etiquette" }, c.type), badgeStatut({ statut: c.statut_affiche }),
     c.archive ? el("span", { class: "etiquette" }, "Archivée") : null);
   const absence = c.manquants.length ? el("div", { class: "fiche__note", role: "status" },
-    `Projets hors ligne · ${c.manquants.join(", ")}. Les quantités sont incomplètes.`) : null;
+    `Projets hors ligne · ${nomsManquants(c).join(", ")}. Les quantités sont incomplètes.`) : null;
   if (etat.reception) {
     etat.contenu.replaceChildren(el("div", { class: "commune-fiche" }, titre, absence, sectionReception()));
     return;

@@ -10,6 +10,11 @@ import { nomProjet } from "./elements.js";
 
 export const STATUTS_CHOISIS = STATUTS_COMMANDE.filter((s) => !["Livre partiel", "Livre"].includes(s));
 
+// Une commune cite ses projets hors ligne par leur code : l'écran montre leur nom.
+export function nomsManquants(commune) {
+  return commune.manquants.map((code) => commune.projets.find((p) => p.projet === code)?.nom ?? code);
+}
+
 export function confirmerCommande(lignes, incomplet = false) {
   const n = lignes.length;
   const equipes = new Set(lignes.map((l) => l.projet)).size;
@@ -103,7 +108,7 @@ export async function preparerCommune(code, commune, terminer) {
     commune ? [] : api.getFournisseursCommune(code),
     api.getDossier(code),
   ]);
-  const absents = new Set(commune?.manquants ?? []);
+  const absents = new Set(commune ? nomsManquants(commune) : []);
   for (const carte of dossier.projets) if (carte.hors_ligne) absents.add(nomProjet(carte));
   for (const p of candidats) if (p.hors_ligne) absents.add(p.nom);
   const projets = new Map(candidats.filter((p) => !p.hors_ligne).map((p) => [p.projet, p]));
