@@ -729,14 +729,6 @@ td.editable:hover {
   text-align: right;
 }
 
-/* Unité d'une quantité saisie en lots, sous le champ pour ne pas élargir la colonne. */
-.unite-saisie {
-  display: block;
-  color: var(--couleur-texte-doux);
-  font-size: var(--taille-petit);
-  white-space: nowrap;
-}
-
 .editeur-prix {
   display: inline-flex;
   gap: 2px;
@@ -1828,22 +1820,160 @@ td.editable:hover {
   border-left: 4px solid var(--couleur-conforme);
 }
 
-.reception-commun {
+/* Réception : la barre reste dans le flux après la dernière tuile. */
+.reception {
+  min-width: 0;
+  margin-bottom: var(--espace-4);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.reception__pile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+
+.reception__grille,
+.reception__tuile {
+  display: grid;
+  gap: var(--espace-3);
+}
+
+.reception__grille {
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+}
+
+.reception h2,
+.reception h3 {
+  margin: 0;
+}
+
+.reception h3 {
+  margin-bottom: var(--espace-2);
+  font-size: var(--taille-texte);
+}
+
+.reception__entete,
+.reception__tuile,
+.reception__resume,
+.reception__barre {
+  padding: var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface);
+}
+
+.reception__entete,
+.reception__ligne,
+.reception__choix,
+.reception__barre {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espace-2);
 }
 
-.reception-commun .champ {
-  width: auto;
+.reception__ligne,
+.reception__barre {
+  justify-content: space-between;
+}
+
+.reception__entete {
+  align-items: end;
+}
+
+.reception label {
+  display: grid;
+  gap: var(--espace-1);
   min-width: 0;
+}
+
+.reception__entete label {
   flex: 1 1 180px;
 }
 
-.champ-cellule--emplacement {
-  width: 100%;
-  min-width: 120px;
+.reception__entete label:last-of-type {
+  flex-basis: 240px;
+}
+
+.reception__tuile {
+  gap: var(--espace-2);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+.reception__tuile:focus-within {
+  border-color: var(--couleur-ardoise);
+}
+
+.reception :is(.bouton, .champ, a, .etiquette) {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.reception :is(.bouton, .champ, a) {
+  min-height: 44px;
+  scroll-margin-bottom: 110px;
+}
+
+.reception .champ {
+  min-width: 0;
+}
+
+.reception__tuile a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  margin: 0;
+  vertical-align: middle;
+}
+
+.reception__choix .bouton {
+  flex: 1 1 auto;
+}
+
+.reception__choix [aria-pressed="true"] {
+  background: var(--couleur-ardoise);
+  color: var(--couleur-surface);
+}
+
+.reception__quantite {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: var(--espace-1);
+}
+
+.reception__quantite .bouton {
+  padding: 0;
+  font-size: 20px;
+}
+
+.reception__quantite .champ {
+  text-align: center;
+  font-size: 16px;
+}
+
+.reception__resume + .reception__resume {
+  margin-top: var(--espace-2);
+}
+
+.reception__resume > div {
+  flex: 1 1 190px;
+}
+
+.reception__barre {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-shadow: 0 -3px 8px rgb(42 59 82 / 8%);
+}
+
+.reception__barre .reception__ligne {
+  flex: 1 1 300px;
+  justify-content: flex-start;
+  column-gap: var(--espace-4);
 }
 
 .infos-commande {
@@ -1895,11 +2025,6 @@ td.editable:hover {
 
 .ligne-compacte .champ {
   width: auto;
-}
-
-.panneau--reception {
-  border-color: var(--couleur-ardoise);
-  border-left: 4px solid var(--couleur-ardoise);
 }
 
 .champ--date {
@@ -3205,35 +3330,29 @@ body:not(.avec-suivi) .si-suivi {
     border-left: 0;
   }
 
-  /* Réception : la colonne de saisie reste à l'écran ; la désignation suffit à reconnaître
-     la pièce, l'identifiant est masqué. */
-  .panneau--reception th:first-child,
-  .panneau--reception td:first-child:not([colspan]) {
-    display: none;
+  .reception__grille {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Réception : commandé et déjà reçu cèdent la place à l'emplacement ; la quantité proposée
-     est déjà le reste à recevoir. */
-  .panneau--reception th:nth-child(3),
-  .panneau--reception td:nth-child(3),
-  .panneau--reception th:nth-child(4),
-  .panneau--reception td:nth-child(4) {
-    display: none;
+  .reception__barre {
+    padding: var(--espace-2);
   }
 
-  .panneau--reception .tronque {
-    max-width: 110px;
+  .reception__barre .reception__ligne {
+    justify-content: space-between;
+    column-gap: var(--espace-1);
   }
 
-  .panneau--reception th {
-    white-space: normal;
+  .reception__barre .reception__choix,
+  .reception__entete .bouton {
+    width: 100%;
   }
 
-  .champ-cellule--emplacement {
-    min-width: 90px;
+  .reception .bouton {
+    padding-inline: var(--espace-2);
   }
 
-  /* Récapitulatif : comme la réception, la désignation suffit, l'identifiant est masqué. */
+  /* Récapitulatif : la désignation suffit, l'identifiant est masqué. */
   .panneau--recap-stock th:first-child,
   .panneau--recap-stock td:first-child {
     display: none;

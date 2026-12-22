@@ -12,6 +12,7 @@ import { aPermission, codeDossier, nomAuteur, voitDossier } from "../session.js"
 import { afficherAvertissements, afficherErreur, afficherInformation, el, enregistrerFichier, lienExterne, lienProduit, masquerAvertissements, masquerErreur } from "../ui.js";
 import { badgeAReceptionner } from "../badges.js";
 import { tableAjoutStock } from "../recap_stock.js";
+import { reception } from "../reception.js";
 import { STATUTS_COMMANDE, STATUTS_ENGAGES, STATUTS_LIGNE, valeursListe } from "../valeurs.js";
 
 // « Reçue » et « Reçue partiel » se posent par une réception, jamais à la main.
@@ -437,88 +438,22 @@ function formulaireFrais() {
 // --- Réception ---------------------------------------------------------------------------
 
 function modeReception() {
-  const aRecevoir = etat.lignes.filter((l) => l.statut_ligne !== "Annulee");
-  const champs = new Map();
-  const lignes = aRecevoir.map((l) => {
-    const reste = Math.max(0, l.qte_commandee - l.qte_recue);
-    const unite = uniteLots(l.qte_par_lot);
-    const champ = el("input", { class: "champ-cellule champ-cellule--nombre", type: "text", inputmode: "numeric", value: String(reste), "aria-label": unite ? `Reçu pour ${l.composant_id}, en ${unite}` : `Reçu pour ${l.composant_id}` });
-    // Dernier emplacement connu du composant, modifiable : où ranger cette livraison.
-    const lieu = el("input", { class: "champ-cellule champ-cellule--emplacement", type: "text", value: l.emplacement_connu ?? "", placeholder: "Emplacement", "aria-label": `Emplacement de ${l.composant_id}` });
-    champs.set(l.id, { champ, lieu });
-    return el(
-      "tr",
-      {},
-      el("td", { class: "code" }, idComposant(l.composant_id, { lien: l.lien_produit })),
-      el("td", { class: "tronque tronque--large", title: l.designation }, l.designation),
-      el("td", { class: "nombre" }, formatLots(l.qte_commandee, l.qte_par_lot)),
-      el("td", { class: "nombre" }, formatLots(l.qte_recue, l.qte_par_lot)),
-      el("td", { class: "nombre" }, champ, unite ? el("span", { class: "unite-saisie" }, unite) : null),
-      el("td", {}, lieu),
-    );
-  });
-  const date = el("input", { class: "champ champ--date", type: "date", value: aujourdhui() });
-  // Emplacement commun : remplit les lignes laissées vides, et vaut pour elles à la validation.
-  const emplacement = el("input", { class: "champ", type: "text", placeholder: "ex. Armoire A - bac 3", "aria-label": "Même emplacement pour tous" });
-  const remplir = () => {
-    const valeur = emplacement.value.trim();
-    if (!valeur) return;
-    for (const { lieu } of champs.values()) if (!lieu.value.trim()) lieu.value = valeur;
-  };
-  // Par défaut, la personne connectée ; modifiable si quelqu'un d'autre a reçu le colis.
-  const parQui = el("input", { class: "champ", type: "text", value: nomAuteur() });
-  const valider = async () => {
-    const detail = [];
-    for (const [id, { champ, lieu }] of champs) {
-      const n = lireNombre(champ.value);
-      if (n === null) continue;
-      if (Number.isNaN(n) || !Number.isInteger(n) || n < 0) return afficherErreur(`Quantité reçue invalide : « ${champ.value} ».`);
-      // La quantité déjà reçue lue ici : une réception passée entre-temps est refusée.
-      detail.push({ id, qte: n, qte_recue_lue: etat.lignes.find((l) => l.id === id).qte_recue, emplacement: lieu.value.trim() || null });
-    }
-    try {
-      const resultat = await api.receptionner(etat.numero, { date: date.value || null, emplacement: emplacement.value.trim() || null, par_qui: parQui.value.trim() || null, lignes: detail });
+  return reception({
+    groupes: [{ lignes: etat.lignes }],
+    dateInitiale: aujourdhui(),
+    auteur: nomAuteur(),
+    identifiant: (l) => idComposant(l.composant_id, { lien: l.lien_produit }),
+    annuler: () => { etat.reception = false; rendre(); },
+    valider: async (livraison) => {
+      const resultat = await api.receptionner(etat.numero, livraison);
       masquerErreur();
-      // La consigne « valider la réception » est remplie : seuls restent les avertissements.
       masquerAvertissements();
       afficherAvertissements(resultat.avertissements);
       etat.reception = false;
-      etat.recap = { date: date.value || aujourdhui(), entrees: resultat.entrees.filter((e) => e.pieces > 0) };
+      etat.recap = { date: livraison.date || aujourdhui(), entrees: resultat.entrees.filter((e) => e.pieces > 0) };
       await recharger();
-    } catch (erreur) {
-      afficherErreur(erreur);
-    }
-  };
-  return el(
-    "section",
-    { class: "panneau panneau--reception" },
-    el("h2", {}, "Réception de la livraison"),
-    el("p", { class: "texte-doux" }, "Saisir la quantité reçue dans cette livraison, en lots pour un composant vendu par lot ; elle s'ajoute aux réceptions précédentes. La validation met à jour les lignes, le stock (en pièces) et le statut de la commande. L'emplacement de chaque ligne propose le dernier connu du composant."),
-    el("div", { class: "formulaire-ligne" }, el("label", { class: "ligne-compacte" }, "Date ", date), el("label", { class: "ligne-compacte" }, "Reçu par ", parQui)),
-    el(
-      "div",
-      { class: "reception-commun" },
-      el("span", {}, "Même emplacement pour tous"),
-      emplacement,
-      el("button", { type: "button", class: "bouton bouton--discret", onclick: remplir }, "Remplir les lignes vides"),
-    ),
-    el(
-      "div",
-      { class: "table-defilante" },
-      el(
-      "table",
-      { class: "table table--dense" },
-      el("thead", {}, el("tr", {}, ["Composant", "Désignation", "Commandé", "Déjà reçu", "Reçu cette fois", "Emplacement"].map((t, i) => el("th", { class: i >= 2 && i <= 4 ? "nombre" : "" }, t)))),
-      el("tbody", {}, lignes),
-      ),
-    ),
-    el(
-      "div",
-      { class: "actions-formulaire" },
-      el("button", { type: "button", class: "bouton bouton--discret", onclick: () => { etat.reception = false; rendre(); } }, "Annuler"),
-      el("button", { type: "button", class: "bouton", onclick: valider }, "Valider la réception"),
-    ),
-  );
+    },
+  });
 }
 
 // Ce que la dernière réception a ajouté au stock, et où : reste affiché jusqu'à « Fermer ».
@@ -625,8 +560,19 @@ function rendre() {
   const c = etat.commande;
   const receptionnable = c.type === "Commande" && STATUTS_ENGAGES.includes(c.statut) && c.nb_lignes_a_recevoir > 0;
   if (!receptionnable) etat.reception = false;
+  const fil = el("p", { class: "fil" }, el("a", { href: "#/achats" }, "← Achats"));
+  // Pendant une réception, elle seule à l'écran : au téléphone elle s'ouvre sous les yeux, et
+  // aucune autre action ne redessine la page en effaçant ce qui est déjà saisi.
+  if (etat.reception) {
+    etat.conteneur.replaceChildren(
+      fil,
+      el("div", { class: "titre-page" }, el("h1", {}, c.numero), el("span", { class: "texte-doux" }, c.fournisseur_nom)),
+      modeReception(),
+    );
+    return;
+  }
   etat.conteneur.replaceChildren(
-    el("p", { class: "fil" }, el("a", { href: "#/achats" }, "← Achats")),
+    fil,
     el(
       "div",
       { class: "titre-page" },
@@ -634,7 +580,7 @@ function rendre() {
       el(
         "div",
         { class: "actions" },
-        receptionnable && !etat.reception ? el("button", { type: "button", class: "bouton si-achats", onclick: () => { etat.reception = true; rendre(); } }, "Réceptionner") : null,
+        receptionnable ? el("button", { type: "button", class: "bouton si-achats", onclick: () => { etat.reception = true; rendre(); } }, "Réceptionner") : null,
         c.commune ? null : el("button", { type: "button", class: "bouton bouton--discret si-achats", onclick: () => ouvrirFormulaireCommande({ commande: c, fournisseurs: etat.fournisseurs, surEnregistre: recharger, surLivraison: ouvrirReceptionLivree }) }, "Modifier"),
         // Une commande qui a reçu des pièces reste dans la liste : archivée, son reçu sortirait des calculs.
         c.commune || etat.lignes.some((l) => l.qte_recue > 0) ? null : el("button", { type: "button", class: "bouton bouton--danger si-achats", onclick: archiver }, "Archiver"),
@@ -644,21 +590,19 @@ function rendre() {
     bandeauAReceptionner(c, receptionnable),
     recapStock(),
     infos(),
-    etat.lignes.length && !etat.reception && !c.commune ? sectionDemande() : "",
-    etat.reception
-      ? modeReception()
-      : el(
-          "section",
-          { class: "panneau" },
-          el("h2", {}, "Lignes"),
-          ajoutCandidats(),
-          etat.lignes.length || etat.frais.length ? tableLignes() : el("p", { class: "texte-doux" }, "Aucune ligne pour l'instant."),
-          el("p", { class: "texte-doux texte-petit" }, `L'écart entre le PU du devis et le PU estimé est coloré au-delà de ${SEUIL_ECART_PCT} %.`),
-          modifiable() ? el("h3", { class: "sous-titre" }, "Ajouter une ligne") : null,
-          modifiable() ? formulaireAjout() : null,
-          modifiable() ? el("h3", { class: "sous-titre" }, "Ajouter un frais") : null,
-          modifiable() ? formulaireFrais() : null,
-        ),
+    etat.lignes.length && !c.commune ? sectionDemande() : "",
+    el(
+      "section",
+      { class: "panneau" },
+      el("h2", {}, "Lignes"),
+      ajoutCandidats(),
+      etat.lignes.length || etat.frais.length ? tableLignes() : el("p", { class: "texte-doux" }, "Aucune ligne pour l'instant."),
+      el("p", { class: "texte-doux texte-petit" }, `L'écart entre le PU du devis et le PU estimé est coloré au-delà de ${SEUIL_ECART_PCT} %.`),
+      modifiable() ? el("h3", { class: "sous-titre" }, "Ajouter une ligne") : null,
+      modifiable() ? formulaireAjout() : null,
+      modifiable() ? el("h3", { class: "sous-titre" }, "Ajouter un frais") : null,
+      modifiable() ? formulaireFrais() : null,
+    ),
     el(
       "div",
       { class: "panneau" },
@@ -686,7 +630,7 @@ async function archiver() {
 }
 
 // « Livrée » choisi dans le formulaire avec des lignes à recevoir : la réception s'ouvre,
-// pré-remplie des quantités restantes ; elle passera la commande à « Livrée ».
+// chaque quantité restant à préciser ; elle passera la commande à « Livrée ».
 async function ouvrirReceptionLivree() {
   etat.reception = true;
   await recharger();

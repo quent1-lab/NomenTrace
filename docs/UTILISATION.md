@@ -534,8 +534,8 @@ en partie ou livré en fait une commande : son type change avec son statut.
 
 Le statut « livré » ne se pose pas à la main tant qu'une ligne non annulée reste à recevoir :
 le serveur le refuse, car le stock n'entre que par la réception. Choisir « Livrée » dans la
-fiche d'une commande ouvre donc à la place la réception, avec les quantités restantes déjà
-saisies, et c'est sa validation qui passe la commande à « Livrée ».
+fiche d'une commande ouvre donc à la place la réception des lignes restantes, et c'est sa
+validation qui passe la commande à « Livrée ».
 
 Une commande est à réceptionner quand sa livraison est acquise et que des lignes ne sont pas
 reçues : statut livré, ou statut commandé ou livré en partie avec une date de réception
@@ -660,7 +660,17 @@ lues dont l'arrivée est acquise et qui ont encore des lignes à recevoir, avec 
 ### Recevoir
 
 Sur la page d'une commande, « Réceptionner » ouvre la saisie de la livraison : la date,
-la personne qui reçoit, et pour chaque ligne la quantité reçue et l'emplacement de rangement.
+la personne qui reçoit, et une tuile par ligne qui attend encore des pièces, avec ce qui est
+commandé, déjà reçu et ce qui reste. L'écran ne montre plus que la réception tant qu'elle n'est
+pas validée ou annulée.
+
+Rien n'est rempli d'avance : chaque ligne reste « À préciser » jusqu'à ce que « Tout reçu »,
+« Rien reçu », « − », « + » ou une quantité tapée dise ce qui est arrivé. La quantité ne dépasse
+pas le reste à recevoir. La barre du bas compte les lignes renseignées et les pièces à ajouter.
+« Vérifier la réception » récapitule chaque ligne avant d'écrire quoi que ce soit ; « Corriger »
+ramène à la tuile sans perdre la saisie, et « Valider » n'est possible qu'une fois toutes les
+lignes précisées.
+
 L'emplacement de chaque ligne est proposé d'après celui du composant. Un emplacement saisi
 sur une ligne range le composant à cet endroit. Le champ « Même emplacement pour tous » avec
 « Remplir les lignes vides » remplit d'un coup les lignes qui n'en ont pas, mais il ne range
