@@ -158,6 +158,23 @@ def test_taches_paralleles_sans_lien_sans_conflit(client: TestClient) -> None:
     assert _toutes(_planning(client))[autre]["conflit"] is None
 
 
+def test_tache_decalee_deux_fois_garde_sa_duree(client: TestClient) -> None:
+    """L'essai, prévu avant le montage qu'il attend aussi, est décalé une première fois par
+    l'usinage puis une seconde par le montage : il garde ses 3 jours."""
+    lot = _lot(client)
+    usinage = _tache(client, lot, "2027-02-01", "2027-02-10")
+    essai = _tache(client, lot, "2027-02-07", "2027-02-09", precedentes=[usinage])
+    montage = _tache(client, lot, "2027-02-08", "2027-02-12", precedentes=[usinage])
+    url = f"/api/planning/taches/{essai}"
+    assert client.patch(url, json={"precedentes": [usinage, montage]}).status_code == 200
+    apercu = client.get(
+        f"/api/planning/taches/{usinage}/decalage", params={"jour": "2027-02-01"}
+    ).json()
+    dates = {t["id"]: (t["debut"], t["fin"], t["jours"]) for t in apercu}
+    assert dates[montage] == ("2027-02-11", "2027-02-15", 3)
+    assert dates[essai] == ("2027-02-16", "2027-02-18", 9)
+
+
 def test_cycle_refuse(client: TestClient) -> None:
     lot = _lot(client)
     a = _tache(client, lot, "2026-11-01", "2026-11-05")

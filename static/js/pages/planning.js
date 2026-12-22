@@ -640,7 +640,8 @@ function feuilles() {
 
 function rendreTelephone(conteneur) {
   const moi = etat.donnees.moi;
-  const personne = etat.filtres.personne || moi || "";
+  // Sans choix fait ici, ses propres tâches ; « Tout le monde » est un choix, retenu à part.
+  const personne = etat.filtres.personne || (etat.toutLeMonde ? "" : moi) || "";
   const aujourdhui = jr(etat.donnees.date_du_jour);
   const groupes = [["En retard", []], ["Échéance cette semaine", []], ["Échéance ce mois-ci", []], ["Plus tard", []]];
   for (const t of feuilles()) {
@@ -655,7 +656,10 @@ function rendreTelephone(conteneur) {
   const personnes = [["", "Tout le monde"], ...etat.donnees.membres.map((m) => [m.id, m.id === moi ? `${m.nom} (moi)` : m.nom])];
   conteneur.replaceChildren(
     el("div", { class: "titre-page" }, el("h1", {}, moi && personne === moi ? "Mes tâches" : "Tâches")),
-    choix("Personne", personnes, personne, (v) => filtrer({ personne: v })),
+    choix("Personne", personnes, personne, (v) => {
+      etat.toutLeMonde = !v;
+      filtrer({ personne: v });
+    }),
     ...groupes.filter(([, liste]) => liste.length).map(([titre, liste]) =>
       el("section", { class: "planning-mobile__groupe" }, el("h2", { class: titre === "En retard" ? "texte-alerte" : "" }, titre), liste.sort((a, b) => a.fin.localeCompare(b.fin)).map(carteTache)),
     ),

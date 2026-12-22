@@ -187,8 +187,9 @@ def decalage_suivantes(conn: sqlite3.Connection, identifiant: str, jour: date) -
             continue
         borne = max(fins[p] for p in t["precedentes"])
         if debuts[t_id] <= borne:
-            jours = (_jour(borne) - _jour(debuts[t_id])).days + 1
-            debut = (_jour(debuts[t_id]) + timedelta(days=jours)).isoformat()
+            # Toujours compté depuis les dates saisies : une tâche décalée deux fois garde sa durée.
+            jours = (_jour(borne) - _jour(t["debut"])).days + 1
+            debut = (_jour(t["debut"]) + timedelta(days=jours)).isoformat()
             fin = (_jour(t["fin"]) + timedelta(days=jours)).isoformat()
             decalages[t_id] = {
                 "id": t_id,
