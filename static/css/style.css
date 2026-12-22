@@ -6622,3 +6622,281 @@ body.mode-instantane {
     display: block;
   }
 }
+
+/* Registre des commandes du dossier. Seule la liste défile sur grand écran. */
+.registre,
+.registre__resultats,
+.registre-fiche {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+
+.registre .titre-section {
+  margin: 0;
+  flex-wrap: wrap;
+}
+
+.registre__reperes,
+.registre__filtres {
+  display: grid;
+  gap: var(--espace-2);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.registre__repere {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.registre__repere strong {
+  font-size: 19px;
+}
+
+.registre small,
+.registre-fiche small {
+  display: block;
+  font-size: var(--taille-petit);
+}
+
+.registre button {
+  cursor: pointer;
+}
+
+.registre button.registre__repere:hover,
+.registre [aria-pressed="true"] {
+  border-color: var(--couleur-ardoise);
+  background: var(--couleur-ardoise-clair);
+}
+
+.registre [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--couleur-ardoise);
+}
+
+.registre__filtres {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto auto;
+}
+
+.registre__filtres > *,
+.registre-fiche .formulaire-depot > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.registre__bilan,
+.registre__actions,
+.registre__part,
+.registre__etat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-3);
+}
+
+.registre__etat {
+  gap: var(--espace-1);
+}
+
+.registre__part {
+  justify-content: space-between;
+  padding-block: var(--espace-2);
+  border-block-start: 1px solid var(--couleur-bordure);
+}
+
+.registre__part .registre__etat {
+  margin-top: var(--espace-1);
+}
+
+.registre__liste {
+  overflow: auto;
+  border-radius: var(--rayon);
+}
+
+.registre__liste thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--couleur-ardoise-clair);
+}
+
+.registre__liste tbody tr {
+  position: relative;
+  background: var(--couleur-surface);
+}
+
+.registre__liste tbody tr:is(:hover, :focus-within) {
+  background: var(--couleur-ardoise-clair);
+}
+
+.registre__liste td:nth-child(5),
+.registre__liste td:nth-child(6) {
+  white-space: nowrap;
+}
+
+.registre__liste .nombre small {
+  white-space: normal;
+}
+
+.registre__liste .table td {
+  padding-block: var(--espace-2);
+}
+
+.registre__numero {
+  padding: var(--espace-1) var(--espace-2);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: var(--rayon);
+  background: var(--couleur-surface);
+  color: var(--couleur-ardoise);
+  font: 600 var(--taille-texte) monospace;
+}
+
+.registre__numero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.registre__numero:focus-visible::after {
+  outline: 2px solid var(--couleur-ardoise);
+  outline-offset: -2px;
+}
+
+.registre-fiche .section-documents :is(table, tbody) {
+  display: block;
+}
+
+.registre-fiche .section-documents thead {
+  display: none;
+}
+
+.registre-fiche .section-documents tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.registre-fiche .section-documents td {
+  white-space: normal;
+  max-width: 100%;
+  border: 0;
+}
+
+.registre-fiche .section-documents td a,
+.registre-fiche .reception__tuile a {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--espace-2);
+  max-width: 100%;
+  border: 1px solid var(--couleur-ardoise);
+  border-radius: var(--rayon);
+}
+
+@media (min-width: 801px) {
+  .page-commune:has(.registre) {
+    height: 100dvh;
+  }
+
+  .commun:has(.registre) {
+    min-height: 0;
+  }
+
+  .page-commune:has(.registre-fiche) :is(.bandeau-erreur, .bandeau-avertissement) {
+    margin-right: min(620px, 55vw);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 800px) {
+  .registre__reperes,
+  .registre__filtres {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .registre__filtres input {
+    grid-column: 1 / -1;
+  }
+
+  .registre__repere {
+    padding: var(--espace-2);
+  }
+
+  .registre__repere strong {
+    font-size: 16px;
+  }
+
+  .acces-commandes,
+  .page-commune:has(.registre) :is(button, input, select, a) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .page-commune:has(.registre) .entete--commun {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .page-commune:has(.registre) .entete a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .registre__liste,
+  .registre__liste table {
+    display: block;
+    overflow: visible;
+  }
+
+  .registre__liste thead {
+    display: none;
+  }
+
+  .registre__liste tbody {
+    display: grid;
+    gap: var(--espace-3);
+  }
+
+  .registre__liste tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--espace-1) var(--espace-2);
+    padding: var(--espace-3);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: var(--rayon);
+  }
+
+  .registre__liste .table td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .registre__liste td:nth-child(3),
+  .registre__liste td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .registre__liste td[data-titre] {
+    padding-top: var(--espace-2);
+    text-align: left;
+  }
+
+  .registre__liste td[data-titre]::before {
+    content: attr(data-titre);
+    display: block;
+    color: var(--couleur-texte-doux);
+    font-size: var(--taille-petit);
+  }
+}

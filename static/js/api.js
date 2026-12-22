@@ -174,8 +174,14 @@ function lienDemandeDevisCommune(dossier, numero, format, avant) {
   return `/api/dossiers/${dossier}/communes/${numero}/demande-devis.${format}${requete}`;
 }
 
-export function lienFichierDocument(id) {
-  return adresse(`/api/documents/${id}/fichier`);
+export function lienFichierDocument(id, projet = null) {
+  const chemin = `/api/documents/${id}/fichier`;
+  return projet ? `/p/${projet}${chemin}` : adresse(chemin);
+}
+
+// Depuis le dossier, deux équipes peuvent avoir le même numéro de commande.
+function commandeProjet(projet, numero) {
+  return `/p/${projet}/api/commandes/${encodeURIComponent(numero)}`;
 }
 
 // Adresse de l'image du logo ; la date de modification déjoue le cache après un changement.
@@ -218,6 +224,14 @@ export const api = {
     requete("PATCH", `/api/organismes/${organisme}/membres/${id}`, { profil }),
   retirerMembreOrganisme: (organisme, id) => requete("DELETE", `/api/organismes/${organisme}/membres/${id}`),
   getDossier: (code) => requete("GET", `/api/dossiers/${code}`),
+  getRegistreAchats: (code) => requete("GET", `/api/dossiers/${code}/commandes`),
+  patchCommandeProjet: (projet, numero, modifs) => requete("PATCH", commandeProjet(projet, numero), modifs),
+  getLignesProjet: (projet, numero) => requete("GET", `${commandeProjet(projet, numero)}/lignes`),
+  receptionnerProjet: (projet, numero, corps) => requete("POST", `${commandeProjet(projet, numero)}/reception`, corps),
+  getDocumentsCommandeProjet: (projet, numero) => requete("GET", `${commandeProjet(projet, numero)}/documents`),
+  deposerDocumentsCommandeProjet: (projet, numero, donnees, progression) =>
+    requeteFormulaire(`${commandeProjet(projet, numero)}/documents`, donnees, progression),
+  retirerDocumentProjet: (projet, id) => requete("DELETE", `/p/${projet}/api/documents/${id}`),
   patchDossier: (code, modifs) => requete("PATCH", `/api/dossiers/${code}`, modifs),
   createProjet: (dossier, valeurs) => requete("POST", `/api/dossiers/${dossier}/projets`, valeurs),
   addResponsable: (dossier, id) => requete("POST", `/api/dossiers/${dossier}/responsables`, { utilisateur_id: id }),

@@ -2,7 +2,8 @@
 
 Une commande propre à un projet est une ligne ; une commande commune en est une seule aussi,
 avec la part de chaque projet. Les copies d'une commune ne sont jamais listées à part, ni
-comptées deux fois : l'engagé du registre vaut la somme des engagés des projets.
+comptées deux fois : l'engagé du registre vaut la somme des engagés des projets, plus les frais
+d'une commune passée qui n'a encore aucune ligne.
 
 Lecture seule : aucune copie en retard n'est rattrapée ici (l'ouverture de la commune le fait).
 Un responsable achats du dossier voit toutes les communes, et les commandes propres des seuls
@@ -121,7 +122,7 @@ def _lignes_communes(
             if (p, c["numero"]) in copies
         ]
         manquants = [noms.get(p, p) for p in presents if p not in lues]
-        en_tete = {**c, "statut": c["statut_deduit"] or c["statut"]}
+        en_tete = {**c, "statut": communes.statut_affiche(c)}
         engagee = communes_sync.est_engagee(en_tete["type"], en_tete["statut"])
         montant = _montant(engagee, c["montant_commande_ht"], c["estime_ht"])
         lignes.append(_ligne(en_tete, parts, True, manquants, montant))

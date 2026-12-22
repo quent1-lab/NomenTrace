@@ -1266,6 +1266,16 @@ projets de la commande. Les lignes, les frais et les documents se règlent sur l
 commande commune. Les autres membres du projet voient le bandeau sans le bouton et ne peuvent
 que réceptionner leurs lignes.
 
+La page d'un dossier porte un bouton « Commandes » : toutes les commandes de ses projets et ses
+commandes communes, sur un seul écran. En tête, les commandes en retard, à réceptionner et les
+devis en cours filtrent la liste d'un clic, à côté du montant engagé ; on filtre aussi par
+équipe, par statut, sur les communes, ou par numéro et fournisseur. Une commande commune tient
+sur une ligne, à son montant total, avec la part de l'équipe choisie. Un clic n'importe où sur la
+ligne ouvre la commande ; les responsables achats y changent le statut et les dates, valident un
+devis, déposent un document et réceptionnent, sans passer par la page du projet. Un projet hors
+ligne, ou dont les commandes ne vous sont pas ouvertes, est nommé en tête et les totaux sont
+annoncés partiels.
+
 Une commande commune passée se reçoit des deux côtés. Sur sa page, « Réceptionner » montre
 les lignes de tous les projets ; chacune entre dans le stock de son projet. Dans un projet,
 « Réceptionner » sur sa propre commande reçoit ses seules lignes. Sur la commune, chaque

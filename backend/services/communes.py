@@ -156,6 +156,19 @@ def _get(ref: sqlite3.Connection, numero: str, active: bool = True) -> dict:
 # --- Liste et lecture ---------------------------------------------------------------------------
 
 
+def statut_affiche(commune: dict) -> str:
+    """Statut déduit des réceptions, sinon le statut saisi.
+
+    Le statut déduit s'écrit à la synchronisation : resté à celui du devis parce qu'un projet est
+    hors ligne, il ne doit pas cacher que la commande est passée (ou annulée).
+    """
+    deduit, saisi = commune["statut_deduit"], commune["statut"]
+    engagee = communes_sync.est_engagee(commune["type"], saisi)
+    if not deduit or communes_sync.est_engagee(commune["type"], deduit) != engagee:
+        return saisi
+    return deduit
+
+
 def list_communes(
     conn: sqlite3.Connection, registre: Registre, compte: Utilisateur, code: str
 ) -> dict:
@@ -175,7 +188,7 @@ def list_communes(
         ref.close()
     noms = noms_des_projets(conn, sorted({p for ps in participants.values() for p in ps}))
     for commune in lignes:
-        commune["statut_affiche"] = commune["statut_deduit"] or commune["statut"]
+        commune["statut_affiche"] = statut_affiche(commune)
         commune["projets"] = [noms[p] for p in participants[commune["numero"]]]
     return {"acheteur": peut_acheter(conn, compte, dossier), "communes": lignes}
 

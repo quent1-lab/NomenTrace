@@ -9,6 +9,7 @@ import { encartInvitation } from "../invitation.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { afficherErreur, afficherInformation, el, masquerErreur } from "../ui.js";
 import { panneauCommunes } from "./communes.js";
+import { creerRegistre } from "./registre.js";
 import { afficherCompte, codeDepuis, formulairePanneau, libelleAcces, montantSuivi, nomProjet, zoneSuppression } from "./elements.js";
 
 function prefixeDepuis(nom) {
@@ -394,17 +395,38 @@ function sectionProjets(dossier, rafraichir) {
   );
 }
 
+// accueil.js rappelle afficherDossier à chaque changement de hash, sauf sur la fiche
+// complète d'une commune. Les filtres parcourent le registre déjà chargé.
+let registre = null;
+const surCommandes = () => window.location.hash.split("?")[0] === "#/commandes";
+window.addEventListener("hashchange", () => {
+  if (registre && !surCommandes()) {
+    fermerPanneau({ silencieux: true });
+    registre = null;
+  }
+});
+
 export async function afficherDossier(code, { contenu, fil }) {
+  const adresse = window.location.hash;
+  if (surCommandes() && registre) return registre.afficher();
   const rafraichir = () => afficherDossier(code, { contenu, fil });
   const dossier = await api.getDossier(code);
+  if (adresse !== window.location.hash) return;
   afficherCompte(dossier.compte);
   fil.replaceChildren(el("a", { href: `/o/${dossier.organisme.code}/` }, dossier.organisme.nom), ` › ${dossier.nom}`);
+  if (surCommandes()) {
+    fermerPanneau({ silencieux: true });
+    document.title = `Commandes · ${dossier.nom} · Nomentrace`;
+    registre = creerRegistre(dossier, contenu);
+    return registre.charger();
+  }
   document.title = `${dossier.nom} · Nomentrace`;
   contenu.replaceChildren(
     el(
       "div",
       { class: "titre-section" },
       el("h1", {}, dossier.nom),
+      el("a", { class: "bouton acces-commandes", href: "#/commandes" }, "Commandes"),
       dossier.gestion ? el("button", { type: "button", class: "bouton", onclick: () => nouveauProjet(dossier, rafraichir) }, "Nouveau projet") : null,
       dossier.reference
         ? el("a", { class: "bouton bouton--discret", href: `/p/${dossier.reference}/#/parametres` }, "Paramètres communs")

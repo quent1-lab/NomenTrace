@@ -116,6 +116,21 @@ def test_projet_hors_ligne_signale(
     assert commune["montant_ht"] == pytest.approx(420.0)  # estimé total, projet absent compris
 
 
+def test_commune_passee_avec_un_projet_hors_ligne_compte_dans_l_engage(
+    app: FastAPI,  # noqa: F811
+    client: TestClient,  # noqa: F811
+    exemple: str,  # noqa: F811
+) -> None:
+    """Le statut déduit, resté à celui du devis, ne cache pas la commande passée."""
+    del app.state.registre.projets["beta"]
+    client.patch(f"{URL}/{exemple}", json={"statut": "Commande"})
+    registre = _registre(client)
+    (commune,) = [c for c in registre["commandes"] if c["commune"]]
+    assert commune["statut"] == "Commande" and commune["engagee"]
+    assert registre["totaux"]["engage_ht"] == pytest.approx(420.0)
+    assert client.get(URL).json()["communes"][0]["statut_affiche"] == "Commande"
+
+
 def test_acces(app: FastAPI, client: TestClient, passee: str) -> None:  # noqa: F811
     """Profils d'organisme : tout ; responsable achats : communes et ses projets ; membre : rien."""
     for profil in ("lecture", "achats_stock"):
