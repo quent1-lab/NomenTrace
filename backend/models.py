@@ -608,6 +608,17 @@ class ReceptionCommune(Modele):
     lignes: list[ReceptionLigneCommune] = Field(min_length=1)
 
 
+class PeriodeAcceptee(Modele):
+    projet: str = Field(min_length=1)
+    id: str = Field(min_length=1)
+
+
+class RemplacementPeriodes(Modele):
+    """Périodes de projets à archiver, telles qu'acceptées dans l'aperçu."""
+
+    periodes: list[PeriodeAcceptee] = Field(min_length=1)
+
+
 class RetourLigne(Modele):
     """Pièces reçues rendues au fournisseur, ou réception saisie par erreur, en lots."""
 

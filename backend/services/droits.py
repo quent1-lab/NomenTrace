@@ -305,6 +305,8 @@ REGLES: dict[tuple[str, str], Regle] = {
     ("DELETE", "/api/dossiers/{code}/responsables/{identifiant}"): COMMUN,
     # Commandes communes d'un dossier (contrôle fin dans services/communes.py)
     ("GET", "/api/dossiers/{code}/commandes"): COMMUN,
+    ("GET", "/api/dossiers/{code}/planning/periodes-en-double"): COMMUN,
+    ("POST", "/api/dossiers/{code}/planning/periodes-en-double"): COMMUN,
     ("GET", "/api/dossiers/{code}/communes"): COMMUN,
     ("POST", "/api/dossiers/{code}/communes"): COMMUN,
     ("GET", "/api/dossiers/{code}/communes/fournisseurs"): COMMUN,

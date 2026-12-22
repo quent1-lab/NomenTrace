@@ -20,6 +20,7 @@ from backend.models import (
     ProfilModif,
     ProjetCreation,
     ProjetModif,
+    RemplacementPeriodes,
     ResponsableAchats,
 )
 from backend.services import (
@@ -27,6 +28,7 @@ from backend.services import (
     autonomie,
     budgets,
     hierarchie,
+    planning_periodes,
     projets,
     reference,
     registre_achats,
@@ -122,6 +124,21 @@ def read_dossier(code: str, request: Request, compte: Compte, conn: ConnComptes)
 def read_registre_achats(code: str, request: Request, compte: Compte, conn: ConnComptes) -> dict:
     registre = request.app.state.registre
     return round_output(registre_achats.get_registre(conn, registre, compte, code))
+
+
+@router.get("/dossiers/{code}/planning/periodes-en-double")
+def read_periodes_en_double(code: str, request: Request, compte: Compte, conn: ConnComptes) -> dict:
+    """Aperçu : périodes des projets qui font double emploi avec celles du dossier."""
+    return planning_periodes.apercu(conn, request.app.state.registre, compte, code)
+
+
+@router.post("/dossiers/{code}/planning/periodes-en-double")
+def archive_periodes_en_double(
+    code: str, corps: RemplacementPeriodes, request: Request, compte: Compte, conn: ConnComptes
+) -> dict:
+    acceptees = [p.model_dump() for p in corps.periodes]
+    registre = request.app.state.registre
+    return planning_periodes.appliquer(conn, registre, compte, code, acceptees)
 
 
 @router.patch("/dossiers/{code}")
