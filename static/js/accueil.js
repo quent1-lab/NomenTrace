@@ -6,7 +6,7 @@
 import { api } from "./api.js";
 import { afficherCommune } from "./commun/communes.js";
 import { afficherDossier } from "./commun/dossier.js";
-import { afficherCompte, carteProjet, codeDepuis, formulairePanneau } from "./commun/elements.js";
+import { afficherCompte, carteProjet, codeDepuis, formulairePanneau, nomProjet, signauxAchats, titreDossier } from "./commun/elements.js";
 import { afficherOrganisme } from "./commun/organisme.js";
 import { champChoix, champTexte } from "./formulaire.js";
 import { fermerPanneau, ouvrirPanneau } from "./panneau.js";
@@ -57,34 +57,43 @@ function ranger(carte, dossiers) {
 }
 
 function sectionOrganisme(org) {
-  return el(
-    "section",
-    { class: "commun__organisme" },
-    el(
-      "div",
-      { class: "titre-section" },
+  // L'accueil ne porte pas les enveloppes. Une seule lecture pour l'organisme,
+  // sauf pour un responsable qui n'a accès qu'à ses dossiers.
+  let organisme;
+  function enveloppe(dos) {
+    if (!dos.achats) return null;
+    if ("enveloppe_ht" in dos) return dos.enveloppe_ht;
+    if (!org.page) return api.getDossier(dos.code).then((d) => d.budget_ht);
+    organisme ??= api.getOrganisme(org.code);
+    return organisme.then((o) => o.dossiers.find((d) => d.code === dos.code)?.enveloppe_ht);
+  }
+
+  function carteDossier(dos) {
+    function projet(carte) {
+      const commandes = dos.page && dos.achats && carte.acces && !carte.hors_ligne
+        ? el("a", {
+            class: "bouton bouton--petit bouton--discret",
+            href: `/d/${dos.code}/#/commandes?equipe=${encodeURIComponent(carte.code)}`,
+            "aria-label": `Commandes de ${nomProjet(carte)}`,
+          }, "Commandes du projet")
+        : null;
+      return carteProjet(carte, commandes);
+    }
+    const projets = dos.projets.length
+      ? el("div", { class: "grille-cartes" }, dos.projets.map(projet))
+      : el("p", { class: "texte-doux" }, "Aucun projet dans ce dossier.");
+    if (!dos.page) return el("div", { class: "commun__dossier" }, el("h2", {}, dos.nom), projets);
+    return el("section", { class: "panneau commun__dossier" },
+      titreDossier(dos, dos.projets.length), signauxAchats(dos.code, dos.achats, enveloppe(dos)), projets);
+  }
+
+  return el("section", { class: "commun__organisme" },
+    el("div", { class: "titre-section" },
       el("h1", {}, org.nom),
       org.page ? el("a", { class: "bouton bouton--discret", href: `/o/${org.code}/` }, "Page de l'organisme") : null,
-      org.a_valider ? el("a", { class: "etiquette etiquette--attention", href: `/o/${org.code}/` }, `${org.a_valider} fournisseur(s) à valider`) : null,
-    ),
-    org.dossiers.length
-      ? org.dossiers.map((dos) =>
-          el(
-            "div",
-            { class: "commun__dossier" },
-            el(
-              "div",
-              { class: "titre-section" },
-              el("h2", {}, dos.nom),
-              dos.page ? el("a", { class: "bouton bouton--discret", href: `/d/${dos.code}/` }, "Page du dossier") : null,
-            ),
-            dos.projets.length
-              ? el("div", { class: "grille-cartes" }, dos.projets.map((c) => carteProjet(c)))
-              : el("p", { class: "texte-doux" }, "Aucun projet dans ce dossier."),
-          ),
-        )
-      : el("p", { class: "texte-doux" }, "Aucun dossier."),
-  );
+      org.page && org.a_valider ? el("a", { class: "bouton bouton--discret", href: `/o/${org.code}/` },
+        `${org.a_valider} fournisseur${org.a_valider > 1 ? "s" : ""} à valider`) : null),
+    org.dossiers.length ? org.dossiers.map(carteDossier) : el("p", { class: "texte-doux" }, "Aucun dossier."));
 }
 
 async function afficherAccueil() {

@@ -1,6 +1,4 @@
-// Page d'un dossier (/d/<code>/) : ses projets en tableau, ses commandes communes, ses
-// responsables achats, et pour
-// l'administrateur de l'organisme la création d'un projet et le nom du dossier.
+// Page du dossier et registre des commandes (#/commandes).
 
 import { api } from "../api.js";
 import { formatMontant, formatPourcent, lireNombre } from "../format.js";
@@ -10,7 +8,10 @@ import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { afficherErreur, afficherInformation, el, masquerErreur } from "../ui.js";
 import { panneauCommunes } from "./communes.js";
 import { creerRegistre } from "./registre.js";
-import { afficherCompte, codeDepuis, formulairePanneau, libelleAcces, montantSuivi, nomProjet, zoneSuppression } from "./elements.js";
+import {
+  afficherCompte, carteProjet, codeDepuis, formulairePanneau, ligneParametres,
+  nomProjet, panneauRepliable, reglage, signauxAchats, zoneSuppression,
+} from "./elements.js";
 
 function prefixeDepuis(nom) {
   return codeDepuis(nom).replace(/-/g, "").toUpperCase().slice(0, 10);
@@ -142,49 +143,22 @@ function modifierProjet(dossier, carte, rafraichir) {
   equipe.focus();
 }
 
-// Budget réglé par le projet lui-même (le dossier n'en a pas fixé).
-function origineBudget(resume) {
-  return resume.budget_ht != null && !resume.budget_impose ? el("span", { class: "texte-doux texte-petit" }, " (projet)") : null;
-}
-
-function montantEngage(resume) {
-  const { estime, montant } = montantSuivi(resume);
-  if (!estime) return formatMontant(montant);
-  return el("span", { class: "texte-doux", title: "Rien n'est engagé : coût estimé des composants" }, `${formatMontant(montant)} estimé`);
-}
-
-function etatReglages(dossier, carte) {
-  if (!dossier.gestion) return null;
-  const aJour = dossier.a_jour[carte.code];
-  return el("span", { class: aJour ? "etiquette" : "etiquette etiquette--attention" }, aJour ? "à jour" : "en retard");
-}
-
-function ligneProjet(dossier, carte, rafraichir) {
-  const r = carte.resume ?? {};
-  const ouvrir = carte.acces && !carte.hors_ligne ? el("a", { class: "bouton bouton--petit bouton--discret", href: `/p/${carte.code}/` }, "Ouvrir") : el("span", { class: "texte-doux" }, carte.hors_ligne ? "hors ligne" : "résumé seul");
-  return el(
-    "tr",
-    {},
-    el(
-      "td",
-      {},
-      dossier.gestion && !carte.hors_ligne
-        ? el("button", { type: "button", class: "bouton-lien", title: "Nom d'équipe, retrait du projet", onclick: () => modifierProjet(dossier, carte, rafraichir) }, el("strong", {}, nomProjet(carte)))
-        : el("strong", {}, nomProjet(carte)),
-    ),
-    el("td", {}, libelleAcces(carte.acces)),
-    el("td", { class: "nombre" }, r.avancement_appro_pct == null ? "—" : formatPourcent(r.avancement_appro_pct, 0)),
-    el(
-      "td",
-      { class: "nombre" },
-      dossier.gestion && !carte.hors_ligne
-        ? el("button", { type: "button", class: "bouton-lien", title: "Fixer le budget", onclick: () => fixerBudget(dossier, carte, rafraichir) }, formatMontant(r[unite(dossier).cle]) || "à fixer", origineBudget(r))
-        : [formatMontant(r[unite(dossier).cle]), origineBudget(r)],
-    ),
-    el("td", { class: "nombre" }, montantEngage(carte.resume)),
-    dossier.gestion ? el("td", {}, etatReglages(dossier, carte)) : null,
-    el("td", { class: "nombre" }, ouvrir),
-  );
+function projetDuDossier(dossier, carte, rafraichir) {
+  const gestion = dossier.gestion && !carte.hors_ligne;
+  const aJour = dossier.a_jour?.[carte.code];
+  const etat = dossier.gestion && aJour != null
+    ? el("span", { class: aJour ? "etiquette" : "etiquette etiquette--attention" },
+        aJour ? "Réglages communs à jour" : "Réglages communs en retard")
+    : null;
+  const bouton = (titre, action) => el("button", {
+    type: "button", class: "bouton bouton--petit bouton--discret",
+    "aria-label": `${titre} · ${nomProjet(carte)}`, onclick: () => action(dossier, carte, rafraichir),
+  }, titre);
+  const actions = gestion ? [
+    bouton("Renommer ou retirer", modifierProjet),
+    bouton(carte.resume?.budget_impose ? "Modifier le budget" : "Fixer le budget", fixerBudget),
+  ] : null;
+  return carteProjet(carte, actions, { ttc: dossier.saisie_budget === "TTC", etat });
 }
 
 async function agir(action, rafraichir) {
@@ -211,10 +185,9 @@ function panneauResponsables(dossier, rafraichir) {
   const pris = new Set(dossier.responsables.map((r) => r.id));
   const candidats = dossier.candidats.filter((c) => !pris.has(c.id));
   const choix = champChoix("candidat", candidats.map((c) => [String(c.id), c.nom]), null, { vide: "Choisir un membre" });
-  return el(
-    "section",
-    { class: "panneau" },
-    el("h2", {}, "Responsables achats"),
+  choix.setAttribute("aria-label", "Nouveau responsable achats");
+  return panneauRepliable("responsables", "Responsables achats",
+    lignes.length ? dossier.responsables.map((r) => r.nom).join(", ") : "Aucun responsable achats",
     lignes.length ? el("ul", { class: "liste-simple" }, lignes) : el("p", { class: "texte-doux" }, "Aucun responsable achats."),
     dossier.gestion && candidats.length
       ? el(
@@ -230,76 +203,60 @@ function panneauResponsables(dossier, rafraichir) {
 const AIDE_PARTAGE =
   "À la création d'un composant, chaque équipe se voit proposer les références qui ressemblent chez les autres équipes du dossier, avec leurs fiches techniques. Aucune liste n'est montrée en entier ; quantités, commandes et identifiants restent propres à chaque équipe.";
 
-// Membres des projets : l'état de la mise en commun, réglée par l'organisme.
-function etatPartage(dossier) {
-  return el(
-    "section",
-    { class: "panneau" },
-    el("h2", {}, "Composants"),
-    el(
-      "p",
-      { class: "etat-partage" },
-      dossier.partage_composants
-        ? el("span", { class: "puce-fiche puce-fiche--conforme" }, "Composants mis en commun")
-        : el("span", { class: "puce-fiche puce-fiche--neutre" }, "Composants non partagés"),
-      el("span", { class: "texte-doux texte-petit" }, "Réglé par l'organisme"),
-    ),
-  );
-}
-
-// Réglages occasionnels du dossier : repliés par défaut pour que la page tienne à l'écran, avec
-// une ligne qui résume l'état. Un panneau ouvert le reste après un enregistrement.
-const panneauxOuverts = new Set();
-
-function panneauRepliable(cle, titre, resume, ...contenu) {
-  const details = el(
-    "details",
-    { class: "panneau panneau-repliable", open: panneauxOuverts.has(cle) },
-    el("summary", {}, el("h2", {}, titre), el("span", { class: "texte-doux texte-petit" }, resume)),
-    ...contenu,
-  );
-  details.addEventListener("toggle", () => (details.open ? panneauxOuverts.add(cle) : panneauxOuverts.delete(cle)));
-  return details;
-}
-
-function panneauDossier(dossier, rafraichir) {
-  if (!dossier.gestion) return etatPartage(dossier);
-  const nom = champTexte("nom", dossier.nom, { maxlength: "80" });
-  const nomProjetImpose = champTexte("nom_projet", dossier.nom_projet ?? "", { maxlength: "80" });
-  const partage = el("input", { type: "checkbox", name: "partage_composants", checked: Boolean(dossier.partage_composants) });
+function reglagesDossier(dossier, rafraichir) {
   const { cle, suffixe } = unite(dossier);
-  const enveloppe = champNombre(cle, dossier[cle] ?? null, 2);
-  const formulaire = formulairePanneau(
-    [
-      ["Nom du dossier", nom, { requis: true }],
-      [`Enveloppe budgétaire ${suffixe}`, enveloppe, { aide: `Budget global du dossier, à répartir entre ses projets. Vide : pas d'enveloppe.${equivalentHt(dossier, dossier.budget_ht)}` }],
-      ["Nom du projet", nomProjetImpose, { aide: "Imposé à tous les projets du dossier. Laisser vide pour que chaque projet choisisse le sien." }],
-      ["Mettre en commun les composants", partage, { aide: AIDE_PARTAGE }],
-    ],
-    "Enregistrer",
-    async (champs) => {
-      const budget = lireNombre(champs[cle].value);
-      if (Number.isNaN(budget)) throw new Error("Enveloppe budgétaire illisible.");
-      await api.patchDossier(dossier.code, {
-        [cle]: budget,
-        nom: champs.nom.value.trim(),
-        nom_projet: champs.nom_projet.value.trim() || null,
-        partage_composants: champs.partage_composants.checked,
-      });
+  const { reference, gestion } = dossier;
+  const etats = Object.values(dossier.a_jour ?? {});
+  const synchronisation = etats.length
+    ? `Projets à jour · ${etats.filter(Boolean).length} sur ${etats.length}`
+    : dossier.projets.length ? "État des projets indisponible" : "Aucun projet";
+  function famille(id, titre, resume, champs, valeurs) {
+    if (!gestion) return null;
+    return panneauRepliable(id, titre, resume, reglage(champs, async (saisie) => {
+      await api.patchDossier(dossier.code, valeurs(saisie));
       await rafraichir();
-    },
-  );
-  formulaire.querySelector(".bouton--discret").remove();
-  suivreModifications(formulaire);
-  const suppression = dossier.compte?.admin_serveur
-    ? zoneSuppression("Supprimer le dossier", dossier.code, `Supprimer le dossier « ${dossier.nom} », ses ${dossier.projets.length} projet(s) et ses paramètres communs ?`, async (confirmation) => {
-        await api.supprimerDossier(dossier.code, confirmation);
-        window.location.assign(`/o/${dossier.organisme.code}/`);
-      })
+    }));
+  }
+  const noms = famille("noms", "Noms du dossier et des projets",
+    `${dossier.nom} · ${dossier.nom_projet || "Nom libre dans chaque projet"}`, [
+      ["Nom du dossier", champTexte("nom", dossier.nom, { maxlength: "80" }), { requis: true }],
+      ["Nom du projet", champTexte("nom_projet", dossier.nom_projet ?? "", { maxlength: "80" }),
+        { aide: "Imposé à tous les projets du dossier. Laisser vide pour que chaque projet choisisse le sien." }],
+    ], (champs) => ({ nom: champs.nom.value.trim(), nom_projet: champs.nom_projet.value.trim() || null }));
+  const budget = famille("budget", "Enveloppe du dossier",
+    dossier[cle] == null ? "Non fixée" : `${formatMontant(dossier[cle])} ${suffixe}`,
+    [[`Enveloppe budgétaire ${suffixe}`, champNombre(cle, dossier[cle] ?? null, 2), {
+      aide: `Budget global à répartir entre les projets. Laisser vide pour retirer l'enveloppe.${equivalentHt(dossier, dossier.budget_ht)}`,
+    }]], (champs) => {
+      const montant = lireNombre(champs[cle].value);
+      if (Number.isNaN(montant)) throw new Error("Enveloppe budgétaire illisible.");
+      return { [cle]: montant };
+    });
+  const partage = dossier.partage_composants ? "Composants mis en commun" : "Composants non partagés";
+  const composants = gestion
+    ? famille("partage", "Partage des composants", partage, [["Mettre en commun les composants",
+        el("input", { type: "checkbox", name: "partage_composants", checked: Boolean(dossier.partage_composants) }),
+        { aide: AIDE_PARTAGE }]], (champs) => ({ partage_composants: champs.partage_composants.checked }))
+    : panneauRepliable("partage", "Partage des composants", partage,
+        el("p", { class: "etat-partage" }, "Réglé par l'organisme pour ce dossier. ", AIDE_PARTAGE));
+  const suppression = gestion && dossier.compte.admin_serveur
+    ? panneauRepliable("retrait", "Supprimer le dossier", `${dossier.nom} · ${dossier.projets.length} projet(s)`,
+        zoneSuppression("Supprimer le dossier", dossier.code,
+          `Supprimer le dossier « ${dossier.nom} », ses ${dossier.projets.length} projet(s) et ses paramètres communs ?`,
+          async (confirmation) => {
+            await api.supprimerDossier(dossier.code, confirmation);
+            window.location.assign(`/o/${dossier.organisme.code}/`);
+          }))
     : null;
-  const enveloppeFixee = dossier[cle] != null ? `Enveloppe ${formatMontant(dossier[cle])} ${suffixe}` : "Pas d'enveloppe";
-  const resume = `${enveloppeFixee} · composants ${dossier.partage_composants ? "mis en commun" : "non partagés"}`;
-  return panneauRepliable("dossier", "Dossier", resume, formulaire, suppression);
+  return el("section", {},
+    el("h2", {}, gestion ? "Réglages du dossier" : "Organisation du dossier"),
+    el("div", { class: "familles-reglages" },
+      budget, panneauAutonomie(dossier, rafraichir), composants, panneauResponsables(dossier, rafraichir),
+      reference ? ligneParametres("Paramètres communs", synchronisation,
+        `/p/${reference}/#/parametres`) : null,
+      reference ? ligneParametres("Planning du dossier", `Périodes, jalons et pauses de ${dossier.nom}`,
+        `/p/${reference}/#/parametres?onglet=planning`) : null,
+      noms, suppression));
 }
 
 // Autonomie des projets (ACH-11) : chaque famille de réglages imposée par le dossier ou
@@ -316,19 +273,18 @@ const AIDE_AUTONOMIE =
 
 function panneauAutonomie(dossier, rafraichir) {
   const libres = dossier.libres ?? {};
+  const familles = FAMILLES.filter(([famille]) => libres[famille]).map(([, libelle]) => libelle.toLowerCase());
+  const resume = familles.length ? `Libre dans chaque projet · ${familles.join(", ")}` : "Tout est imposé par le dossier";
   if (!dossier.gestion) {
-    return el(
-      "section",
-      { class: "panneau" },
-      el("h2", {}, "Autonomie des projets"),
-      el("ul", { class: "liste-simple" }, FAMILLES.map(([famille, libelle]) => el("li", { class: "ligne-compacte" }, el("span", {}, libelle), el("span", { class: "texte-doux" }, libres[famille] ? "Libre" : "Imposé")))),
-      el("p", { class: "texte-doux texte-petit" }, "Réglé par l'organisme."),
-    );
+    return panneauRepliable("autonomie", "Autonomie des projets", resume,
+      el("ul", { class: "liste-simple" }, FAMILLES.map(([famille, libelle]) =>
+        el("li", { class: "ligne-compacte" }, el("span", {}, libelle),
+          el("span", { class: "texte-doux" }, libres[famille] ? "Libre dans le projet" : "Imposé par le dossier")))),
+      el("p", { class: "texte-doux texte-petit" }, "Réglé par l'organisme."));
   }
   const options = [["impose", "Imposé par le dossier"], ["libre", "Libre dans chaque projet"]];
-  const formulaire = formulairePanneau(
+  const formulaire = reglage(
     FAMILLES.map(([famille, libelle, aide]) => [libelle, champChoix(famille, options, libres[famille] ? "libre" : "impose"), aide ? { aide } : {}]),
-    "Enregistrer",
     async (champs) => {
       const voulu = {};
       for (const [famille] of FAMILLES) {
@@ -340,10 +296,6 @@ function panneauAutonomie(dossier, rafraichir) {
       await rafraichir();
     },
   );
-  formulaire.querySelector(".bouton--discret").remove();
-  suivreModifications(formulaire);
-  const familles = FAMILLES.filter(([famille]) => libres[famille]).map(([, libelle]) => libelle.toLowerCase());
-  const resume = familles.length ? `Libre dans chaque projet : ${familles.join(", ")}` : "Tout est imposé par le dossier";
   return panneauRepliable("autonomie", "Autonomie des projets", resume, el("p", { class: "texte-doux texte-petit" }, AIDE_AUTONOMIE), formulaire);
 }
 
@@ -353,46 +305,37 @@ function panneauBudget(dossier) {
   const suffixe = ttc ? "TTC" : "HT";
   const m = (base) => dossier[`${base}_${ttc ? "ttc" : "ht"}`];
   const reste = m("budget_reste");
-  const ligne = (libelle, valeur, classe = "") => el("div", { class: "ligne-budget" }, el("span", {}, libelle), el("strong", { class: classe }, valeur));
-  return el(
-    "section",
-    { class: "panneau" },
-    el("h2", {}, "Budget"),
-    ligne(`Enveloppe ${suffixe}`, formatMontant(m("budget")) || "non fixée"),
-    ligne("Réparti entre les projets", formatMontant(m("budget_reparti")) || formatMontant(0)),
-    reste == null ? null : ligne(reste < 0 ? "Dépassement" : "Reste à répartir", formatMontant(Math.abs(reste)), reste < 0 ? "texte-alerte" : ""),
-    ttc ? el("p", { class: "texte-doux texte-petit" }, `Montants TTC au taux de ${formatPourcent(dossier.taux_tva * 100, 1)} ; calculés en HT.`) : null,
-  );
+  const depasse = reste != null && reste <= -0.005;
+  const ligne = (libelle, montant, absence = "—", classe = "") => el("div", { class: "ligne-budget" },
+    el("span", {}, libelle), el("strong", { class: montant ? classe : "texte-doux" }, formatMontant(montant) || absence));
+  return el("section", { class: "panneau" },
+    el("h2", {}, `Budget du dossier ${suffixe}`),
+    ligne("Enveloppe", m("budget"), "Non fixée"),
+    ligne("Budgets connus des projets", m("budget_reparti")),
+    reste == null ? null : ligne(depasse ? "Dépassement" : "Reste à répartir",
+      Math.abs(reste), "—", depasse ? "texte-alerte" : ""),
+    ttc ? el("p", { class: "texte-doux texte-petit" }, `Montants TTC au taux de ${formatPourcent(dossier.taux_tva * 100, 1)}. Calcul en HT.`) : null);
 }
 
 function sectionProjets(dossier, rafraichir) {
-  return el(
-    "section",
-    { class: "panneau" },
+  return el("section", {},
+    el("div", { class: "titre-section" }, el("h2", {}, "Projets"),
+      dossier.gestion ? el("button", { type: "button", class: "bouton bouton--discret", onclick: () => nouveauProjet(dossier, rafraichir) }, "Nouveau projet") : null),
     dossier.projets.length
-      ? el(
-          "div",
-          { class: "table-defilante" },
-          el(
-            "table",
-            { class: "table" },
-            el(
-              "thead",
-              {},
-              el(
-                "tr",
-                {},
-                ["Projet", "Votre accès"].map((t) => el("th", {}, t)),
-                ["Appro.", `Budget ${unite(dossier).suffixe}`, "Engagé HT"].map((t) => el("th", { class: "nombre" }, t)),
-                dossier.gestion ? el("th", {}, "Réglages communs") : null,
-                el("th", {}),
-              ),
-            ),
-            el("tbody", {}, dossier.projets.map((carte) => ligneProjet(dossier, carte, rafraichir))),
-          ),
-        )
-      : el("p", { class: "texte-doux" }, "Aucun projet dans ce dossier."),
-  );
+      ? el("div", { class: "grille-cartes" }, dossier.projets.map((carte) => projetDuDossier(dossier, carte, rafraichir)))
+      : el("p", { class: "texte-doux" }, "Aucun projet dans ce dossier."));
+}
+
+// Le détail du dossier ne contient pas les totaux. Une panne du registre
+// ne doit empêcher ni l'ouverture des projets ni celle des réglages.
+function suiviAchats(dossier) {
+  const suivi = el("div", { role: "status" }, "Chargement des achats…");
+  api.getRegistreAchats(dossier.code).then(({ totaux, complet }) => {
+    suivi.replaceChildren(signauxAchats(dossier.code, { ...totaux, complet }, dossier.budget_ht));
+  }).catch((erreur) => {
+    suivi.replaceChildren(el("p", { class: "texte-doux" }, `Achats indisponibles. ${erreur.message}`));
+  });
+  return suivi;
 }
 
 // accueil.js rappelle afficherDossier à chaque changement de hash, sauf sur la fiche
@@ -413,7 +356,7 @@ export async function afficherDossier(code, { contenu, fil }) {
   const dossier = await api.getDossier(code);
   if (adresse !== window.location.hash) return;
   afficherCompte(dossier.compte);
-  fil.replaceChildren(el("a", { href: `/o/${dossier.organisme.code}/` }, dossier.organisme.nom), ` › ${dossier.nom}`);
+  fil.replaceChildren(el("a", { class: "bouton bouton--discret", href: `/o/${dossier.organisme.code}/` }, dossier.organisme.nom), ` › ${dossier.nom}`);
   if (surCommandes()) {
     fermerPanneau({ silencieux: true });
     document.title = `Commandes · ${dossier.nom} · Nomentrace`;
@@ -427,21 +370,10 @@ export async function afficherDossier(code, { contenu, fil }) {
       { class: "titre-section" },
       el("h1", {}, dossier.nom),
       el("a", { class: "bouton acces-commandes", href: "#/commandes" }, "Commandes"),
-      dossier.gestion ? el("button", { type: "button", class: "bouton", onclick: () => nouveauProjet(dossier, rafraichir) }, "Nouveau projet") : null,
-      dossier.reference
-        ? el("a", { class: "bouton bouton--discret", href: `/p/${dossier.reference}/#/parametres` }, "Paramètres communs")
-        : null,
     ),
-    el(
-      "div",
-      { class: "commun__colonnes" },
-      el(
-        "div",
-        { class: "commun__principal" },
-        sectionProjets(dossier, rafraichir),
-        panneauCommunes(code),
-      ),
-      el("aside", { class: "commun__cote" }, panneauBudget(dossier), panneauResponsables(dossier, rafraichir), panneauDossier(dossier, rafraichir), panneauAutonomie(dossier, rafraichir)),
-    ),
+    el("div", { class: "bilan-dossier" }, suiviAchats(dossier), panneauBudget(dossier)),
+    el("div", { class: "liste-communes" }, panneauCommunes(code)),
+    sectionProjets(dossier, rafraichir),
+    reglagesDossier(dossier, rafraichir),
   );
 }

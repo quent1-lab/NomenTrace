@@ -1,13 +1,15 @@
-// Page d'un organisme (/o/<code>/) : ses dossiers, et pour l'administrateur de l'organisme
-// la création d'un dossier, les profils de ses administrateurs et le nom de l'organisme.
+// L'organisme compare ses dossiers avant de présenter ses réglages et ses accès.
 
 import { api } from "../api.js";
 import { formatMontant } from "../format.js";
-import { champChoix, champTexte, suivreModifications } from "../formulaire.js";
+import { champChoix, champTexte } from "../formulaire.js";
 import { encartInvitation } from "../invitation.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { afficherErreur, el, masquerErreur } from "../ui.js";
-import { PROFILS, afficherCompte, codeDepuis, formulairePanneau, zoneSuppression } from "./elements.js";
+import {
+  PROFILS, afficherCompte, codeDepuis, formulairePanneau, ligneParametres,
+  panneauRepliable, reglage, signauxAchats, titreDossier, zoneSuppression,
+} from "./elements.js";
 
 function nouveauDossier(organisme, rafraichir) {
   const nom = champTexte("nom", "", { maxlength: "80" });
@@ -75,7 +77,6 @@ function panneauMembres(organisme, rafraichir) {
     profil.setAttribute("aria-label", `Profil de ${m.nom}`);
     profil.addEventListener("change", () => agir(() => api.patchMembreOrganisme(organisme.code, m.id, profil.value), rafraichir));
     const retirer = () => confirm(`Retirer le profil de ${m.nom} ?`) && agir(() => api.retirerMembreOrganisme(organisme.code, m.id), rafraichir);
-    // En liste plutôt qu'en tableau : la colonne de côté est trop étroite pour quatre colonnes.
     return el(
       "li",
       { class: "membre" },
@@ -84,15 +85,9 @@ function panneauMembres(organisme, rafraichir) {
       el("span", { class: "membre__actions" }, profil, el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: retirer }, "Retirer")),
     );
   });
-  return el(
-    "section",
-    { class: "panneau" },
-    el(
-      "div",
-      { class: "titre-section" },
-      el("h2", {}, "Administrateurs de l'organisme"),
-      el("button", { type: "button", class: "bouton bouton--discret", onclick: () => inviter(organisme, rafraichir) }, "Inviter"),
-    ),
+  return panneauRepliable("membres", "Administrateurs de l'organisme",
+    lignes.length ? organisme.membres.map((m) => m.nom).join(", ") : "Aucun administrateur",
+    el("button", { type: "button", class: "bouton bouton--discret", onclick: () => inviter(organisme, rafraichir) }, "Inviter"),
     lignes.length
       ? el("ul", { class: "liste-simple" }, lignes)
       : el("p", { class: "texte-doux" }, "Aucun administrateur d'organisme."),
@@ -103,95 +98,80 @@ function panneauMembres(organisme, rafraichir) {
 const AIDE_FOURNISSEURS =
   "Imposée : la liste de l'organisme est recopiée entière dans chaque projet. Propre à chaque projet : chacun ajoute les fournisseurs dont il a besoin, pris dans la base de l'organisme ou créés « à valider », et la base rassemble ceux de tous les projets. La fiche d'un fournisseur reste commune. Revenir à la liste imposée n'est possible que si aucun projet n'en a retiré.";
 
-// Fournisseurs ajoutés par les projets, en attente de validation par l'organisme.
-function avertissementAValider(organisme) {
-  if (!organisme.a_valider) return null;
-  return el(
-    "p",
-    { class: "message message-info" },
-    `${organisme.a_valider} fournisseur(s) à valider, ajouté(s) par les projets. `,
-    el("a", { href: `/p/${organisme.fournisseurs}/#/parametres?onglet=fournisseurs` }, "Les voir"),
-  );
+function reglagesOrganisme(org, rafraichir) {
+  const libres = Boolean(org.fournisseurs_libres);
+  const unite = org.saisie_budget ?? "HT";
+  const liste = libres ? "Liste propre à chaque projet" : "Liste imposée par l'organisme";
+  const fournisseurs = ligneParametres("Ouvrir la liste des fournisseurs",
+    org.a_valider == null ? "Fiches et validation" : `Fiches et validation · ${org.a_valider} à valider`,
+    `/p/${org.fournisseurs}/#/parametres?onglet=fournisseurs`);
+  if (!org.gestion) return fournisseurs;
+
+  // Chaque formulaire écrit sa seule famille, sans renvoyer les autres valeurs.
+  function famille(cle, titre, resume, champ, valeurs) {
+    return panneauRepliable(cle, titre, resume, reglage([champ], async (champs) => {
+      await api.patchOrganisme(org.code, valeurs(champs));
+      await rafraichir();
+    }));
+  }
+
+  return el("section", {},
+    el("h2", {}, "Réglages de l'organisme"),
+    el("div", { class: "familles-reglages" },
+      famille("nom", "Nom de l'organisme", org.nom,
+        ["Nom", champTexte("nom", org.nom, { maxlength: "80" }), { requis: true }],
+        (champs) => ({ nom: champs.nom.value.trim() })),
+      famille("unite", "Saisie des budgets", `${unite} pour les dossiers et les projets`,
+        ["Budgets saisis en", champChoix("saisie_budget", [["HT", "HT"], ["TTC", "TTC"]], unite), {
+          aide: "Les budgets restent calculés en HT. Chaque dossier applique son taux de TVA par défaut.",
+        }], (champs) => ({ saisie_budget: champs.saisie_budget.value })),
+      panneauMembres(org, rafraichir),
+      famille("liste", "Qui tient la liste des fournisseurs", liste,
+        ["Fournisseurs", champChoix("fournisseurs_libres", [
+          ["impose", "Liste imposée à tous les projets"], ["libre", "Liste propre à chaque projet"],
+        ], libres ? "libre" : "impose"), { aide: AIDE_FOURNISSEURS }],
+        (champs) => ({ fournisseurs_libres: champs.fournisseurs_libres.value === "libre" })),
+      fournisseurs,
+      org.compte.admin_serveur ? panneauRepliable("retrait", "Supprimer l'organisme",
+        `${org.nom} · ${org.dossiers.length} dossier(s) et la liste des fournisseurs`,
+        zoneSuppression("Supprimer l'organisme", org.code,
+          `Supprimer l'organisme « ${org.nom} », ses ${org.dossiers.length} dossier(s), tous leurs projets et sa liste de fournisseurs ?`,
+          async (confirmation) => {
+            await api.supprimerOrganisme(org.code, confirmation);
+            window.location.assign("/");
+          })) : null));
 }
 
-function panneauNom(organisme, rafraichir) {
-  if (!organisme.gestion) return null;
-  const formulaire = formulairePanneau(
-    [
-      ["Nom", champTexte("nom", organisme.nom, { maxlength: "80" }), { requis: true }],
-      ["Budgets saisis en", champChoix("saisie_budget", [["HT", "HT"], ["TTC", "TTC"]], organisme.saisie_budget ?? "HT"), {
-        aide: "Unité dans laquelle on saisit les budgets des dossiers et des projets. Ils restent calculés en HT : un montant TTC est converti au taux de TVA par défaut.",
-      }],
-      ["Fournisseurs", champChoix("fournisseurs_libres", [["impose", "Liste imposée à tous les projets"], ["libre", "Liste propre à chaque projet"]], organisme.fournisseurs_libres ? "libre" : "impose"), {
-        aide: AIDE_FOURNISSEURS,
-      }],
-    ],
-    "Enregistrer",
-    async (champs) => {
-      const modifs = { nom: champs.nom.value.trim(), saisie_budget: champs.saisie_budget.value };
-      const libre = champs.fournisseurs_libres.value === "libre";
-      if (libre !== Boolean(organisme.fournisseurs_libres)) modifs.fournisseurs_libres = libre;
-      await api.patchOrganisme(organisme.code, modifs);
-      await rafraichir();
-    },
-  );
-  formulaire.querySelector(".bouton--discret").remove();
-  suivreModifications(formulaire);
-  const suppression = organisme.compte?.admin_serveur
-    ? zoneSuppression("Supprimer l'organisme", organisme.code, `Supprimer l'organisme « ${organisme.nom} », ses ${organisme.dossiers.length} dossier(s), tous leurs projets et sa liste de fournisseurs ?`, async (confirmation) => {
-        await api.supprimerOrganisme(organisme.code, confirmation);
-        window.location.assign("/");
-      })
-    : null;
-  return el("section", { class: "panneau" }, el("h2", {}, "Organisme"), formulaire, suppression);
+function bilanDossier(dossier) {
+  const { enveloppe_ht: enveloppe, budget_ht: budgets } = dossier;
+  const depasse = enveloppe != null && budgets != null && budgets - enveloppe >= 0.005;
+  return el("section", { class: "panneau commun__dossier" },
+    titreDossier(dossier, dossier.nb_projets),
+    signauxAchats(dossier.code, dossier.achats, enveloppe),
+    el("div", {},
+      el("div", { class: "ligne-budget" }, "Enveloppe HT",
+        el("strong", { class: enveloppe ? "" : "texte-doux" }, formatMontant(enveloppe) || "Non fixée")),
+      el("div", { class: "ligne-budget" }, "Budgets connus des projets HT",
+        el("strong", { class: depasse ? "texte-alerte" : budgets ? "" : "texte-doux" }, formatMontant(budgets) || "—")),
+      enveloppe > 0 && budgets != null
+        ? el("progress", { class: "barre barre--fine", max: enveloppe, value: budgets, "aria-label": "Enveloppe répartie" })
+        : null));
 }
 
 export async function afficherOrganisme(code, { contenu, fil }) {
   const rafraichir = () => afficherOrganisme(code, { contenu, fil });
-  const organisme = await api.getOrganisme(code);
-  afficherCompte(organisme.compte);
-  fil.textContent = organisme.nom;
-  document.title = `${organisme.nom} · Nomentrace`;
-  const lignes = organisme.dossiers.map((d) =>
-    el(
-      "tr",
-      {},
-      el("td", {}, el("a", { href: `/d/${d.code}/` }, el("strong", {}, d.nom))),
-      el("td", { class: "nombre" }, String(d.nb_projets)),
-      el("td", { class: "nombre" }, formatMontant(d.enveloppe_ht) || "—"),
-      el("td", { class: "nombre" }, formatMontant(d.budget_ht)),
-    ),
-  );
+  const org = await api.getOrganisme(code);
+  afficherCompte(org.compte);
+  fil.replaceChildren(el("span", {}, org.nom));
+  document.title = `${org.nom} · Nomentrace`;
   contenu.replaceChildren(
-    el(
-      "div",
-      { class: "titre-section" },
-      el("h1", {}, organisme.nom),
-      el("a", { class: "bouton bouton--discret", href: `/p/${organisme.fournisseurs}/#/parametres?onglet=fournisseurs` }, "Fournisseurs"),
-    ),
-    avertissementAValider(organisme),
-    el(
-      "div",
-      { class: "commun__colonnes" },
-      el(
-        "section",
-        { class: "panneau" },
-        el(
-          "div",
-          { class: "titre-section" },
-          el("h2", {}, "Dossiers"),
-          organisme.gestion ? el("button", { type: "button", class: "bouton", onclick: () => nouveauDossier(organisme, rafraichir) }, "Nouveau dossier") : null,
-        ),
-        lignes.length
-          ? el(
-              "table",
-              { class: "table" },
-              el("thead", {}, el("tr", {}, el("th", {}, "Dossier"), el("th", { class: "nombre" }, "Projets"), el("th", { class: "nombre" }, "Enveloppe HT"), el("th", { class: "nombre" }, "Budgets des projets HT"))),
-              el("tbody", {}, lignes),
-            )
-          : el("p", { class: "texte-doux" }, "Aucun dossier."),
-      ),
-      el("aside", { class: "commun__cote" }, panneauMembres(organisme, rafraichir), panneauNom(organisme, rafraichir)),
-    ),
-  );
+    el("div", { class: "titre-section" },
+      el("h1", {}, org.nom),
+      org.gestion ? el("button", { type: "button", class: "bouton bouton--discret", onclick: () => nouveauDossier(org, rafraichir) }, "Nouveau dossier") : null,
+      org.a_valider ? el("a", { class: "bouton bouton--discret", href: `/p/${org.fournisseurs}/#/parametres?onglet=fournisseurs` },
+        `${org.a_valider} fournisseur${org.a_valider > 1 ? "s" : ""} à valider`) : null),
+    org.dossiers.length
+      ? el("section", { class: "comparaison-dossiers", "aria-label": "Dossiers" }, org.dossiers.map(bilanDossier))
+      : el("p", { class: "texte-doux" }, "Aucun dossier."),
+    reglagesOrganisme(org, rafraichir));
 }

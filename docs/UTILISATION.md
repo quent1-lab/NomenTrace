@@ -76,9 +76,11 @@ indique « Mode local » et tout est permis.
 La connexion est la même pour tous les projets du serveur. Celui qui n'a accès qu'à un
 projet arrive directement sur son tableau de bord. Les autres arrivent sur l'accueil, qui
 range leurs projets par organisme puis par dossier, en cartes : nom du projet et de
-l'équipe (« Épreuve · Alpha »), accès, avancement de l'approvisionnement et montant engagé sur
-le budget ; tant que rien n'est engagé, la carte montre à la place le coût estimé des
-composants. Le bouton « Vos projets » de l'en-tête y ramène depuis n'importe quel projet.
+l'équipe (« Épreuve · Alpha »), accès, avancement de l'approvisionnement, montant engagé et
+budget ; tant que rien n'est engagé, la carte montre à la place le coût estimé des
+composants. Qui a accès à la page d'un dossier voit aussi ses achats d'un coup d'œil : commandes
+en retard, à réceptionner, et engagé sur l'enveloppe. Un clic sur l'un de ces chiffres ouvre les
+commandes concernées. Le bouton « Vos projets » de l'en-tête y ramène depuis n'importe quel projet.
 Pour les administrateurs d'un organisme et le profil « Achats et stock », le titre de
 l'organisme porte une étiquette « N fournisseur(s) à valider » quand des fournisseurs
 ajoutés par les projets attendent leur validation ; elle mène à la page de l'organisme.
@@ -1137,24 +1139,27 @@ code d'adresse, choisi à la création, ne change plus ; leur nom, si.
 
 L'administrateur du serveur crée les organismes depuis l'accueil (« Nouvel organisme ») et
 range les projets « hors dossier », par exemple le projet d'une instance d'avant cette
-version. La page d'un organisme liste ses dossiers et ses administrateurs. Ceux-ci ont l'un
+version. La page d'un organisme compare d'abord ses dossiers (commandes en
+retard, à réceptionner, engagé, enveloppe et budgets des projets), puis présente ses réglages en
+lignes : chacune rappelle l'état actuel et s'ouvre d'un clic. Ses administrateurs ont l'un
 de trois profils, valables dans tous les projets de l'organisme : « Gestion complète »
 (administrateur partout, crée dossiers et projets), « Lecture de tous les projets », et
 « Achats et stock » (commandes, réceptions, stock, prix et imports, dans tous les blocs).
 Un profil ne remplace pas le rôle qu'on a déjà dans un projet : le plus fort des deux
 s'applique.
 
-Le panneau « Budget » de la page d'un dossier montre son enveloppe budgétaire HT, la somme des budgets déjà connus de ses projets (« Réparti entre les projets ») et ce qui reste à répartir, ou le dépassement, en rouge. L'enveloppe se règle dans le panneau Dossier et peut rester vide. La page de l'organisme en reprend deux colonnes, « Enveloppe HT » et « Budgets des projets HT ». Quand l'organisme saisit en TTC, la page du dossier affiche ses budgets en TTC (enveloppe, réparti, reste, budget de chaque projet), avec le taux employé. Sur la page de l'organisme, le champ « Budgets saisis en » choisit l'unité de saisie des budgets des dossiers et des projets, HT ou TTC : ils restent stockés et calculés en HT, et un montant saisi en TTC est converti au taux de TVA par défaut (celui des paramètres communs du dossier).
+Le panneau « Budget » de la page d'un dossier montre son enveloppe budgétaire HT, la somme des budgets déjà connus de ses projets (« Budgets connus des projets ») et ce qui reste à répartir, ou le dépassement, en rouge. L'enveloppe se règle dans la ligne « Enveloppe du dossier » des réglages et peut rester vide. La page de l'organisme reprend l'enveloppe et les budgets connus des projets de chaque dossier. Quand l'organisme saisit en TTC, la page du dossier affiche ses budgets en TTC (enveloppe, réparti, reste, budget de chaque projet), avec le taux employé. Sur la page de l'organisme, la ligne « Saisie des budgets » choisit l'unité de saisie des budgets des dossiers et des projets, HT ou TTC : ils restent stockés et calculés en HT, et un montant saisi en TTC est converti au taux de TVA par défaut (celui des paramètres communs du dossier).
 
-La page d'un dossier présente ses projets en tableau, avec leur avancement, leur budget et
-leur engagé (le coût estimé, marqué comme tel, tant que rien n'est engagé). « Nouveau projet » demande le nom d'équipe, le code d'adresse et le préfixe
+La page d'un dossier commence par les achats (en retard, à réceptionner, engagé, budget, commandes
+communes), présente ensuite ses projets en cartes, puis ses réglages en lignes. Une carte porte
+l'avancement du projet, son budget et son engagé (le coût estimé, marqué comme tel, tant que rien n'est engagé). « Nouveau projet » demande le nom d'équipe, le code d'adresse et le préfixe
 des identifiants (proposés à partir du nom d'équipe, figés ensuite) et, si l'on veut,
 l'adresse de l'administrateur du projet, qui reçoit un lien d'invitation. « Reprendre de »
 part d'un autre projet du dossier : le nouveau reçoit ses statuts d'appro et de choix et son
 arborescence d'ensembles, sans ses composants, ses commandes, son stock ni ses responsables.
 Le nom du projet vient du dossier quand celui-ci en donne un ; sinon la fenêtre demande aussi le nom du projet, que son administrateur pourra changer ensuite dans Paramètres › Projet. Le projet est aussitôt en ligne.
 
-Qui gère l'organisme clique le nom d'un projet du tableau pour ouvrir son panneau. Il y
+Qui gère l'organisme trouve sous chaque projet le bouton « Renommer ou retirer ». Il y
 change le nom d'équipe (le code d'adresse, lui, ne change pas) et y trouve « Retirer le
 projet », après confirmation. Un projet sans composant (archivés compris), sans commande,
 sans mouvement de stock et sans document est supprimé : une sauvegarde de sa base est prise,
@@ -1163,7 +1168,7 @@ libre. Un projet qui porte l'une de ces traces est seulement archivé : il dispa
 page et se met hors ligne, mais sa base reste intacte, et aucun écran ne permet de le
 désarchiver. Le message qui suit dit lequel des deux s'est produit et, pour un archivage,
 ce que le projet contient encore. Une référence de dossier ne se retire pas, et un projet
-hors ligne ne peut pas l'être tant qu'il n'est pas revenu en ligne. L'administrateur du serveur trouve en plus, dans le panneau du projet, une zone « Supprimer définitivement » qui supprime même un projet non vide ; il confirme en tapant le code du projet. Il dispose de la même zone, « Supprimer le dossier » dans le panneau Dossier (le dossier, tous ses projets archivés compris et ses paramètres communs) et « Supprimer l'organisme » sur la page de l'organisme (ses dossiers, leurs projets et sa liste de fournisseurs). Tout part à la corbeille du serveur. Les responsables achats du dossier se
+hors ligne ne peut pas l'être tant qu'il n'est pas revenu en ligne. L'administrateur du serveur trouve en plus, dans le panneau du projet, une zone « Supprimer définitivement » qui supprime même un projet non vide ; il confirme en tapant le code du projet. Il dispose de la même zone, « Supprimer le dossier » dans les réglages du dossier (le dossier, tous ses projets archivés compris et ses paramètres communs) et « Supprimer l'organisme » sur la page de l'organisme (ses dossiers, leurs projets et sa liste de fournisseurs). Tout part à la corbeille du serveur. Les responsables achats du dossier se
 choisissent parmi les membres de ses projets : ils voient le résumé de tous les projets du
 dossier, sans pouvoir ouvrir ceux dont ils ne sont pas membres.
 
@@ -1171,13 +1176,13 @@ Un dossier impose par défaut à ses projets une partie de leurs réglages : les
 description), les listes « modes d'approvisionnement », « criticités », « types de
 mouvement » et « types de frais », les attributs et leurs valeurs, les champs obligatoires,
 la TVA par défaut, la taille maximale d'un document, la structure, ses adresses, son contact achats et son logo, et le nom
-du projet. Ces réglages communs se modifient depuis la page du dossier, bouton
+du projet. Ces réglages communs se modifient depuis la page du dossier, ligne
 « Paramètres communs », dans les mêmes écrans que ceux d'un projet ; chaque modification est
 aussitôt recopiée dans tous les projets du dossier. Dans un projet rangé, ils restent
 visibles mais ne se modifient plus. Le budget global de chaque projet est un cas à part : tant que le dossier n'en
 a pas fixé, le projet règle le sien dans Paramètres › Projet, panneau « Réglages propres au
 projet » (avec le nom, quand le dossier le laisse libre), et la page du dossier ajoute
-« (projet) » après son montant. Fixé depuis la page du dossier, en cliquant sur son montant,
+« projet » après son montant. Fixé depuis la page du dossier, par le bouton « Fixer le budget »,
 le budget s'impose au projet. Effacé de la page du dossier, il est rendu au projet, qui garde
 le dernier montant. Restent propres à chaque projet : le budget cible et
 le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles et le préfixe
@@ -1196,10 +1201,10 @@ double emploi avec celles du dossier : même nom, ou mêmes dates à un jour pr�
 projet par projet, chaque ligne se décoche, et les périodes acceptées sont archivées, pas
 supprimées. Les autres périodes des projets ne sont pas touchées.
 
-Sur la page du dossier, les panneaux « Dossier » et « Autonomie des projets » sont repliés
-par défaut pour que la page tienne à l'écran ; leur titre porte une ligne de résumé (l'enveloppe
-et le partage des composants pour le premier, les familles laissées libres pour le second).
-Un clic sur le titre déplie le panneau, qui reste ouvert après un enregistrement.
+Les réglages du dossier tiennent en lignes, une par famille : enveloppe, autonomie des projets,
+partage des composants, responsables achats, paramètres communs, planning du dossier, noms. Chaque
+ligne résume l'état actuel ; un clic n'importe où sur elle l'ouvre, et elle reste ouverte après un
+enregistrement.
 
 Le panneau « Autonomie des projets » laisse la gestion de
 l'organisme choisir, pour quatre familles, si elle reste imposée ou devient libre dans
@@ -1223,8 +1228,8 @@ dans un projet : une valeur que le dossier retire mais que le projet utilise est
 pas supprimée, et un bloc qui porte encore des composants reste en place. Un projet qui a
 un attribut de même code mais d'un autre type que celui du dossier ne peut pas y être rangé
 tant que la différence n'est pas réglée. Sorti d'un dossier, un projet garde ses réglages,
-redevenus les siens. La colonne « Réglages communs » de la page du dossier dit si chaque
-projet est à jour.
+redevenus les siens. La carte de chaque projet, sur la page du dossier, dit si ses
+réglages communs sont à jour.
 
 La case « Mettre en commun les composants », dans le panneau Dossier, autorise chaque équipe
 du dossier à se voir proposer, à la création d'un composant, les références des autres
@@ -1246,7 +1251,7 @@ chaque projet. Un fournisseur retiré de la liste reste archivé dans les projet
 citent. Au rangement d'un projet, ses fournisseurs absents de la liste la rejoignent ; pour
 un nom déjà présent, majuscules et accents mis à part, la fiche de l'organisme fait foi.
 
-La page de l'organisme règle aussi, dans le panneau du nom, le champ « Fournisseurs » :
+La page de l'organisme règle aussi, à la ligne « Qui tient la liste des fournisseurs » :
 « Liste imposée à tous les projets » (le fonctionnement décrit ci-dessus) ou « Liste propre
 à chaque projet ». Dans ce second cas, la liste de l'organisme devient une base : chaque
 projet n'y garde que les fournisseurs dont il a besoin. Dans un projet, « Ajouter un
@@ -1261,8 +1266,8 @@ imposée est refusé si elle changerait la liste d'un projet (fournisseur retir�
 différente), avec le détail par projet.
 
 Quand des fournisseurs attendent leur validation, la page de l'organisme affiche, pour la
-gestion et le profil « Achats et stock », un bandeau « N fournisseur(s) à valider, ajouté(s)
-par les projets » qui mène à la liste. Le même compte est repris par l'étiquette de
+gestion et le profil « Achats et stock », un bouton « N fournisseur(s) à valider »
+en tête, qui mène à la liste. Le même compte est repris par l'étiquette de
 l'accueil.
 
 ### Les commandes communes

@@ -76,6 +76,7 @@ function selection(r, f) {
     (!f.communes || c.commune) &&
     (f.vue !== "retard" || c.en_retard) &&
     (f.vue !== "reception" || c.a_receptionner) &&
+    (f.vue !== "engage" || c.engagee) &&
     (f.vue !== "devis" || devis(c)));
 }
 
@@ -153,7 +154,8 @@ function resultats(r, f, ouvrir) {
   const titres = ["Numéro", "Équipe", "Fournisseur", "Statut", "Commande", "Livraison prévue", "Reçu / commandé", "Montant HT"];
   return [
     el("div", { class: "registre__bilan", role: "status" },
-      el("strong", {}, `Commandes affichées · ${formatNombre(lignes.length)} sur ${formatNombre(r.totaux.nb)}`),
+      el("strong", {}, f.vue === "engage" ? "Commandes engagées" : "Commandes affichées",
+        ` · ${formatNombre(lignes.length)} sur ${formatNombre(r.totaux.nb)}`),
       el("span", {}, "Engagé de la sélection HT · ", el("strong", {}, formatMontant(engage))),
       f.equipe && lignes.some((c) => c.commune) ? el("small", {}, "Communes comptées en totalité") : null),
     lignes.length ? el("div", { class: "registre__liste" },
