@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from backend import db
+from backend.erreurs import ErreurMetier
 from backend.services import commandes, communes, communes_sync, comptes, hierarchie
 from backend.services.droits import Utilisateur
 from backend.services.projets import Registre
@@ -158,6 +159,18 @@ def _a_acces(conn: sqlite3.Connection, compte: Utilisateur, projet: str) -> bool
     if compte.admin_serveur:
         return True
     return comptes.get_utilisateur(conn, compte.id or 0, projet).role is not None
+
+
+def resume(
+    conn: sqlite3.Connection, registre: Registre, compte: Utilisateur, code: str
+) -> dict | None:
+    """Totaux du registre pour la carte d'un dossier ; None si sa référence est hors ligne."""
+    try:
+        lu = get_registre(conn, registre, compte, code)
+    except (ErreurMetier, sqlite3.Error) as erreur:
+        journal_log.error("Achats du dossier « %s » illisibles : %s", code, erreur)
+        return None
+    return {**lu["totaux"], "complet": lu["complet"]}
 
 
 def get_registre(

@@ -17,7 +17,15 @@ import sqlite3
 from typing import Any
 
 from backend import db
-from backend.services import budgets, comptes, droits, hierarchie, parametres, reference
+from backend.services import (
+    budgets,
+    comptes,
+    droits,
+    hierarchie,
+    parametres,
+    reference,
+    registre_achats,
+)
 from backend.services.droits import Utilisateur
 from backend.services.projets import Registre
 
@@ -176,7 +184,11 @@ def get_accueil(conn: sqlite3.Connection, registre: Registre, compte: Utilisateu
             liste = [cartes[p["code"]] for p in projets if p["dossier"] == dos["code"]]
             if liste or voit_tout or dos["code"] in roles["responsables"]:
                 page = voit_tout or dos["code"] in roles["responsables"]
-                sous_dossiers.append({**dos, "page": page, "projets": liste})
+                # Suivi des achats du dossier : pour qui ouvre sa page.
+                achats = (
+                    registre_achats.resume(conn, registre, compte, dos["code"]) if page else None
+                )
+                sous_dossiers.append({**dos, "page": page, "projets": liste, "achats": achats})
         if sous_dossiers or voit_tout:
             resultat.append(
                 {
@@ -267,7 +279,12 @@ def get_vue_organisme(
         budgets = [(_resume(registre, c)[0] or {}).get("budget_ht") for c in codes]
         connus = [b for b in budgets if b is not None]
         dossiers.append(
-            {**dos, "nb_projets": len(codes), "budget_ht": sum(connus) if connus else None}
+            {
+                **dos,
+                "nb_projets": len(codes),
+                "budget_ht": sum(connus) if connus else None,
+                "achats": registre_achats.resume(conn, registre, compte, dos["code"]),
+            }
         )
     membres = (
         db.fetch_all(

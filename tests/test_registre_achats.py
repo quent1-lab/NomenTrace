@@ -153,3 +153,24 @@ def test_acces(app: FastAPI, client: TestClient, passee: str) -> None:  # noqa: 
     vus = {p["projet"] for c in registre["commandes"] if not c["commune"] for p in c["projets"]}
     assert vus == {PROJET}
     assert any(c["commune"] for c in registre["commandes"])
+
+
+def test_accueil_et_organisme_donnent_les_memes_totaux(
+    app: FastAPI,  # noqa: F811
+    client: TestClient,  # noqa: F811
+    passee: str,  # noqa: F811
+) -> None:
+    _propre(client, PROJET, 30.0)
+    registre = _registre(client)
+    attendu = {**registre["totaux"], "complet": True}
+    (organisme,) = client.get("/api/accueil").json()["organismes"]
+    assert organisme["dossiers"][0]["achats"] == attendu
+    assert client.get("/api/organismes/meca").json()["dossiers"][0]["achats"] == attendu
+    # Un membre d'un seul projet n'a pas le suivi du dossier.
+    creer_compte(app, "membre@ecole.test", "lecteur")
+    (organisme,) = connecter(app, "membre@ecole.test").get("/api/accueil").json()["organismes"]
+    assert organisme["dossiers"][0]["achats"] is None
+    # Référence hors ligne : la page tient, sans totaux.
+    del app.state.registre.projets["ref-epreuve"]
+    (organisme,) = client.get("/api/accueil").json()["organismes"]
+    assert organisme["dossiers"][0]["achats"] is None
