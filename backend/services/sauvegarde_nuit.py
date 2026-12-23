@@ -16,6 +16,7 @@ DOSSIER = "sauvegarde_nuit"
 # Une nuit manquée se rattrape au démarrage suivant ; au-delà de deux jours, plus rien ne part.
 DELAI_SANS_REUSSITE = timedelta(hours=48)
 PREAVIS_EXPIRATION = timedelta(days=30)
+ILLISIBLE = "L'état de la sauvegarde nocturne est illisible : la vérifier sur le serveur."
 
 
 def _lire(dossier: Path, nom: str) -> str | None:
@@ -63,12 +64,17 @@ def alertes(dossier_data: Path, maintenant: datetime) -> list[str]:
     dossier = dossier_data / DOSSIER
     if not dossier.is_dir():
         return []
-    try:
-        trouvees = [
-            _alerte_envoi(dossier, maintenant),
-            _alerte_expiration(dossier, maintenant.date()),
-        ]
-    except (OSError, ValueError) as erreur:
-        journal_log.error("Traces de la sauvegarde nocturne illisibles : %s", erreur)
-        return ["L'état de la sauvegarde nocturne est illisible : la vérifier sur le serveur."]
-    return [a for a in trouvees if a]
+    trouvees: list[str] = []
+    # Lues séparément : une trace illisible ne cache pas l'alerte de l'autre.
+    for lecture in (
+        lambda: _alerte_envoi(dossier, maintenant),
+        lambda: _alerte_expiration(dossier, maintenant.date()),
+    ):
+        try:
+            alerte = lecture()
+        except (OSError, ValueError) as erreur:
+            journal_log.error("Traces de la sauvegarde nocturne illisibles : %s", erreur)
+            alerte = ILLISIBLE
+        if alerte and alerte not in trouvees:
+            trouvees.append(alerte)
+    return trouvees

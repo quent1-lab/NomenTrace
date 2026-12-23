@@ -23,7 +23,8 @@ tracer() {
 
 terminer() {
 	local code=$?
-	if [[ -n $travail ]]; then rm -rf "$travail"; fi
+	# Un ménage raté se signale sans empêcher la trace d'un échec (set -e vaut aussi ici).
+	if [[ -n $travail ]]; then rm -rf "$travail" || echo "Dossier $travail non effacé." >&2; fi
 	if [[ $code -ne 0 ]]; then tracer echec "$(date +%Y-%m-%dT%H:%M:%S) $etape"; fi
 	exit "$code"
 }

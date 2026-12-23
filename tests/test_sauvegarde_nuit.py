@@ -72,6 +72,13 @@ def test_adresse_lointaine_ou_trace_illisible(tmp_path: Path) -> None:
     assert "illisible" in alerte
 
 
+def test_expiration_mal_formee_ne_masque_pas_un_echec(tmp_path: Path) -> None:
+    trace(tmp_path, echec="2026-12-22T02:35:00 envoi", expiration="bientôt")
+    alertes = sauvegarde_nuit.alertes(tmp_path, MAINTENANT)
+    assert len(alertes) == 2
+    assert "échoué le 22/12/2026" in alertes[0] and "illisible" in alertes[1]
+
+
 def test_accueil_reserve_les_alertes_a_l_administrateur_du_serveur(
     app: FastAPI,  # noqa: F811
     dossier_data: Path,
@@ -83,9 +90,10 @@ def test_accueil_reserve_les_alertes_a_l_administrateur_du_serveur(
 
 
 @pytest.mark.skipif(os.name == "nt", reason="script du serveur Linux")
+@pytest.mark.parametrize("menage_reussi", [True, False])
 @pytest.mark.parametrize("envoi_reussi", [True, False])
-def test_script_laisse_sa_trace(tmp_path: Path, envoi_reussi: bool) -> None:
-    """Le vrai script, avec de faux python, age et curl."""
+def test_script_laisse_sa_trace(tmp_path: Path, envoi_reussi: bool, menage_reussi: bool) -> None:
+    """Le vrai script, avec de faux python, age, curl et rm ; un ménage raté ne change rien."""
     bash = shutil.which("bash")
     assert bash
     (tmp_path / "deploiement").mkdir()
@@ -96,6 +104,8 @@ def test_script_laisse_sa_trace(tmp_path: Path, envoi_reussi: bool) -> None:
         outils / "age": 'while [ $# -gt 0 ]; do [ "$1" = --output ] && touch "$2"; shift; done',
         outils / "curl": "exit 0" if envoi_reussi else "exit 22",
     }
+    if not menage_reussi:
+        faux[outils / "rm"] = '[ "$1" != -rf ]'
     for chemin, corps in faux.items():
         chemin.parent.mkdir(parents=True, exist_ok=True)
         chemin.write_text(f"#!/bin/sh\n{corps}\n", encoding="utf-8")
