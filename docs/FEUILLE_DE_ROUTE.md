@@ -122,6 +122,16 @@ les formules dans [MODELE.md](MODELE.md). Les branches d'un planning restent à 
 
 Un dossier peut poser le cadre du planning de ses projets : des périodes et des jalons saisis une fois dans ses paramètres communs, recopiés en lecture seule dans chaque projet sous des codes propres (`D-PER-01`, `D-JAL-001`), avec un instantané pris le même jour par chaque projet pour un jalon à venir.
 
+Le dossier pose aussi des pauses, vacances ou fermeture : tout ce qui suit est repoussé d'autant
+dans chaque projet, avec un aperçu avant d'écrire, et retirer la pause rend les dates d'avant. Le
+planning montre à la demande son chemin critique, la chaîne de tâches liées qui fixe la fin.
+
+La page d'un dossier réunit les commandes de toutes ses équipes dans un registre, avec leurs
+filtres, leurs documents et leur réception. Une commande commune se crée avec ses lignes, à partir
+des besoins de chaque équipe chez le fournisseur choisi. L'accueil met les achats en avant et
+prévient l'administrateur du serveur quand la sauvegarde nocturne échoue. Un jeton d'assistant IA
+a désormais une durée de vie.
+
 Les jalons gardent l'état du projet. Un jalon peut porter un instantané : une copie figée du
 projet, prise le jour de sa date ou tout de suite si elle est passée, qu'on consulte ensuite en
 lecture seule sur tous les écrans, à l'adresse `/p/<code>/j/<jalon>/`, avec un bandeau et une date
