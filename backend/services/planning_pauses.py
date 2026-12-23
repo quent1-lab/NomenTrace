@@ -127,11 +127,11 @@ def apercu(
     _verifier(registre, code, pause)
     codes = reference.projets_du_dossier(conn, code)
     noms = communes.noms_des_projets(conn, codes)
-    return {
-        "projets": [
-            {"projet": p, "nom": noms[p], **_effet(registre.projets[p].base, code, pause)}
-            for p in codes
-            if p in registre.projets
-        ],
-        "hors_ligne": [noms[p] for p in codes if p not in registre.projets],
-    }
+    projets, hors_ligne = [], []
+    for p in codes:
+        emp = registre.projets.get(p)
+        if emp is None or not communes.lisible(emp.base):
+            hors_ligne.append(noms[p])
+        else:
+            projets.append({"projet": p, "nom": noms[p], **_effet(emp.base, code, pause)})
+    return {"projets": projets, "hors_ligne": hors_ligne}

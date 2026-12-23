@@ -5,6 +5,7 @@ paramétrables sont validées contre la table valeur_liste par les services.
 """
 
 import re
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, RootModel, field_validator
@@ -34,6 +35,18 @@ TypeMouvement = ValeurListe
 StatutMontage = Literal["Non commence", "En cours", "Monte", "Valide"]
 
 MOTIF_DATE = r"^\d{4}-\d{2}-\d{2}$"
+
+
+def _jour_reel(texte: str) -> str:
+    """Refuse un jour absent du calendrier (30 février, mois 13), que le motif laisse passer."""
+    try:
+        date.fromisoformat(texte)
+    except ValueError as erreur:
+        raise ValueError(f"la date {texte} n'existe pas") from erreur
+    return texte
+
+
+DatePlanning = Annotated[str, Field(pattern=MOTIF_DATE), AfterValidator(_jour_reel)]
 
 _SCHEMA_URL = re.compile(r"^\s*([a-zA-Z][a-zA-Z0-9+.-]*):")
 
@@ -614,8 +627,8 @@ class ApercuPause(Modele):
     """Pause à poser (dates seules), à déplacer (`id` et dates) ou à retirer (`id`, `retirer`)."""
 
     id: str | None = None
-    debut: str | None = Field(default=None, pattern=MOTIF_DATE)
-    fin: str | None = Field(default=None, pattern=MOTIF_DATE)
+    debut: DatePlanning | None = None
+    fin: DatePlanning | None = None
     retirer: bool = False
 
 
@@ -799,8 +812,6 @@ class ResponsableAchats(Modele):
 
 
 # --- Planning -------------------------------------------------------------------------------
-
-DatePlanning = Annotated[str, Field(pattern=MOTIF_DATE)]
 
 
 class ElementPlanning(Modele):

@@ -6,7 +6,8 @@ qui suit le premier jour d'une pause est repoussé de sa longueur : la durée, l
 module sert aux écritures, aux tâches archivées et au décalage des suivantes.
 
 Une tâche `hors_pauses` était terminée à l'arrivée d'une pause : ses dates enregistrées sont ses
-dates réelles, sans projection, tant qu'elle reste terminée.
+dates réelles, sans projection, tant qu'elle reste terminée, et `duree_figee` garde ses jours
+travaillés, que ces dates ne disent plus si elles traversaient une pause.
 """
 
 import sqlite3
@@ -18,7 +19,7 @@ from backend import db
 from backend.erreurs import ErreurMetier
 from backend.services import journal
 
-SQL_FEUILLES = "SELECT id, debut, fin, avancement FROM v_tache_feuille"
+SQL_FEUILLES = "SELECT id, debut, fin, avancement, duree FROM v_tache_feuille"
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,14 @@ class Calendrier:
             )
         return self._sans_pauses(jour).isoformat()
 
+    def jours_travailles(self, debut: str, fin: str) -> int:
+        """Jours entre deux dates affichées, bornes comprises, pauses exclues ; un au moins."""
+        premier, dernier = _jour(debut), _jour(fin)
+        en_pause = sum(
+            max(0, (min(p.fin, dernier) - max(p.debut, premier)).days + 1) for p in self.pauses
+        )
+        return max(1, (dernier - premier).days + 1 - en_pause)
+
     def debut_au_plus_tot(self, affichee: str) -> str:
         """Date enregistrée du premier jour travaillé à partir de cette date affichée."""
         jour = _jour(affichee)
@@ -115,8 +124,8 @@ def figer_terminees(conn: sqlite3.Connection, avant: dict[str, dict]) -> list[st
         if (t["debut"], t["fin"]) == (apres["debut"], apres["fin"]):
             continue
         conn.execute(
-            "UPDATE tache SET debut = ?, fin = ?, hors_pauses = 1 WHERE id = ?",
-            (t["debut"], t["fin"], identifiant),
+            "UPDATE tache SET debut = ?, fin = ?, hors_pauses = 1, duree_figee = ? WHERE id = ?",
+            (t["debut"], t["fin"], round(t["duree"]), identifiant),
         )
         journal.write_journal(conn, "tache", identifiant, "hors_pauses", 0, 1)
         figees.append(identifiant)

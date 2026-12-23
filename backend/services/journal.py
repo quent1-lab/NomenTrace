@@ -101,13 +101,17 @@ def update_with_journal(
             raise ValueError(f"Champ non modifiable : {champ}")
         if differe(actuel[champ], valeur):
             changes[champ] = valeur
-    # Un changement de clé (renommage de fournisseur) passe en dernier, sinon les mises à
-    # jour suivantes ne retrouveraient plus la ligne.
+    if not changes:
+        return changes
+    # En une instruction : une contrainte entre deux champs (fin ≥ début) ne voit pas d'état
+    # intermédiaire.
+    affectations = ", ".join(f"{champ} = ?" for champ in changes)
+    conn.execute(
+        f"UPDATE {table} SET {affectations} WHERE {col_cle} = ?",  # noqa: S608
+        (*changes.values(), cle),
+    )
+    # Un changement de clé (renommage de fournisseur) se journalise en dernier.
     for champ, valeur in sorted(changes.items(), key=lambda item: item[0] == col_cle):
-        conn.execute(
-            f"UPDATE {table} SET {champ} = ? WHERE {col_cle} = ?",  # noqa: S608
-            (valeur, cle),
-        )
         write_journal(
             conn, table, cle_journal or cle, champ, actuel[champ], valeur, origine, lot_id
         )

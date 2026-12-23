@@ -131,7 +131,7 @@ Aucune vue ne lit non plus la date du jour directement : celles qui comparent un
 | `v_attribut_projet` | Migration 047 : pour chaque attribut de type nombre, la somme sur le besoin du projet, la part hors ensemble et les pièces sans valeur, pour le projet et pour la part hors ensemble. |
 | `v_qualite_composant` | Chaque composant, archivés compris : contrôles de qualité (désignation trop courte, fonction vide, achat sans prix ou sans fournisseur, besoin nul, lien invalide, valeur de liste désactivée, fournisseur archivé) et traces qui interdisent sa suppression. Les doublons probables sont repérés à part, par le moteur de l'import. |
 | `v_pause_reunie` | Migration 050 : pauses actives, celles qui se chevauchent ou se touchent réunies en une, avec leur longueur et `indice`, première date enregistrée qu'elles repoussent (numéro de jour julien). |
-| `v_tache_feuille` | Feuilles du planning (migration 036, refaite en 050) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. `debut` et `fin` sont les dates réelles, pauses comprises ; `duree` est la durée prévue en jours, bornes comprises et pauses exclues, avec `duree_faite`. |
+| `v_tache_feuille` | Feuilles du planning (migration 036, refaite en 050 et 051) : tâches non archivées sans sous-tâche non archivée, c'est-à-dire une tâche seule ou une sous-tâche. `debut` et `fin` sont les dates réelles, pauses comprises ; `duree` est la durée prévue en jours, bornes comprises et pauses exclues, avec `duree_faite`. |
 | `v_tache` | Chaque tâche non archivée avec ses dates et son avancement : les siens si c'est une feuille, ceux de ses sous-tâches sinon (`a_sous_taches`). Les valeurs saisies restent lisibles (`debut_saisi`, `fin_saisie`, `avancement_saisi`) mais ne comptent plus pour une tâche à sous-tâches. |
 | `v_lot_planning`, `v_pole`, `v_planning` | Début, fin, durée et avancement d'un lot, d'un pôle et de tout le projet, sur les feuilles des lots et des pôles non archivés. |
 
@@ -665,12 +665,15 @@ l'une d'elles : la vue `v_tache_feuille` les projette, et retirer la pause rend 
 d'avant. À l'écriture, une date tapée est convertie dans l'autre sens
 (`services/calendrier.py`) ; un jour de pause est refusé, avec les deux jours possibles. Une
 tâche déjà terminée quand la pause arrive garde les dates qu'elle affichait (`tache.hors_pauses`
-à 1, ses dates enregistrées sont alors ses dates réelles) ; rouverte, elle rejoint le calendrier
-commun. Un projet qui entre dans un autre dossier voit les pauses de l'ancien archivées.
+à 1, ses dates enregistrées sont alors ses dates réelles) et ses jours travaillés
+(`tache.duree_figee`, migration 051), donc son poids dans l'avancement ; rouverte, elle rejoint
+le calendrier commun. Un projet qui entre dans un autre dossier voit les pauses de l'ancien archivées. Hors de la référence, une pause
+ne se modifie ni ne se désarchive ; un projet sorti du dossier peut archiver celles qu'il garde.
 
 **Chemin critique** (`services/planning_chemin.py`). C'est la chaîne de tâches liées qui fixe la
 fin : on part de la tâche liée non terminée qui finit le plus tard et on remonte, à chaque pas, à
-la ou aux précédentes qui finissent le plus tard. Un lien sur une tâche mère vaut pour ses
+la ou aux précédentes qui finissent le plus tard. Une tâche en retard compte comme finissant
+aujourd'hui, comme pour le conflit « commence trop tôt ». Un lien sur une tâche mère vaut pour ses
 sous-tâches. La marge d'un lien compte les jours travaillés libres entre la fin d'une tâche et le
 début de la suivante ; celle d'une tâche, les jours dont elle peut glisser sans repousser la fin
 de la chaîne. Une tâche sans lien qui finit plus tard est signalée à part.

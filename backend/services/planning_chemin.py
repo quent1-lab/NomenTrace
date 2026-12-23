@@ -20,9 +20,10 @@ def _jours(avant: str, apres: str) -> int:
 
 
 def _bornes(taches: dict[str, dict], pauses: Calendrier) -> dict[str, tuple[str, str]]:
-    """Début et fin sans pause des tâches qui restent à faire."""
+    """Début et fin sans pause des tâches qui restent à faire ; en retard, une tâche retient la
+    suite jusqu'à aujourd'hui (fin effective, comme le conflit « commence trop tôt »)."""
     return {
-        i: (pauses.debut_au_plus_tot(t["debut"]), pauses.fin_au_plus_tard(t["fin"]))
+        i: (pauses.debut_au_plus_tot(t["debut"]), pauses.fin_au_plus_tard(t["fin_effective"]))
         for i, t in taches.items()
         if not t["a_sous_taches"] and (t["avancement"] or 0) < 100
     }
@@ -126,7 +127,7 @@ def marquer(taches: dict[str, dict], pauses: Calendrier) -> dict[str, Any]:
         "etat": "trace",
         "taches": sorted(chaine, key=lambda i: (taches[i]["debut"], i)),
         "liens": liens,
-        "fin": max(taches[i]["fin"] for i in chaine),
+        "fin": max(taches[i]["fin_effective"] for i in chaine),
         "plus_tard": sorted(i for i in bornes if i not in liees and bornes[i][1] > fin),
         "nb_liees": len(liees),
     }

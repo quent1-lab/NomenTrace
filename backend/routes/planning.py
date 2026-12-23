@@ -62,6 +62,18 @@ def _exiger_cadre(chemin: str, projet: str) -> None:
         raise ErreurMetier("Le dossier ne pose que des périodes, des jalons et des pauses.", 403)
 
 
+def _exiger_pause_du_dossier(
+    chemin: str, identifiant: str, projet: str, conn: sqlite3.Connection
+) -> None:
+    """Une pause ne se règle ni ne se remet en service que dans la référence d'un dossier : un
+    projet sorti du dossier peut seulement archiver celles qu'il a gardées."""
+    if chemin != "pauses" or _dossier_de_reference(projet):
+        return
+    ligne = planning.lire(conn, "pause", identifiant, actif=False)
+    planning.exiger_du_projet(conn, "pause", ligne)
+    raise ErreurMetier("Une pause se règle dans le planning du dossier.", 403)
+
+
 def _valeurs(table: str, corps: ElementPlanning) -> dict:
     valeurs = corps.model_dump(exclude_unset=True)
     hors = sorted(set(valeurs) - planning.COLONNES[table])
@@ -97,9 +109,10 @@ def read_planning(
 
 
 @router.get("/archives")
-def read_archives(conn: Conn) -> dict:
-    """Éléments archivés, pour les désarchiver depuis l'écran."""
-    return planning.list_archives(conn)
+def read_archives(conn: Conn, projet: Projet) -> dict:
+    """Éléments archivés, pour les désarchiver depuis l'écran ; les pauses, au dossier seul."""
+    archives = planning.list_archives(conn)
+    return archives if _dossier_de_reference(projet) else {**archives, "pauses": []}
 
 
 @router.post("/taches", status_code=201)
@@ -238,6 +251,7 @@ def update_element(
     request: Request,
 ) -> dict:
     _exiger_cadre(chemin, projet)
+    _exiger_pause_du_dossier(chemin, identifiant, projet, conn)
     table = TABLES[chemin]
     valeurs = _valeurs(table, corps)
     dossier = _dossier_de_reference(projet)
@@ -280,6 +294,7 @@ def unarchive_element(
     chemin: TableChemin, identifiant: str, conn: Conn, utilisateur: Connecte, projet: Projet
 ) -> dict:
     _exiger_cadre(chemin, projet)
+    _exiger_pause_du_dossier(chemin, identifiant, projet, conn)
     _exiger_admin_si_instantane(chemin, identifiant, conn, utilisateur)
     planning.desarchiver(conn, TABLES[chemin], identifiant)
     return {"statut": "désarchivé"}

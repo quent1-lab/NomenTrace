@@ -112,16 +112,24 @@ def _dates_a_enregistrer(
     avancement = modifications.get("avancement")
     terminee = (actuel["avancement"] if avancement is None else avancement) >= 100
     if actuel["hors_pauses"] and not terminee:
-        # Rouverte : elle rejoint le calendrier commun, au jour travaillé le plus proche.
-        enregistre = pauses.debut_au_plus_tot(nouveau_debut)
+        # Rouverte : elle rejoint le calendrier commun, au jour travaillé le plus proche ; une date
+        # tapée un jour de pause est refusée, comme ailleurs. Le journal dit les dates retenues.
+        placer_debut = pauses.enregistrer if "debut" in changes else pauses.debut_au_plus_tot
+        placer_fin = pauses.enregistrer if "fin" in changes else pauses.fin_au_plus_tard
+        enregistre = placer_debut(nouveau_debut)
         dates = {
             "debut": enregistre,
-            "fin": max(enregistre, pauses.fin_au_plus_tard(nouvelle_fin)),
+            "fin": max(enregistre, placer_fin(nouvelle_fin)),
             "hors_pauses": 0,
         }
-        return dates, changes
+        retenues = {c: pauses.afficher(dates[c]) for c in ("debut", "fin")}
+        lues = {"debut": debut, "fin": fin}
+        return dates, {c: (lues[c], r) for c, r in retenues.items() if r != lues[c]}
     if actuel["hors_pauses"]:
-        return {champ: apres for champ, (_, apres) in changes.items()}, changes
+        dates = {champ: apres for champ, (_, apres) in changes.items()}
+        if dates:
+            dates["duree_figee"] = pauses.jours_travailles(nouveau_debut, nouvelle_fin)
+        return dates, changes
     return {champ: pauses.enregistrer(apres) for champ, (_, apres) in changes.items()}, changes
 
 
@@ -134,8 +142,9 @@ def _ecrire_dates(
     # En une instruction : la contrainte « fin ≥ début » ne voit pas d'état intermédiaire.
     conn.execute(
         "UPDATE tache SET debut = COALESCE(?, debut), fin = COALESCE(?, fin),"
-        " hors_pauses = COALESCE(?, hors_pauses) WHERE id = ?",
-        (dates.get("debut"), dates.get("fin"), dates.get("hors_pauses"), identifiant),
+        " hors_pauses = COALESCE(?, hors_pauses), duree_figee = COALESCE(?, duree_figee)"
+        " WHERE id = ?",
+        (*(dates.get(c) for c in ("debut", "fin", "hors_pauses", "duree_figee")), identifiant),
     )
     for champ, (avant, apres) in changes.items():
         journal.write_journal(conn, "tache", identifiant, champ, avant, apres)
