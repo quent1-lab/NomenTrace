@@ -223,6 +223,39 @@ def augmenter_version(ref: sqlite3.Connection, numero: str) -> int:
         return ref.execute("SELECT version FROM commune WHERE numero = ?", (numero,)).fetchone()[0]
 
 
+def _fiche_a_placer(conn: sqlite3.Connection, nom: str, organisme: Path | None) -> dict | None:
+    """Fiche à remettre dans la liste du projet, None s'il a déjà ce fournisseur ; refus s'il ne
+    peut pas l'avoir. Ne fait que lire."""
+    from backend.services import fournisseurs_communs
+
+    ligne = db.fetch_one(conn, "SELECT archive FROM fournisseur WHERE nom = ?", (nom,))
+    libre = db.fetch_one(conn, "SELECT fournisseurs_libres FROM reglages_imposes WHERE id = 1")
+    if organisme is not None and libre and libre["fournisseurs_libres"]:
+        if ligne is not None and not ligne["archive"]:
+            return None
+        fiche = fournisseurs_communs.fiche_de_la_base(organisme, nom)
+        if fiche is None:
+            raise Conflit(f"Le fournisseur « {nom} » n'est plus dans la base de l'organisme.")
+        return fiche
+    if ligne is None:
+        raise Conflit(
+            f"Le fournisseur « {nom} » n'est pas dans la liste de ce"
+            " projet : vérifier la liste des fournisseurs de l'organisme."
+        )
+    return None
+
+
+def verifier_fournisseur(base: Path, projet: str, nom: str, organisme: Path | None) -> None:
+    """Avant toute écriture : la copie de ce projet pourra porter ce fournisseur."""
+    conn = db.connect(base, creer=False)
+    try:
+        _fiche_a_placer(conn, nom, organisme)
+    except Conflit as erreur:
+        raise Conflit(f"Projet « {projet} » : {erreur}") from erreur
+    finally:
+        conn.close()
+
+
 def _fournisseur_dans_le_projet(
     conn: sqlite3.Connection, commune: dict, organisme: Path | None
 ) -> None:
@@ -233,22 +266,9 @@ def _fournisseur_dans_le_projet(
     """
     from backend.services import fournisseurs_communs
 
-    nom = commune["fournisseur_nom"]
-    ligne = db.fetch_one(conn, "SELECT archive FROM fournisseur WHERE nom = ?", (nom,))
-    libre = db.fetch_one(conn, "SELECT fournisseurs_libres FROM reglages_imposes WHERE id = 1")
-    if organisme is not None and libre and libre["fournisseurs_libres"]:
-        if ligne is not None and not ligne["archive"]:
-            return
-        fiche = fournisseurs_communs.fiche_de_la_base(organisme, nom)
-        if fiche is None:
-            raise Conflit(f"Le fournisseur « {nom} » n'est plus dans la base de l'organisme.")
+    fiche = _fiche_a_placer(conn, commune["fournisseur_nom"], organisme)
+    if fiche is not None:
         fournisseurs_communs.placer_fiche(conn, fiche, f"commande commune {commune['numero']}")
-        return
-    if ligne is None:
-        raise Conflit(
-            f"Le fournisseur « {nom} » n'est pas dans la liste de ce"
-            " projet : vérifier la liste des fournisseurs de l'organisme."
-        )
 
 
 def assurer_copie(

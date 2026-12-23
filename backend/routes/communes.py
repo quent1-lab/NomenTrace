@@ -70,11 +70,22 @@ def list_fournisseurs(code: str, request: Request, compte: Compte, conn: ConnCom
     return communes.list_fournisseurs(communes.emplacements(conn, registre, dossier))
 
 
+def _arrondir_candidats(projets: list[dict]) -> list[dict]:
+    """Prix proposé à quatre décimales : repris dans une ligne, il se multiplie par les lots
+    (1 € TTC, 120 lots : 100 € HT, et non 99,60 €)."""
+    arrondis = round_output(projets)
+    for brut, arrondi in zip(projets, arrondis, strict=True):
+        for k, sortie in zip(brut["composants"], arrondi["composants"], strict=True):
+            if k["prix_lot_ht"] is not None:
+                sortie["prix_lot_ht"] = round(k["prix_lot_ht"], 4)
+    return arrondis
+
+
 @router.get("/candidats")
 def list_candidats_dossier(code: str, request: Request, compte: Compte, conn: ConnComptes) -> list:
     """Besoins de chaque projet, pour préparer une commune avant de la créer."""
     registre = request.app.state.registre
-    return round_output(communes.list_candidats(conn, registre, compte, code))
+    return _arrondir_candidats(communes.list_candidats(conn, registre, compte, code))
 
 
 @router.get("/{numero}")
@@ -116,7 +127,7 @@ def list_candidats(
     code: str, numero: str, request: Request, compte: Compte, conn: ConnComptes
 ) -> list:
     registre = request.app.state.registre
-    return round_output(communes.list_candidats(conn, registre, compte, code))
+    return _arrondir_candidats(communes.list_candidats(conn, registre, compte, code))
 
 
 @router.post("/{numero}/lignes", status_code=201)

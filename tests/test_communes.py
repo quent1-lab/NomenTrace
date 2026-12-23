@@ -1042,3 +1042,68 @@ def test_suivi_statut_retenu_sans_le_type(
     assert reponse.status_code == 200, reponse.text
     assert client.get(f"{URL}/CC-001").json()["type"] == "Commande"
     assert copie(app, "beta", "CC-001")["engagee"] == 1
+
+
+# --- Relecture de la v1.29 -----------------------------------------------------------------------
+
+
+def test_fournisseur_absent_d_un_projet_refuse_avant_ecriture(
+    app: FastAPI, client: TestClient
+) -> None:
+    """Le second projet n'a pas ce fournisseur : ni en-tête, ni copie dans le premier."""
+    a, b = composant(client, PROJET, "Farnell"), composant(client, "beta", None)
+    conn = db.connect(base(app, "beta"), creer=False)
+    try:
+        with db.transaction(conn):
+            conn.execute("UPDATE reglages_imposes SET propagation = 1")
+            conn.execute("UPDATE composant SET fournisseur_nom = NULL")
+            conn.execute("DELETE FROM fournisseur WHERE nom = 'Farnell'")
+            conn.execute("UPDATE reglages_imposes SET propagation = 0")
+    finally:
+        conn.close()
+    lignes = [ligne(PROJET, a, 1, 5.0), ligne("beta", b, 1, 5.0)]
+    reponse = client.post(URL, json={"fournisseur_nom": "Farnell", "lignes": lignes})
+    assert reponse.status_code == 409, reponse.text
+    assert client.get(URL).json()["communes"] == []
+    assert lire(app, PROJET, "SELECT COUNT(*) FROM commande WHERE commune IS NOT NULL") == [(0,)]
+
+
+def test_statut_refuse_visible_malgre_un_projet_hors_ligne(
+    app: FastAPI, client: TestClient, exemple: str
+) -> None:
+    assert client.patch(f"{URL}/{exemple}", json={"statut": "Devis recu"}).status_code == 200
+    beta = app.state.registre.projets.pop("beta")
+    try:
+        assert client.patch(f"{URL}/{exemple}", json={"statut": "Refuse"}).status_code == 200
+        (commune,) = client.get(URL).json()["communes"]
+        assert commune["statut_affiche"] == "Refuse"
+    finally:
+        app.state.registre.projets["beta"] = beta
+
+
+def test_prix_propose_precis_pour_un_gros_lot(app: FastAPI, client: TestClient) -> None:
+    """1 € TTC à 20 % : 120 lots au prix proposé font 100 € HT, pas 99,60 €."""
+    identifiant = composant(client, PROJET, "Farnell")
+    corps = {"pu_releve": 1, "base_prix_releve": "TTC", "qte_besoin": 120}
+    reponse = client.patch(f"/p/{PROJET}/api/composants/{identifiant}", json=corps)
+    assert reponse.status_code == 200, reponse.text
+    projets = {p["projet"]: p["composants"] for p in client.get(f"{URL}/candidats").json()}
+    (candidat,) = [c for c in projets[PROJET] if c["id"] == identifiant]
+    assert round(120 * candidat["prix_lot_ht"], 2) == 100.0
+
+
+def test_commune_lisible_malgre_une_base_illisible(
+    app: FastAPI, client: TestClient, exemple: str
+) -> None:
+    """Base abîmée pendant que le serveur tourne : son projet compte comme hors ligne."""
+    abimee = app.state.registre.projets["beta"].base
+    for journal in abimee.parent.glob(f"{abimee.name}-*"):
+        journal.unlink()
+    abimee.write_bytes(b"illisible" * 2000)
+    lue = client.get(f"{URL}/{exemple}")
+    assert lue.status_code == 200, lue.text
+    assert lue.json()["manquants"] == ["beta"]
+    assert client.get(f"{URL}/candidats").status_code == 200
+    modifiee = client.patch(f"{URL}/{exemple}", json={"montant_commande_ht": 410})
+    assert modifiee.status_code == 200, modifiee.text
+    assert modifiee.json()["synchronisation"]["manquants"] == ["beta"]

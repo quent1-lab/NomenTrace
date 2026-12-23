@@ -12,6 +12,7 @@ lit. Dans un projet, la copie est en lecture seule (déclencheurs de la migratio
 import logging
 import sqlite3
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from backend import db
@@ -117,19 +118,34 @@ def contexte_documents(
     return emp, participants
 
 
+def lisible(base: Path) -> bool:
+    """La base d'un projet en ligne s'ouvre encore ; abîmée depuis, il compte hors ligne."""
+    try:
+        conn = db.connect(base, creer=False)
+        try:
+            conn.execute("SELECT 1 FROM schema_version LIMIT 1").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as erreur:
+        journal_log.error("Base « %s » illisible : %s", base, erreur)
+        return False
+    return True
+
+
 def emplacements(conn: sqlite3.Connection, registre: Registre, dossier: dict) -> Emplacements:
     ref = registre.projets.get(reference.code_reference(dossier["code"]))
-    if ref is None:
+    if ref is None or not lisible(ref.base):
         raise ErreurMetier("La référence du dossier est hors ligne : réessayer plus tard.", 503)
     org = registre.projets.get(reference.code_organisme(dossier["organisme"]))
     codes = reference.projets_du_dossier(conn, dossier["code"])
+    en_ligne = {c for c in codes if c in registre.projets and lisible(registre.projets[c].base)}
     return Emplacements(
         dossier=dossier["code"],
         reference=ref.base,
         organisme=org.base if org else None,
-        projets={c: registre.projets[c].base for c in codes if c in registre.projets},
-        hors_ligne={c for c in codes if c not in registre.projets},
-        documents={c: registre.projets[c].documents for c in codes if c in registre.projets},
+        projets={c: registre.projets[c].base for c in codes if c in en_ligne},
+        hors_ligne=set(codes) - en_ligne,
+        documents={c: registre.projets[c].documents for c in codes if c in en_ligne},
     )
 
 
@@ -159,12 +175,13 @@ def _get(ref: sqlite3.Connection, numero: str, active: bool = True) -> dict:
 def statut_affiche(commune: dict) -> str:
     """Statut déduit des réceptions, sinon le statut saisi.
 
-    Le statut déduit s'écrit à la synchronisation : resté à celui du devis parce qu'un projet est
-    hors ligne, il ne doit pas cacher que la commande est passée (ou annulée).
+    Le statut déduit s'écrit à la synchronisation : resté en arrière parce qu'un projet est hors
+    ligne, il ne doit cacher ni une commande passée, ni un refus. Il ne compte donc que pour une
+    commande passée, où il suit les réceptions.
     """
     deduit, saisi = commune["statut_deduit"], commune["statut"]
     engagee = communes_sync.est_engagee(commune["type"], saisi)
-    if not deduit or communes_sync.est_engagee(commune["type"], deduit) != engagee:
+    if not (engagee and deduit and communes_sync.est_engagee(commune["type"], deduit)):
         return saisi
     return deduit
 
@@ -357,6 +374,7 @@ def create_commune(
     _check_statut(valeurs)
     lignes = valeurs.pop("lignes", [])
     _check_lignes(emp, lignes)
+    _check_fournisseur_des_projets(emp, valeurs["fournisseur_nom"], {x["projet"] for x in lignes})
     valeurs = {**valeurs, **commandes.type_au_statut(valeurs)}
     if valeurs.get("statut") in commandes.STATUTS_ENGAGES and not valeurs.get("date_commande"):
         valeurs["date_commande"] = date.today().isoformat()
@@ -459,6 +477,12 @@ def _check_projet(emp: Emplacements, projet: str) -> None:
         raise ErreurMetier(f"Le projet « {projet} » n'est pas dans ce dossier.")
 
 
+def _check_fournisseur_des_projets(emp: Emplacements, nom: str, projets: set[str]) -> None:
+    """Chaque projet qui rejoint la commune peut porter son fournisseur."""
+    for projet in sorted(projets):
+        communes_sync.verifier_fournisseur(emp.projets[projet], projet, nom, emp.organisme)
+
+
 def _check_lignes(emp: Emplacements, lignes: list[dict]) -> None:
     """Projets en ligne et composants actifs : à vérifier avant d'écrire dans plusieurs bases."""
     par_projet: dict[str, set[str]] = {}
@@ -552,10 +576,11 @@ def add_lignes(
         par_projet.setdefault(ligne["projet"], []).append(ligne)
     ref = _ouvrir_ref(emp, compte)
     try:
-        _get(ref, numero)
+        deja = set(communes_sync.lire_participants(ref, numero))
+        fournisseur = _get(ref, numero)["fournisseur_nom"]
+        _check_fournisseur_des_projets(emp, fournisseur, set(par_projet) - deja)
         communes_sync.augmenter_version(ref, numero)
         commune = _get(ref, numero)
-        deja = set(communes_sync.lire_participants(ref, numero))
         locaux = {p: _numero_local(ref, emp, commune, p, compte.nom) for p in par_projet}
         participants = communes_sync.lire_participants(ref, numero)
     finally:
