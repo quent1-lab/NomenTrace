@@ -88,6 +88,13 @@ function lendemain(iso) {
   return new Date(Date.parse(iso) + JOUR_MS).toISOString().slice(0, 10);
 }
 
+// Premier jour travaillé après une pause : une autre pause qui la suit ou la chevauche compte.
+function reprise(fin, pauses) {
+  let jour = lendemain(fin);
+  for (let p; (p = pauses.find((x) => x.debut <= jour && jour <= x.fin)); ) jour = lendemain(p.fin);
+  return jour;
+}
+
 function nbJours(debut, fin) {
   return Math.round((Date.parse(fin) - Date.parse(debut)) / JOUR_MS) + 1;
 }
@@ -154,19 +161,20 @@ async function montrerEffet({ titre, demande, bouton, appliquer, message, retour
   );
 }
 
-function ouvrirPause(pause, rafraichir, saisie = pause) {
+function ouvrirPause(pause, pauses, rafraichir, saisie = pause) {
+  const autres = pauses.filter((p) => p.id !== pause?.id);
   const debut = champDate("debut", saisie?.debut);
   const fin = champDate("fin", saisie?.fin);
-  const reprise = el("p", { class: "texte-doux", role: "status" });
+  const texteReprise = el("p", { class: "texte-doux", role: "status" });
   const majReprise = () => {
     const valide = debut.value && fin.value && fin.value >= debut.value;
-    reprise.textContent = valide ? `${pluriel(nbJours(debut.value, fin.value), "jour")} sans travail, reprise le ${formatDate(lendemain(fin.value))}.` : "Le travail reprend le lendemain du dernier jour.";
+    texteReprise.textContent = valide ? `${pluriel(nbJours(debut.value, fin.value), "jour")} sans travail, reprise le ${formatDate(reprise(fin.value, autres))}.` : "Le travail reprend le lendemain du dernier jour.";
   };
   debut.addEventListener("input", majReprise);
   fin.addEventListener("input", majReprise);
   majReprise();
   const lire = () => ({ nom: formulaire.nom.value.trim(), debut: debut.value, fin: fin.value });
-  const revenir = (valeurs) => () => ouvrirPause(pause, rafraichir, valeurs);
+  const revenir = (valeurs) => () => ouvrirPause(pause, pauses, rafraichir, valeurs);
   const retirer = () =>
     montrerEffet({
       titre: `Retirer « ${pause.nom} »`,
@@ -183,7 +191,7 @@ function ouvrirPause(pause, rafraichir, saisie = pause) {
     ligneChamp("Nom", champTexte("nom", saisie?.nom ?? "", { required: true, placeholder: "Vacances de Noël" }), { requis: true }),
     ligneChamp("Premier jour", debut, { requis: true }),
     ligneChamp("Dernier jour", fin, { requis: true }),
-    reprise,
+    texteReprise,
     el(
       "div",
       { class: "actions-formulaire" },
@@ -351,7 +359,7 @@ export async function afficherOngletPlanning(cible) {
   const rafraichir = () => afficherOngletPlanning(cible);
   const planning = await api.getPlanning();
   const pauses = planning.pauses.map((p) =>
-    ligneOuvrable(() => ouvrirPause(p, rafraichir), p.nom, [formatDate(p.debut), formatDate(p.fin), pluriel(nbJours(p.debut, p.fin), "jour"), formatDate(lendemain(p.fin))]),
+    ligneOuvrable(() => ouvrirPause(p, planning.pauses, rafraichir), p.nom, [formatDate(p.debut), formatDate(p.fin), pluriel(nbJours(p.debut, p.fin), "jour"), formatDate(reprise(p.fin, planning.pauses))]),
   );
   const periodes = planning.periodes.map((p) => ligneOuvrable(() => ouvrirPeriode(p, rafraichir), p.nom, [formatDate(p.debut), formatDate(p.fin)]));
   const jalons = planning.jalons.map((j) => ligneOuvrable(() => ouvrirJalon(j, rafraichir), j.nom, [formatDate(j.date), etatInstantane(j)]));
@@ -360,7 +368,7 @@ export async function afficherOngletPlanning(cible) {
     el(
       "section",
       { class: "panneau" },
-      el("div", { class: "planning-fiche__titre" }, el("h2", {}, "Pauses"), el("button", { type: "button", class: "bouton", onclick: () => ouvrirPause(null, rafraichir) }, "Nouvelle pause")),
+      el("div", { class: "planning-fiche__titre" }, el("h2", {}, "Pauses"), el("button", { type: "button", class: "bouton", onclick: () => ouvrirPause(null, planning.pauses, rafraichir) }, "Nouvelle pause")),
       table(["Nom", "Premier jour", "Dernier jour", "Durée", "Reprise"], pauses, "Aucune pause. Pendant une pause (vacances, fermeture), le travail s'arrête et tout ce qui suit est repoussé d'autant."),
     ),
     el(

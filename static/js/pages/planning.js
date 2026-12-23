@@ -12,7 +12,7 @@ import { aPermission, nomEquipe, nomProjet, reglagesImposes } from "../session.j
 import { afficherErreur, couleurCss, el, largeur, masquerErreur } from "../ui.js";
 import { TAILLES, construireSvg, gabarit, liensCritiques, telecharger } from "./planning_export.js";
 import { initiales, ouvrirFicheTache, ouvrirNouvelleTache, ouvrirOrganisation, ouvrirElement } from "./planning_fiche.js";
-import { vueLots, vueTelephone } from "./planning_taches.js";
+import { quitterFiche, vueLots, vueTelephone } from "./planning_taches.js";
 
 const JOUR_MS = 86400000;
 const LARGEUR_ARBRE = 392;
@@ -398,10 +398,12 @@ function barreFiltres() {
 function basculerChemin() {
   etat.critique = !etat.critique;
   if (cheminActif()) {
-    // Une chaîne coupée par le bord de la vue ne se lit pas : tout le projet, le temps de la voir.
-    etat.zoomAvant = etat.zoom;
+    // Une chaîne coupée par le bord de la vue ou par un filtre ne se lit pas : tout le projet, le
+    // temps de la voir.
+    etat.vueAvant = { zoom: etat.zoom, decalage: etat.decalage, mode: etat.mode, bascule: new Map(etat.bascule), filtres: { ...etat.filtres } };
     etat.zoom = "projet";
     etat.decalage = 0;
+    etat.filtres = { pole: "", personne: "", surveiller: false, sansTerminees: false };
     // Révéler les maillons même si le planning était replié au niveau des lots.
     for (const pole of etat.donnees.poles) {
       for (const lot of pole.lots) {
@@ -415,10 +417,13 @@ function basculerChemin() {
         }
       }
     }
-  } else if (etat.zoomAvant) {
-    // Rien n'est rendu si un autre zoom a été choisi entre-temps.
-    if (etat.zoom === "projet") etat.zoom = etat.zoomAvant;
-    etat.zoomAvant = null;
+  } else if (etat.vueAvant) {
+    // Ce qui a été changé entre-temps (zoom, dépliage, filtre) reste comme choisi.
+    const avant = etat.vueAvant;
+    if (etat.zoom === "projet") Object.assign(etat, { zoom: avant.zoom, decalage: avant.decalage });
+    if (etat.mode === avant.mode) etat.bascule = avant.bascule;
+    if (!Object.values(etat.filtres).some(Boolean)) etat.filtres = avant.filtres;
+    etat.vueAvant = null;
   }
   rendre();
 }
@@ -800,6 +805,7 @@ function contexteFiche() {
   const ctx = { donnees: etat.donnees, index: etat.index, recharger, rangsBlocs: etat.rangsBlocs };
   if (etat.vue === "taches" && !telephone.matches) {
     ctx.choisir = (id) => {
+      if (!quitterFiche(etat.selection)) return;
       const t = etat.index.taches.get(id);
       const parent = etat.index.parents.get(id);
       etat.selection = { lot: parent?.lot_id ?? t?.lot_id, tache: id };
@@ -829,6 +835,7 @@ function memoriser() {
 }
 
 function changer(modifs) {
+  if (!etat.mobile && etat.vue === "taches" && !quitterFiche(etat.selection)) return;
   // Un autre zoom ou une autre période repart de sa vue d'origine.
   if ("zoom" in modifs || "periode" in modifs) etat.decalage = 0;
   Object.assign(etat, modifs);
@@ -837,6 +844,11 @@ function changer(modifs) {
 }
 
 function filtrer(modifs) {
+  if (etat.vue === "taches" && !quitterFiche(etat.selection)) {
+    // Refusé : les filtres reprennent leur valeur, la fiche reste en place.
+    etat.conteneur.querySelector(".planning-filtres").replaceWith(barreFiltres());
+    return;
+  }
   Object.assign(etat.filtres, modifs);
   memoriser();
   rendre();

@@ -29,6 +29,20 @@ function choix(texte, action) {
   return el("button", { type: "button", class: "planning-choix", onclick: action }, texte);
 }
 
+// Quitter la fiche en cours : confirmé si une saisie n'est pas enregistrée.
+export function quitterFiche(selection) {
+  if (selection.modifiee && !window.confirm("Quitter cette tâche ? Les modifications non enregistrées seront perdues.")) return false;
+  selection.modifiee = false;
+  return true;
+}
+
+function suivreSaisie(fiche, selection) {
+  const noter = (e) => {
+    if (e.type === "click" ? e.target.closest(".planning-equipe button, .planning-puce__retirer") : e.target.type !== "search") selection.modifiee = true;
+  };
+  for (const type of ["input", "change", "click"]) fiche.addEventListener(type, noter, true);
+}
+
 // Une zone neuve par ouverture : une réponse tardive ne remplace jamais la fiche suivante.
 export function vueLots(ctx, selection, garde, poleFiltre) {
   const lots = el("aside", { class: "planning-colonne", "aria-label": "Lots" });
@@ -38,7 +52,11 @@ export function vueLots(ctx, selection, garde, poleFiltre) {
   const boutons = new Map();
   const parLot = new Map();
 
+  selection.modifiee = false;
+  suivreSaisie(fiche, selection);
+
   function choisir(id) {
+    selection.modifiee = false;
     selection.tache = id;
     for (const [cle, b] of boutons) b.setAttribute("aria-pressed", String(cle === id));
     const zone = el("div", { "aria-live": "polite" }, id ? "Chargement…" : "Sélectionnez une tâche.");
@@ -61,7 +79,7 @@ export function vueLots(ctx, selection, garde, poleFiltre) {
     liste.scrollTop = 0;
     boutons.clear();
     for (const t of taches) {
-      const b = choix(el("strong", {}, t.nom), () => choisir(t.id));
+      const b = choix(el("strong", {}, t.nom), () => { if (quitterFiche(selection)) choisir(t.id); });
       if (t.parent_id) b.classList.add("planning-choix--sous");
       b.append(resume(t, ctx), el("progress", { value: t.avancement, max: 100, "aria-label": "Avancement" }));
       boutons.set(t.id, b);
@@ -79,7 +97,7 @@ export function vueLots(ctx, selection, garde, poleFiltre) {
     for (const lot of pole.lots.filter(garde)) {
       const taches = lot.taches.filter(garde).flatMap((t) => [t, ...t.sous_taches.filter(garde)]);
       visibles.set(lot.id, { lot, taches });
-      const b = choix(`${lot.nom} · ${taches.length}`, () => choisirLot(lot.id));
+      const b = choix(`${lot.nom} · ${taches.length}`, () => { if (quitterFiche(selection)) choisirLot(lot.id); });
       parLot.set(lot.id, b);
       lots.append(b);
     }

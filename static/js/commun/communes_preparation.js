@@ -136,13 +136,17 @@ export async function preparerCommune(code, commune, terminer) {
     !commune && !fournisseurs.length ? el("p", { class: "texte-surveiller" }, "Aucun fournisseur validé dans cet organisme.") : null,
     contenu);
 
-  const selections = new Map();
+  // Un jeu de saisies par fournisseur : en changer puis revenir ne perd rien.
+  const parFournisseur = new Map();
+  let selections = new Map();
   let nom;
   function choisirFournisseur() {
     nom = commune?.fournisseur_nom ?? fournisseur.value;
     contenu.hidden = !nom;
-    selections.clear();
-    for (const p of projets.values()) {
+    const connues = parFournisseur.get(nom);
+    selections = connues ?? new Map();
+    parFournisseur.set(nom, selections);
+    if (!connues) for (const p of projets.values()) {
       selections.set(p.projet, { choix: p.composants
         .filter((k) => k.fournisseur_nom === nom && k.reste_a_commander_lots > 0)
         .map((k) => besoin(p, k, nom, actualiser)) });

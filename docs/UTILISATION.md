@@ -824,13 +824,14 @@ Une tâche déjà terminée garde ses dates. Un projet ne pose pas de pause lui-
 ### Le chemin critique
 
 Le bouton « Chemin critique » montre la chaîne de tâches qui fixe la date de fin : un retard sur
-l'une d'elles, au-delà de sa marge, repousse la fin. La vue passe à « Projet entier », la chaîne
+l'une d'elles, au-delà de sa marge, repousse la fin. La vue passe à « Projet entier », sans
+filtre, la chaîne
 ressort en violet avec un triangle devant chaque tâche et une flèche entre elles, et le reste
 s'estompe. Un bandeau la résume dans l'ordre, avec la marge entre deux tâches ou « commence trop
 tôt » ; chaque tâche s'y ouvre d'un clic. Le calcul suit les liens « Commence après » : sans
 lien, il n'y a pas de chemin, et le bandeau le dit. Une tâche sans lien qui finit plus tard que la
 chaîne y est signalée, car elle mérite souvent d'être reliée. Un second clic rend la vue
-précédente.
+précédente, filtres compris.
 
 ### L'onglet « Tâches »
 

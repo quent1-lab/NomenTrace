@@ -236,8 +236,9 @@ export const api = {
   retirerMembreOrganisme: (organisme, id) => requete("DELETE", `/api/organismes/${organisme}/membres/${id}`),
   getDossier: (code) => requete("GET", `/api/dossiers/${code}`),
   getRegistreAchats,
-  // Effet d'une pause sur les projets du dossier, sans rien écrire.
-  apercuPause: (code, valeurs) => requete("POST", `/api/dossiers/${code}/planning/pauses/apercu`, valeurs),
+  // Effet d'une pause sur les projets du dossier, sans rien écrire : hors de la référence, dont
+  // toute écriture relance la recopie des réglages dans les projets.
+  apercuPause: (code, valeurs) => requete("POST", `/api/dossiers/${code}/planning/pauses/apercu`, valeurs, { nu: true }),
   getPeriodesEnDouble: (code) => requete("GET", `/api/dossiers/${code}/planning/periodes-en-double`),
   archiverPeriodesEnDouble: (code, periodes) => requete("POST", `/api/dossiers/${code}/planning/periodes-en-double`, { periodes }),
   patchCommandeProjet: (projet, numero, modifs) => requete("PATCH", commandeProjet(projet, numero), modifs),
