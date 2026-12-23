@@ -2,7 +2,7 @@
 // Pendant l'envoi la cellule est grisée ; en cas d'échec l'ancienne valeur revient et
 // l'erreur s'affiche dans le bandeau.
 
-import { formatNombre, libelle, lireNombre } from "./format.js";
+import { formatNombre, formatPrixSaisi, libelle, lireNombre } from "./format.js";
 import { afficherErreur, el, masquerErreur } from "./ui.js";
 
 function lireEntier(texte) {
@@ -52,7 +52,7 @@ function construireEditeur(definition, composant) {
       class: "champ-cellule champ-cellule--nombre",
       type: "text",
       inputmode: "decimal",
-      value: composant[champ] === null ? "" : formatNombre(composant[champ], 2),
+      value: formatPrixSaisi(composant[champ]),
     });
     return {
       racine: input,

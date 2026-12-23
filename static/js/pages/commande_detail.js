@@ -4,7 +4,7 @@ import { api } from "../api.js";
 import { bandeauArchive } from "../archivage.js";
 import { sectionDocuments } from "../documents.js";
 import { editerCellule } from "../edition.js";
-import { aujourdhui, formatDate, formatLots, uniteLots, formatMontant, formatNombre, formatPourcent, libelle, lireNombre } from "../format.js";
+import { aujourdhui, formatDate, formatLots, uniteLots, formatMontant, formatNombre, formatPourcent, formatPrixSaisi, libelle, lireNombre } from "../format.js";
 import { champChoix, champComposant, ligneChamp, lireComposant, lireFormulaire, suivreModifications } from "../formulaire.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { lienRoute, naviguer } from "../router.js";
@@ -222,7 +222,7 @@ function formulaireAjout() {
     if (!choisi) return;
     // La ligne compte des lots : quantité et prix sont ceux du lot.
     qte.value = String(Math.max(1, choisi.reste_a_commander_lots));
-    pu.value = choisi.prix_lot_ht === null ? "" : formatNombre(choisi.prix_lot_ht, 2);
+    pu.value = formatPrixSaisi(choisi.prix_lot_ht);
     aide.textContent = `Reste à commander : ${formatLots(choisi.reste_a_commander_lots, choisi.qte_par_lot)}, PU HT estimé : ${formatMontant(choisi.prix_lot_ht) || "non chiffré"}`;
   });
   const formulaire = el("form", { class: "formulaire-ligne formulaire-ajout" }, composant, qte, pu, el("button", { type: "submit", class: "bouton" }, "Ajouter la ligne"), aide);
@@ -256,7 +256,7 @@ function ajoutCandidats() {
   const lignes = etat.candidats.map((k) => {
     const coche = el("input", { type: "checkbox", checked: !k.demandes_ouvertes.length, "aria-label": `Ajouter ${k.id}` });
     const qte = el("input", { class: "champ champ--nombre champ--court", type: "text", inputmode: "numeric", value: String(k.reste_a_commander_lots), "aria-label": `Quantité de ${k.id}` });
-    const pu = el("input", { class: "champ champ--nombre champ--court", type: "text", inputmode: "decimal", value: k.prix_lot_ht === null ? "" : formatNombre(k.prix_lot_ht, 2), "aria-label": `PU HT de ${k.id}` });
+    const pu = el("input", { class: "champ champ--nombre champ--court", type: "text", inputmode: "decimal", value: formatPrixSaisi(k.prix_lot_ht), "aria-label": `PU HT de ${k.id}` });
     return {
       k,
       coche,

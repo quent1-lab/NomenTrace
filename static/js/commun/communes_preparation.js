@@ -1,7 +1,7 @@
 // Préparation commune à la création et à l'ajout. Les saisies restent dans leurs
 // champs jusqu'à la réponse du serveur, y compris si une ligne est refusée.
 import { api } from "../api.js";
-import { formatLots, formatMontant, lireNombre } from "../format.js";
+import { formatLots, formatMontant, formatPrixSaisi, lireNombre } from "../format.js";
 import { champChoix, champNombre, champTexte, champZone, ligneChamp } from "../formulaire.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { el, idComposantSaisie, masquerErreur } from "../ui.js";
@@ -23,13 +23,8 @@ export function confirmerCommande(lignes, incomplet = false) {
     (incomplet ? "\nSeules les équipes en ligne sont comptées. Le total est incomplet." : ""));
 }
 
-// Un prix proposé peut avoir plus de deux décimales (conversion de TTC en HT).
 export function champPrix(prix) {
-  const champ = champNombre("pu_ht_devis", prix, 2, { placeholder: "Sans prix" });
-  if (prix != null && Math.abs(lireNombre(champ.value) - prix) > Number.EPSILON) {
-    champ.value = String(prix).replace(".", ",");
-  }
-  return champ;
+  return champNombre("pu_ht_devis", null, 2, { placeholder: "Sans prix", value: formatPrixSaisi(prix) });
 }
 
 function besoin(p, k, fournisseur, actualiser) {

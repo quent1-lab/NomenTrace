@@ -104,7 +104,8 @@ prix HT/TTC, sens) sont des contraintes `CHECK`.
 
 Les calculs métier vivent dans des vues, en pleine précision : **aucune vue n'arrondit**.
 L'arrondi à deux décimales se fait une seule fois, dans la réponse de l'API ou dans
-l'export.
+l'export. Seul le prix d'un lot (`prix_lot_ht`, `pu_ht_devis`) sort de l'API à six décimales :
+repris dans une ligne de commande, il se multiplie par le nombre de lots.
 
 Aucune vue ne lit non plus la date du jour directement : celles qui comparent une date à aujourd'hui (`en_retard` de `v_commande`, `nb_commandes_retard` de `v_pilotage`, `a_receptionner` de `v_reception_attendue`) lisent `v_aujourdhui` (migration 041), qui vaut `date_reference.jour` s'il est renseigné, la date du jour sinon. Les services qui datent un calcul (tableau de bord, planning) partent de la même date.
 

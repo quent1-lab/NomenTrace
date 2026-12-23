@@ -91,6 +91,13 @@ export function lireNombre(texte) {
   return /^-?\d+(\.\d+)?$/.test(nettoye) ? Number(nettoye) : Number.NaN;
 }
 
+// Prix dans un champ de saisie : deux décimales, ou toutes si elles comptent (conversion de TTC
+// en HT). Un champ arrondi fausserait la ligne une fois multiplié par les lots.
+export function formatPrixSaisi(prix) {
+  const texte = formatNombre(prix, 2);
+  return texte === "" || Math.abs(lireNombre(texte.replace("−", "-")) - prix) <= Number.EPSILON ? texte : String(prix).replace(".", ",");
+}
+
 // Les valeurs énumérées sont stockées sans accents ; l'interface les affiche accentuées.
 // Les listes paramétrables portent leur propre libellé (valeurs.js) ; cette table couvre
 // les listes figées.

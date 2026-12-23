@@ -18,7 +18,7 @@ de l'instance (`NOMENTRACE_PROJET`). Hors de l'API, `/` renvoie vers `/p/<code>/
 Les corps de requête et les réponses sont en JSON, sauf les dépôts de fichiers
 (`multipart/form-data`) et les téléchargements (classeurs Excel, archive zip, documents).
 Un champ inconnu dans un corps est refusé. Les montants sont en euros, hors taxes sauf
-mention contraire, arrondis à deux décimales dans les réponses ; les taux de TVA sont des
+mention contraire, arrondis à deux décimales dans les réponses, sauf le prix d'un lot (`prix_lot_ht`, `pu_ht_devis`), à six décimales parce qu'il se multiplie par les lots ; les taux de TVA sont des
 fractions (0,2 pour 20 %). Une ligne de commande compte des lots (`qte_commandee`, `qte_recue`, `pu_ht_devis` au prix
 d'un lot, `qte_par_lot` figé à sa création) ; un composant compte ses quantités en pièces.
 Changer `qte_par_lot` d'un composant chiffré sans `pu_releve` dans la même requête est
