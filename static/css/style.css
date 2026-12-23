@@ -3931,18 +3931,32 @@ body:not(.avec-suivi) .si-suivi {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.comparaison-dossiers:has(> :only-child),
 .commun > section:has(> .cadre-commun) {
   width: min(100%, 620px);
   margin-inline: auto;
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Sous une grille de deux dossiers, la section suivante reprend le bord et la largeur d'une colonne. */
+/* Un dossier seul sur sa rangée la remplit : achats à gauche, équipes à droite. */
 @media (min-width: 801px) {
-  .commun:has(.comparaison-dossiers > :nth-child(2)) > section:has(> .cadre-commun) {
-    width: calc((100% - var(--espace-3)) / 2);
-    margin-inline: 0;
+  .comparaison-dossiers > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .commun:not(.dossiers-reduits) .comparaison-dossiers > :last-child:nth-child(odd) > .detail-dossier {
+    grid-area: 1 / 2 / span 3;
+    border-inline-start: 1px solid var(--couleur-bordure);
+  }
+
+  .dossiers-reduits .comparaison-dossiers > :last-child:nth-child(odd) > .resume-alertes {
+    grid-column: 1 / -1;
+  }
+
+  .commun:has(.comparaison-dossiers) > section:has(> .cadre-commun) {
+    width: 100%;
   }
 }
 
@@ -8020,6 +8034,10 @@ body.mode-instantane {
 .registre__liste tbody tr {
   position: relative;
   background: var(--couleur-surface);
+}
+
+.registre__liste tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--couleur-ardoise-clair) 70%, var(--couleur-surface));
 }
 
 .registre__liste tbody tr:is(:hover, :focus-within) {
