@@ -604,6 +604,26 @@ def test_pas_de_double_reception(app: FastAPI, client: TestClient, passee: str) 
     assert len(_mouvements(app, "beta", passee)) == 1
 
 
+def test_reception_ligne_annulee_entre_temps_rien_ecrit(
+    app: FastAPI, client: TestClient, passee: str
+) -> None:
+    """La ligne de B est annulée pendant la saisie : le stock de A ne bouge pas non plus."""
+    ((ident_b, qte_b, _),) = _lignes_copie(app, "beta", passee)
+    lignes = [
+        {"projet": PROJET, "id": i, "qte": q, "qte_recue_lue": r}
+        for i, q, r in _lignes_copie(app, PROJET, passee)
+    ]
+    lignes.append({"projet": "beta", "id": ident_b, "qte": qte_b, "qte_recue_lue": 0})
+    annulation = client.patch(
+        f"{URL}/{passee}/lignes/beta/{ident_b}", json={"statut_ligne": "Annulee"}
+    )
+    assert annulation.status_code == 200, annulation.text
+    reponse = client.post(f"{URL}/{passee}/reception", json={"lignes": lignes})
+    assert reponse.status_code == 400
+    assert "annulée" in reponse.json()["erreur"]
+    assert _mouvements(app, PROJET, passee) == []
+
+
 def test_reception_du_projet_exige_la_quantite_lue(
     app: FastAPI, client: TestClient, passee: str
 ) -> None:

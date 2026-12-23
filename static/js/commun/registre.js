@@ -155,7 +155,7 @@ function ligne(c, equipe, ouvrir) {
         el("strong", {}, fournisseur), " ", el("code", {}, c.numero),
         el("small", {}, noms || "Aucune part disponible", c.commune ? " · Commune" : null), manquants(c),
         c.statut !== "Commande" ? badgeStatut(c) : null,
-        terminee(c) ? null : badgeAReceptionner(c)),
+        badgeAReceptionner(c)),
       el("span", { class: "achat-montant" },
         el("strong", {}, formatMontant(c.montant_ht) || "Inconnu"),
         el("small", {}, NATURES[c.nature_montant], " HT"),
@@ -175,8 +175,9 @@ function ligne(c, equipe, ouvrir) {
     el("td", { class: "nombre" }, montant(c, part)));
 }
 
+// Livrée d'après son statut, mais encore à entrer en stock : elle reste à traiter.
 function terminee(c) {
-  return c.statut === "Livre" || c.statut === "Refuse";
+  return c.statut === "Refuse" || (c.statut === "Livre" && !c.a_receptionner);
 }
 
 function livraisons(lignes, equipe, ouvrir) {

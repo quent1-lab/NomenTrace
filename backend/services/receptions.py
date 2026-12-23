@@ -94,6 +94,16 @@ def check_lue(ligne: dict, lue: int | None) -> None:
         )
 
 
+def check_a_recevoir(ligne: dict, lue: int | None) -> None:
+    """La ligne peut encore recevoir : ni annulée, ni reçue ailleurs depuis la saisie."""
+    if ligne["statut_ligne"] == "Annulee":
+        raise ErreurMetier(
+            f"{ligne['composant_id']} : ligne annulée, rien à réceptionner."
+            " Recharger la page avant de saisir."
+        )
+    check_lue(ligne, lue)
+
+
 def _entree(conn: sqlite3.Connection, ligne: dict, saisie: dict, reception: dict) -> dict:
     """Ce que la réception d'une ligne a ajouté au stock, pour le récapitulatif."""
     stock = conn.execute(
@@ -124,9 +134,7 @@ def receive_lignes(
         ligne = lignes.get(saisie["id"])
         if ligne is None:
             raise ErreurMetier(f"La ligne {saisie['id']} n'appartient pas à la commande {numero}.")
-        if ligne["statut_ligne"] == "Annulee":
-            raise ErreurMetier(f"La ligne {saisie['id']} est annulée : rien à réceptionner.")
-        check_lue(ligne, saisie.get("qte_recue_lue"))
+        check_a_recevoir(ligne, saisie.get("qte_recue_lue"))
         avertissement = _receive_line(conn, ligne, saisie, reception)
         if avertissement:
             avertissements.append(avertissement)

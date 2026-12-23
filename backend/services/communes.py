@@ -785,8 +785,8 @@ def receive_commune(
     cible: tuple[str, str],
     reception: dict[str, Any],
 ) -> dict:
-    """Réception depuis la commune : chaque projet reçoit ses lignes dans sa base. Les
-    quantités lues sont toutes vérifiées avant la première écriture."""
+    """Réception depuis la commune : chaque projet reçoit ses lignes dans sa base. Les lignes
+    et les quantités lues sont toutes vérifiées avant la première écriture."""
     code, numero = cible
     dossier = _dossier(conn, compte, code, ecriture=True)
     emp = emplacements(conn, registre, dossier)
@@ -841,7 +841,7 @@ def _verifier_lues(
             ligne = lignes.get(saisie["id"])
             if ligne is None:
                 raise Introuvable(f"Ligne {saisie['id']} introuvable.")
-            receptions.check_lue(ligne, saisie["qte_recue_lue"])
+            receptions.check_a_recevoir(ligne, saisie["qte_recue_lue"])
 
 
 # --- Frais --------------------------------------------------------------------------------------
