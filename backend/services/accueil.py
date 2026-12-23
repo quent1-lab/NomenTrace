@@ -173,7 +173,7 @@ def get_accueil(conn: sqlite3.Connection, registre: Registre, compte: Utilisateu
         conn, "SELECT code, nom FROM organisme WHERE archive = 0 ORDER BY nom"
     )
     dossiers = db.fetch_all(
-        conn, "SELECT code, organisme, nom FROM dossier WHERE archive = 0 ORDER BY nom"
+        conn, "SELECT code, organisme, nom, budget_ht FROM dossier WHERE archive = 0 ORDER BY nom"
     )
     cartes = {p["code"]: carte(conn, registre, compte, p) for p in projets}
     resultat = []
@@ -188,7 +188,11 @@ def get_accueil(conn: sqlite3.Connection, registre: Registre, compte: Utilisateu
                 achats = (
                     registre_achats.resume(conn, registre, compte, dos["code"]) if page else None
                 )
-                sous_dossiers.append({**dos, "page": page, "projets": liste, "achats": achats})
+                vue = {cle: dos[cle] for cle in ("code", "organisme", "nom")}
+                # L'enveloppe suit les achats : réservée, elle aussi, à qui ouvre la page.
+                if page:
+                    vue["enveloppe_ht"] = dos["budget_ht"]
+                sous_dossiers.append({**vue, "page": page, "projets": liste, "achats": achats})
         if sous_dossiers or voit_tout:
             resultat.append(
                 {

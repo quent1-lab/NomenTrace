@@ -162,7 +162,7 @@ def test_accueil_et_organisme_donnent_les_memes_totaux(
 ) -> None:
     _propre(client, PROJET, 30.0)
     registre = _registre(client)
-    attendu = {**registre["totaux"], "complet": True}
+    attendu = {**registre["totaux"], "complet": True, "alertes": []}
     (organisme,) = client.get("/api/accueil").json()["organismes"]
     assert organisme["dossiers"][0]["achats"] == attendu
     assert client.get("/api/organismes/meca").json()["dossiers"][0]["achats"] == attendu
@@ -170,7 +170,40 @@ def test_accueil_et_organisme_donnent_les_memes_totaux(
     creer_compte(app, "membre@ecole.test", "lecteur")
     (organisme,) = connecter(app, "membre@ecole.test").get("/api/accueil").json()["organismes"]
     assert organisme["dossiers"][0]["achats"] is None
+    assert "enveloppe_ht" not in organisme["dossiers"][0]
     # Référence hors ligne : la page tient, sans totaux.
     del app.state.registre.projets["ref-epreuve"]
     (organisme,) = client.get("/api/accueil").json()["organismes"]
     assert organisme["dossiers"][0]["achats"] is None
+
+
+def test_accueil_nomme_les_commandes_en_alerte_et_leurs_equipes(
+    app: FastAPI,  # noqa: F811
+    client: TestClient,  # noqa: F811
+    passee: str,  # noqa: F811
+) -> None:
+    """Une ligne par commande, la plus ancienne d'abord ; un compte sans accès au projet d'une
+    commande propre ne la voit pas."""
+    propre = _propre(client, "beta", 12.5)
+    client.patch(f"/p/beta/api/commandes/{propre}", json={"livraison_annoncee": "2020-01-01"})
+    client.patch(f"{URL}/{passee}", json={"livraison_annoncee": "2020-01-02"})
+    client.patch("/api/dossiers/epreuve", json={"budget_ht": 5000})
+    (organisme,) = client.get("/api/accueil").json()["organismes"]
+    dossier = organisme["dossiers"][0]
+    assert dossier["enveloppe_ht"] == 5000
+    alertes = dossier["achats"]["alertes"]
+    assert [(a["numero"], a["commune"], a["livraison_annoncee"]) for a in alertes] == [
+        (propre, False, "2020-01-01"),
+        (passee, True, "2020-01-02"),
+    ]
+    assert [p["projet"] for p in alertes[0]["projets"]] == ["beta"]
+    assert {p["projet"] for p in alertes[1]["projets"]} == {PROJET, "beta"}
+    assert all(a["en_retard"] and not a["a_receptionner"] for a in alertes)
+    identifiant = creer_compte(app, "equipe@ecole.test", "contributeur", permissions=("achats",))
+    conn = _comptes(app)
+    try:
+        hierarchie.add_responsable(conn, SERVEUR, "epreuve", identifiant)
+    finally:
+        conn.close()
+    (organisme,) = connecter(app, "equipe@ecole.test").get("/api/accueil").json()["organismes"]
+    assert [a["numero"] for a in organisme["dossiers"][0]["achats"]["alertes"]] == [passee]

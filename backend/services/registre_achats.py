@@ -155,6 +155,29 @@ def _totaux(lignes: list[dict]) -> dict[str, Any]:
     }
 
 
+def _alertes(lignes: list[dict]) -> list[dict]:
+    """Commandes en retard ou à réceptionner, la livraison la plus ancienne d'abord. Une commune
+    n'y est qu'une fois, avec les équipes dont la part est en alerte."""
+    alertes = [
+        {
+            "numero": x["numero"],
+            "fournisseur_nom": x["fournisseur_nom"],
+            "livraison_annoncee": x["livraison_annoncee"],
+            "commune": x["commune"],
+            "en_retard": bool(x["en_retard"]),
+            "a_receptionner": bool(x["a_receptionner"]),
+            "projets": [
+                {cle: p[cle] for cle in ("projet", "nom")}
+                for p in x["projets"]
+                if p["en_retard"] or p["a_receptionner"]
+            ],
+        }
+        for x in lignes
+        if x["en_retard"] or x["a_receptionner"]
+    ]
+    return sorted(alertes, key=lambda a: (a["livraison_annoncee"] or "9999", a["numero"]))
+
+
 def _a_acces(conn: sqlite3.Connection, compte: Utilisateur, projet: str) -> bool:
     if compte.admin_serveur:
         return True
@@ -164,13 +187,14 @@ def _a_acces(conn: sqlite3.Connection, compte: Utilisateur, projet: str) -> bool
 def resume(
     conn: sqlite3.Connection, registre: Registre, compte: Utilisateur, code: str
 ) -> dict | None:
-    """Totaux du registre pour la carte d'un dossier ; None si sa référence est hors ligne."""
+    """Totaux et commandes en alerte pour la carte d'un dossier ; None si sa référence est
+    hors ligne."""
     try:
         lu = get_registre(conn, registre, compte, code)
     except (ErreurMetier, sqlite3.Error) as erreur:
         journal_log.error("Achats du dossier « %s » illisibles : %s", code, erreur)
         return None
-    return {**lu["totaux"], "complet": lu["complet"]}
+    return {**lu["totaux"], "complet": lu["complet"], "alertes": _alertes(lu["commandes"])}
 
 
 def get_registre(
