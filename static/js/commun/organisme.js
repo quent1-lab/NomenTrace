@@ -1,13 +1,12 @@
 // L'organisme compare ses dossiers avant de présenter ses réglages et ses accès.
 
 import { api } from "../api.js";
-import { formatMontant } from "../format.js";
 import { champChoix, champTexte } from "../formulaire.js";
 import { encartInvitation } from "../invitation.js";
 import { fermerPanneau, ouvrirPanneau } from "../panneau.js";
 import { afficherErreur, el, masquerErreur } from "../ui.js";
 import {
-  PROFILS, afficherCompte, codeDepuis, formulairePanneau, ligneParametres,
+  PROFILS, afficherCompte, codeDepuis, formulairePanneau, icone, ligneParametres,
   panneauRepliable, reglage, signauxAchats, titreDossier, zoneSuppression,
 } from "./elements.js";
 
@@ -85,7 +84,7 @@ function panneauMembres(organisme, rafraichir) {
       el("span", { class: "membre__actions" }, profil, el("button", { type: "button", class: "bouton bouton--petit bouton--discret", onclick: retirer }, "Retirer")),
     );
   });
-  return panneauRepliable("membres", "Administrateurs de l'organisme",
+  return panneauRepliable("membres", "Administrateurs",
     lignes.length ? organisme.membres.map((m) => m.nom).join(", ") : "Aucun administrateur",
     el("button", { type: "button", class: "bouton bouton--discret", onclick: () => inviter(organisme, rafraichir) }, "Inviter"),
     lignes.length
@@ -101,9 +100,9 @@ const AIDE_FOURNISSEURS =
 function reglagesOrganisme(org, rafraichir) {
   const libres = Boolean(org.fournisseurs_libres);
   const unite = org.saisie_budget ?? "HT";
-  const liste = libres ? "Liste propre à chaque projet" : "Liste imposée par l'organisme";
-  const fournisseurs = ligneParametres("Ouvrir la liste des fournisseurs",
-    org.a_valider == null ? "Fiches et validation" : `Fiches et validation · ${org.a_valider} à valider`,
+  const liste = libres ? "Propre à chaque projet" : "Imposée par l'organisme";
+  const fournisseurs = ligneParametres("Fiches fournisseurs",
+    org.a_valider == null ? "Fiches et validation" : `${org.a_valider} à valider`,
     `/p/${org.fournisseurs}/#/parametres?onglet=fournisseurs`);
   if (!org.gestion) return fournisseurs;
 
@@ -118,7 +117,7 @@ function reglagesOrganisme(org, rafraichir) {
   return el("section", {},
     el("h2", {}, "Réglages de l'organisme"),
     el("div", { class: "familles-reglages" },
-      famille("nom", "Nom de l'organisme", org.nom,
+      famille("nom", "Nom de l'organisme", null,
         ["Nom", champTexte("nom", org.nom, { maxlength: "80" }), { requis: true }],
         (champs) => ({ nom: champs.nom.value.trim() })),
       famille("unite", "Saisie des budgets", `${unite} pour les dossiers et les projets`,
@@ -126,14 +125,14 @@ function reglagesOrganisme(org, rafraichir) {
           aide: "Les budgets restent calculés en HT. Chaque dossier applique son taux de TVA par défaut.",
         }], (champs) => ({ saisie_budget: champs.saisie_budget.value })),
       panneauMembres(org, rafraichir),
-      famille("liste", "Qui tient la liste des fournisseurs", liste,
+      famille("liste", "Liste des fournisseurs", liste,
         ["Fournisseurs", champChoix("fournisseurs_libres", [
           ["impose", "Liste imposée à tous les projets"], ["libre", "Liste propre à chaque projet"],
         ], libres ? "libre" : "impose"), { aide: AIDE_FOURNISSEURS }],
         (champs) => ({ fournisseurs_libres: champs.fournisseurs_libres.value === "libre" })),
       fournisseurs,
       org.compte.admin_serveur ? panneauRepliable("retrait", "Supprimer l'organisme",
-        `${org.nom} · ${org.dossiers.length} dossier(s) et la liste des fournisseurs`,
+        `${org.dossiers.length} dossier${org.dossiers.length > 1 ? "s" : ""} et la liste des fournisseurs`,
         zoneSuppression("Supprimer l'organisme", org.code,
           `Supprimer l'organisme « ${org.nom} », ses ${org.dossiers.length} dossier(s), tous leurs projets et sa liste de fournisseurs ?`,
           async (confirmation) => {
@@ -144,34 +143,26 @@ function reglagesOrganisme(org, rafraichir) {
 
 function bilanDossier(dossier) {
   const { enveloppe_ht: enveloppe, budget_ht: budgets } = dossier;
-  const depasse = enveloppe != null && budgets != null && budgets - enveloppe >= 0.005;
-  return el("section", { class: "panneau commun__dossier" },
+  return el("section", { class: "cadre-commun commun__dossier" },
     titreDossier(dossier, dossier.nb_projets),
-    signauxAchats(dossier.code, dossier.achats, enveloppe),
-    el("div", {},
-      el("div", { class: "ligne-budget" }, "Enveloppe HT",
-        el("strong", { class: enveloppe ? "" : "texte-doux" }, formatMontant(enveloppe) || "Non fixée")),
-      el("div", { class: "ligne-budget" }, "Budgets connus des projets HT",
-        el("strong", { class: depasse ? "texte-alerte" : budgets ? "" : "texte-doux" }, formatMontant(budgets) || "—")),
-      enveloppe > 0 && budgets != null
-        ? el("progress", { class: "barre barre--fine", max: enveloppe, value: budgets, "aria-label": "Enveloppe répartie" })
-        : null));
+    signauxAchats(dossier.code, dossier.achats, enveloppe, { enveloppe, budgets }));
 }
 
 export async function afficherOrganisme(code, { contenu, fil }) {
   const rafraichir = () => afficherOrganisme(code, { contenu, fil });
   const org = await api.getOrganisme(code);
-  afficherCompte(org.compte);
-  fil.replaceChildren(el("span", {}, org.nom));
+  afficherCompte(org.compte, { retour: { href: "/?accueil", titre: "Retour à l’accueil" } });
+  fil.replaceChildren();
   document.title = `${org.nom} · Nomentrace`;
   contenu.replaceChildren(
-    el("div", { class: "titre-section" },
+    el("div", { class: "titre-commun" },
       el("h1", {}, org.nom),
-      org.gestion ? el("button", { type: "button", class: "bouton bouton--discret", onclick: () => nouveauDossier(org, rafraichir) }, "Nouveau dossier") : null,
-      org.a_valider ? el("a", { class: "bouton bouton--discret", href: `/p/${org.fournisseurs}/#/parametres?onglet=fournisseurs` },
-        `${org.a_valider} fournisseur${org.a_valider > 1 ? "s" : ""} à valider`) : null),
-    org.dossiers.length
-      ? el("section", { class: "comparaison-dossiers", "aria-label": "Dossiers" }, org.dossiers.map(bilanDossier))
-      : el("p", { class: "texte-doux" }, "Aucun dossier."),
-    reglagesOrganisme(org, rafraichir));
+      org.gestion ? el("button", { type: "button", class: "bouton bouton--discret", onclick: () => nouveauDossier(org, rafraichir) }, icone("plus"), "Nouveau dossier") : null),
+    ...(org.a_valider ? [ el("a", { class: "bouton bouton--discret", href: `/p/${org.fournisseurs}/#/parametres?onglet=fournisseurs` },
+        `${org.a_valider} fournisseur${org.a_valider > 1 ? "s" : ""} à valider`)] : []),
+    el("div", { class: "commun-duo" },
+      org.dossiers.length
+        ? el("section", { class: "commun-pile", "aria-label": "Dossiers" }, org.dossiers.map(bilanDossier))
+        : el("p", { class: "texte-doux" }, "Aucun dossier."),
+      reglagesOrganisme(org, rafraichir)));
 }

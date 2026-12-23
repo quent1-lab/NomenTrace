@@ -14,7 +14,7 @@ import { tableAjoutStock } from "../recap_stock.js";
 import { reception } from "../reception.js";
 import { TYPES_COMMANDE } from "../valeurs.js";
 import { ouvrirSuivi } from "../pages/achats_suivi.js";
-import { afficherCompte, formulairePanneau } from "./elements.js";
+import { afficherCompte, formulairePanneau, icone, outil } from "./elements.js";
 import { champPrix, confirmerCommande, nomsManquants, preparerCommune, STATUTS_CHOISIS } from "./communes_preparation.js";
 
 function adresseCommune(dossier, numero) {
@@ -56,28 +56,34 @@ function ligneListe(code, c, achat) {
   const equipes = achat?.projets.map((p) => p.nom) ?? c.projets;
   const recu = achat?.qte_recue ?? c.qte_recue;
   const commande = achat?.qte_commandee ?? c.qte_commandee;
-  return el("tr", {},
-    el("td", { class: "code" }, el("a", { href: adresseCommune(code, c.numero) }, c.numero)),
-    el("td", {}, el("strong", {}, c.fournisseur_nom)),
-    el("td", {}, el("div", {}, equipes.join(", ") || "Aucune",
-      manquants.length ? el("div", { class: "texte-surveiller" }, `Hors ligne · ${manquants.join(", ")}`) : null)),
-    el("td", {}, badgeStatut({ statut: c.statut_affiche })),
-    el("td", {}, formatDate(c.livraison_annoncee) || "—"),
-    el("td", { class: "nombre" }, manquants.length ? "Incomplet" : quantites(recu, commande)),
-    el("td", { class: "nombre" }, manquants.length ? "—" : formatMontant(c.estime_ht) || "—"),
-    el("td", { class: "nombre" }, formatMontant(c.montant_commande_ht) || "—"));
+  const retard = achat?.en_retard;
+  const date = formatDate(c.livraison_annoncee);
+  return el("a", { class: "ligne-commune ligne-achat", href: adresseCommune(code, c.numero) },
+    el("div", { class: "commun-texte" },
+      el("strong", {}, c.fournisseur_nom || "Sans fournisseur"), " ", el("code", {}, c.numero),
+      el("small", {}, equipes.join(" + ") || "Aucune équipe"),
+      manquants.length ? el("small", { class: "texte-surveiller" }, `Hors ligne · ${manquants.join(", ")}`) : null,
+      badgeStatut({ statut: c.statut_affiche })),
+    el("div", { class: "achat-montant" },
+      c.montant_commande_ht == null ? null : el("strong", {}, `${formatMontant(c.montant_commande_ht)} réel HT`),
+      manquants.length || c.estime_ht == null ? null
+        : el(c.montant_commande_ht == null ? "strong" : "small", {}, formatMontant(c.estime_ht), " estimés HT"),
+      el("small", {}, manquants.length ? "Incomplet" : recu == null || commande == null ? "Quantités inconnues" : `Reçu ${quantites(recu, commande)}`),
+      el("small", { class: retard ? "texte-alerte" : "" }, date ? (retard ? "Retard · " : "Prévue le ") + date : "Sans date")),
+    icone("droite"));
 }
 
 export function panneauCommunes(code) {
-  const section = el("section", { class: "panneau" }, el("h2", {}, "Commandes communes"), el("p", { class: "texte-doux" }, "Chargement…"));
+  const section = el("section", { class: "liste-communes" }, el("h2", {}, "Commandes communes"), el("p", { class: "texte-doux" }, "Chargement…"));
   // Le registre porte les quantités. Une panne de sa lecture ne bloque pas la liste.
   Promise.all([api.getCommunes(code), api.getRegistreAchats(code).catch(() => null)])
     .then(([{ acheteur, suivi_actif: suiviActif, communes }, registre]) => {
       const achats = new Map(registre?.commandes.filter((a) => a.commune).map((a) => [a.numero, a]));
-      const entetes = ["Numéro", "Fournisseur", "Équipes", "Statut", "Livraison annoncée", "Reçu / commandé", "Estimé HT", "Réel HT"];
-      const filtres = el("div", { class: "actions" });
-      const liste = el("div");
       const vues = ["Toutes", "Devis", "En livraison", "Terminées"];
+      const filtre = champChoix("vue", vues, "Toutes");
+      filtre.setAttribute("aria-label", "Filtrer les commandes communes");
+      filtre.addEventListener("change", () => filtrer(filtre.value));
+      const liste = el("div");
       function filtrer(vue) {
         const selection = communes.filter(({ statut_affiche: statut }) => {
           if (vue === "Toutes") return true;
@@ -85,22 +91,22 @@ export function panneauCommunes(code) {
           if (["Commande", "Livre partiel"].includes(statut)) return vue === "En livraison";
           return vue === "Devis";
         });
-        for (const filtre of filtres.children) filtre.setAttribute("aria-pressed", String(filtre.textContent === vue));
-        liste.replaceChildren(selection.length
-          ? el("div", { class: "table-defilante" }, el("table", { class: "table" },
-              el("thead", {}, el("tr", {}, entetes.map((t, i) => el("th", { scope: "col", class: i >= 5 ? "nombre" : "" }, t)))),
-              el("tbody", {}, selection.map((c) => ligneListe(code, c, achats.get(c.numero))))))
-          : el("p", { class: "texte-doux" }, communes.length ? "Aucune commande pour ce filtre." : "Aucune commande commune."));
+        liste.replaceChildren(...(selection.length
+          ? selection.map((c) => ligneListe(code, c, achats.get(c.numero)))
+          : [el("p", { class: "texte-doux" }, communes.length ? "Aucune commande pour ce filtre." : "Aucune commande commune.")]));
       }
-      for (const vue of vues) filtres.append(bouton(vue, () => filtrer(vue)));
       filtrer("Toutes");
       const creer = () => preparerCommune(code, null, (c) => window.location.assign(adresseCommune(code, c.numero))).catch(afficherErreur);
+      const ajouter = outil("plus", "Nouvelle commande commune", creer);
+      ajouter.classList.remove("bouton--discret");
       section.replaceChildren(
-        el("div", { class: "titre-section" }, el("h2", {}, "Commandes communes"),
-          acheteur ? el("div", { class: "actions" },
-            suiviActif ? suivi(code, () => window.location.reload(), "Suivi du service achats") : null,
-            bouton("Nouvelle commande commune", creer, true)) : el("span", { class: "etiquette" }, "Lecture seule")),
-        ...(communes.length ? [filtres] : []), liste,
+        el("div", { class: "titre-commun" }, el("h2", {}, "Commandes communes"),
+          acheteur ? ajouter : el("span", { class: "etiquette" }, "Lecture seule")),
+        el("div", { class: "cadre-commun" },
+          communes.length || (acheteur && suiviActif) ? el("div", { class: "actions" },
+            communes.length ? filtre : null,
+            acheteur && suiviActif ? suivi(code, () => window.location.reload(), "Suivi du service achats") : null) : null,
+          liste),
         el("p", { class: "texte-doux texte-petit" }, registre
           ? "Chaque équipe compte sa part dans son engagé."
           : "Registre indisponible. Les quantités peuvent manquer."));
@@ -174,10 +180,14 @@ function prochaineAction(c) {
     case "Devis recu": return avancer("Valider le devis", "Devis valide");
     case "Devis valide": return avancer("Passer commande", "Commande");
     case "Commande":
-    case "Livre partiel":
-      if (c.type === "Commande" && lignes.some((l) => l.qte_recue < l.qte_commandee)) {
-        return bouton("Réceptionner", () => { etat.reception = true; rendre(); }, true);
-      }
+    case "Livre partiel": {
+      const n = lignes.filter((l) => l.qte_recue < l.qte_commandee).length;
+      if (c.type !== "Commande" || !n) return null;
+      const texte = n === 1 ? "Réceptionner la dernière ligne" : `Réceptionner les ${formatNombre(n)} lignes restantes`;
+      const lancer = bouton(texte, () => { etat.reception = true; rendre(); }, true);
+      lancer.classList.add("reception__lancer");
+      return lancer;
+    }
   }
   return null;
 }
@@ -436,9 +446,16 @@ function repartition() {
 
 function sectionReception() {
   return reception({
+    commande: etat.commune,
+    contexte: etat.commune.nom_dossier.nom,
+    auteur: etat.auteur,
     groupes: etat.commune.projets,
     dateInitiale: aujourdhui(),
-    identifiant: (l, projet) => idComposantSaisie(l.composant_id, { lien: l.lien_produit, projet }),
+    identifiant: (l, projet) => {
+      const id = idComposantSaisie(l.composant_id, { lien: l.lien_produit, projet });
+      if (!etat.acces.has(projet)) id.firstChild.replaceWith(el("code", {}, l.composant_id));
+      return id;
+    },
     annuler: () => { etat.reception = false; rendre(); },
     valider: async (livraison) => {
       // La commune ne transmet aux projets que les lignes reçues.
@@ -528,30 +545,27 @@ function blocSuivi() {
 function rendre() {
   const c = etat.commune;
   document.title = `${c.numero} · Nomentrace`;
-  etat.fil.replaceChildren(
-    el("a", { class: "bouton bouton--discret", href: `/o/${c.nom_dossier.organisme}/` }, c.nom_dossier.nom_organisme),
-    " › ",
-    el("a", { class: "bouton bouton--discret", href: `/d/${etat.code}/` }, c.nom_dossier.nom),
-    ` › ${c.numero}`,
-  );
   const titre = el("div", { class: "titre-section" },
     el("h1", {}, `${c.numero} · ${c.fournisseur_nom}`),
     el("span", { class: "etiquette" }, c.type), badgeStatut({ statut: c.statut_affiche }),
     c.archive ? el("span", { class: "etiquette" }, "Archivée") : null);
   const absence = c.manquants.length ? el("div", { class: "fiche__note", role: "status" },
     `Projets hors ligne · ${nomsManquants(c).join(", ")}. Les quantités sont incomplètes.`) : null;
+  if (c.compte) etat.auteur = c.compte.local ? "" : c.compte.nom;
   if (etat.reception) {
-    etat.contenu.replaceChildren(el("div", { class: "commune-fiche" }, titre, absence, sectionReception()));
+    etat.contenu.replaceChildren(el("div", { class: "commune-fiche" }, sectionReception()));
     return;
   }
   const reel = c.montant_commande_ht != null;
   const montant = reel ? c.montant_commande_ht : c.manquants.length ? null : c.estime_ht;
+  const action = prochaineAction(c);
+  const recevoir = action?.classList.contains("reception__lancer");
   etat.contenu.replaceChildren(el("div", { class: "commune-fiche commun__principal" },
-    el("section", { class: "panneau" }, titre, absence, etapes(c),
+    el("section", { class: "panneau" }, titre, absence, recevoir ? action : null, etapes(c),
       el("div", { class: "registre__part" },
         el("span", {}, `Livraison prévue · ${formatDate(c.livraison_annoncee) || "—"}`),
         montant == null ? null : el("strong", {}, `${reel ? "Réel" : "Estimé"} HT · ${formatMontant(montant)}`),
-        prochaineAction(c))),
+        recevoir ? null : action)),
     recapStock(),
     el("div", { class: "commun__colonnes" },
       el("div", { class: "commun__principal" }, repartition(), sectionLignes()),
@@ -567,7 +581,8 @@ export async function afficherCommune(code, numero, { contenu, fil }) {
   const [commune, dossier] = await Promise.all([api.getCommune(code, numero), api.getDossier(code)]);
   if (adresse !== window.location.hash) return;
   const acces = new Set(dossier.projets.filter((p) => p.acces && !p.hors_ligne).map((p) => p.code));
-  etat = { code, numero, contenu, fil, commune, acces, reception: false, recap: null };
-  afficherCompte(commune.compte);
+  etat = { code, numero, contenu, commune, acces, reception: false, recap: null };
+  afficherCompte(commune.compte, { retour: { href: "#/", titre: `Retour à ${commune.nom_dossier.nom}` } });
+  fil.replaceChildren();
   rendre();
 }

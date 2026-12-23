@@ -439,6 +439,7 @@ function formulaireFrais() {
 
 function modeReception() {
   return reception({
+    commande: etat.commande,
     groupes: [{ lignes: etat.lignes }],
     dateInitiale: aujourdhui(),
     auteur: nomAuteur(),
@@ -467,7 +468,7 @@ function recapStock() {
 }
 
 // Livrée (par son statut ou d'après le suivi du service achats) avec des lignes non reçues.
-function bandeauAReceptionner(c, receptionnable) {
+function bandeauAReceptionner(c) {
   if (!c.a_receptionner || etat.reception) return "";
   const origine = c.statut === "Livre"
     ? "Commande au statut « Livrée »"
@@ -476,7 +477,6 @@ function bandeauAReceptionner(c, receptionnable) {
     "div",
     { class: "a-receptionner" },
     el("span", {}, `${origine} : ${c.nb_lignes_a_recevoir} ligne(s) attendent leur entrée en stock.`),
-    receptionnable ? el("button", { type: "button", class: "bouton si-achats", onclick: () => { etat.reception = true; rendre(); } }, "Réceptionner le reste") : null,
   );
 }
 
@@ -563,12 +563,8 @@ function rendre() {
   const fil = el("p", { class: "fil" }, el("a", { href: "#/achats" }, "← Achats"));
   // Pendant une réception, elle seule à l'écran : au téléphone elle s'ouvre sous les yeux, et
   // aucune autre action ne redessine la page en effaçant ce qui est déjà saisi.
-  if (etat.reception) {
-    etat.conteneur.replaceChildren(
-      fil,
-      el("div", { class: "titre-page" }, el("h1", {}, c.numero), el("span", { class: "texte-doux" }, c.fournisseur_nom)),
-      modeReception(),
-    );
+  if (etat.reception && aPermission("achats")) {
+    etat.conteneur.replaceChildren(modeReception());
     return;
   }
   etat.conteneur.replaceChildren(
@@ -580,14 +576,17 @@ function rendre() {
       el(
         "div",
         { class: "actions" },
-        receptionnable ? el("button", { type: "button", class: "bouton si-achats", onclick: () => { etat.reception = true; rendre(); } }, "Réceptionner") : null,
+        receptionnable ? el("button", {
+          type: "button", class: "bouton si-achats reception__lancer", onclick: () => { etat.reception = true; rendre(); },
+        }, c.nb_lignes_a_recevoir === 1 ? "Réceptionner la dernière ligne"
+          : `Réceptionner les ${formatNombre(c.nb_lignes_a_recevoir)} lignes restantes`) : null,
         c.commune ? null : el("button", { type: "button", class: "bouton bouton--discret si-achats", onclick: () => ouvrirFormulaireCommande({ commande: c, fournisseurs: etat.fournisseurs, surEnregistre: recharger, surLivraison: ouvrirReceptionLivree }) }, "Modifier"),
         // Une commande qui a reçu des pièces reste dans la liste : archivée, son reçu sortirait des calculs.
         c.commune || etat.lignes.some((l) => l.qte_recue > 0) ? null : el("button", { type: "button", class: "bouton bouton--danger si-achats", onclick: archiver }, "Archiver"),
       ),
     ),
     bandeauCommune(c),
-    bandeauAReceptionner(c, receptionnable),
+    bandeauAReceptionner(c),
     recapStock(),
     infos(),
     etat.lignes.length && !c.commune ? sectionDemande() : "",

@@ -75,14 +75,18 @@ indique « Mode local » et tout est permis.
 
 La connexion est la même pour tous les projets du serveur. Celui qui n'a accès qu'à un
 projet arrive directement sur son tableau de bord. Les autres arrivent sur l'accueil, qui
-range leurs projets par organisme puis par dossier, en cartes : nom du projet et de
-l'équipe (« Épreuve · Alpha »), accès, avancement de l'approvisionnement, montant engagé et
-budget ; tant que rien n'est engagé, la carte montre à la place le coût estimé des
-composants. Qui a accès à la page d'un dossier voit aussi ses achats d'un coup d'œil : commandes
-en retard, à réceptionner, et engagé sur l'enveloppe. Un clic sur l'un de ces chiffres ouvre les
-commandes concernées. Le bouton « Vos projets » de l'en-tête y ramène depuis n'importe quel projet.
-Pour les administrateurs d'un organisme et le profil « Achats et stock », le titre de
-l'organisme porte une étiquette « N fournisseur(s) à valider » quand des fournisseurs
+range leurs projets par organisme puis par dossier, une ligne par projet : son nom, son montant
+engagé et son budget ; tant que rien n'est engagé, la ligne montre à la place le coût estimé des
+composants. Qui a accès à la page d'un dossier voit aussi ses achats : engagé sur l'enveloppe,
+commandes en retard et à réceptionner. Les dossiers qui ont une commande en retard passent en
+premier, puis ceux qui ont une commande à réceptionner. Le fournisseur concerné s'affiche à côté
+de l'équipe, et une commande commune a sa propre ligne sous les projets. Un clic sur un chiffre ouvre les
+commandes concernées ; le bouton « Commandes » d'une équipe ouvre les siennes. À partir de huit
+projets, deux boutons s'ajoutent : la loupe cherche un dossier ou un projet, et « Résumer les
+dossiers » masque les projets pour ne garder que les achats de chaque dossier. Le compte et la
+déconnexion sont dans le menu de l'en-tête. Le bouton « Vos projets » y ramène depuis n'importe quel projet.
+Pour les administrateurs d'un organisme et le profil « Achats et stock », la ligne de
+l'organisme indique « N fournisseur(s) à valider » quand des fournisseurs
 ajoutés par les projets attendent leur validation ; elle mène à la page de l'organisme.
 
 Trois rôles se partagent le travail. Le lecteur consulte tout et télécharge les exports
@@ -544,8 +548,8 @@ reçues : statut livré, ou statut commandé ou livré en partie avec une date d
 annoncée atteinte (posée par le suivi du service achats). Une commande qui attend
 seulement son colis ne l'est pas. L'écran Achats la marque d'un badge « à réceptionner » et
 propose la case « À réceptionner uniquement » (adresse `#/achats?recevoir=1`). Sur la page
-de la commande, un bandeau dit d'où vient la livraison et son bouton « Réceptionner le
-reste » ouvre la saisie ; `#/achats/NUMERO?reception=1` l'ouvre directement.
+de la commande, un bandeau dit d'où vient la livraison. Le bouton « Réceptionner » indique
+le nombre de lignes restantes. L'adresse `#/achats/NUMERO?reception=1` ouvre directement la saisie.
 
 Une ligne de commande compte des lots, au prix d'un lot : 3 lots de 100 vis à 12 € font
 36 €. Le document envoyé au fournisseur ne donne que le nombre de lots. La réception se
@@ -661,22 +665,28 @@ lues dont l'arrivée est acquise et qui ont encore des lignes à recevoir, avec 
 
 ### Recevoir
 
-Sur la page d'une commande, « Réceptionner » ouvre la saisie de la livraison : la date,
-la personne qui reçoit, et une tuile par ligne qui attend encore des pièces, avec ce qui est
-commandé, déjà reçu et ce qui reste. L'écran ne montre plus que la réception tant qu'elle n'est
-pas validée ou annulée.
+« Réceptionner » affiche les quantités attendues en pièces ou en lots. Aucune quantité
+n'est saisie d'avance. « Tout reçu » indique que la ligne est complète. Pour une livraison
+partielle, toucher la ligne, saisir la quantité ou utiliser « − » et « + », puis
+« Enregistrer ». Choisir « Rien reçu » pour un article absent. Le panneau indique les
+quantités commandées, déjà reçues et restantes, et les pièces qui entreront en stock.
+L'identifiant ouvre la fiche du composant.
 
-Rien n'est rempli d'avance : chaque ligne reste « À préciser » jusqu'à ce que « Tout reçu »,
-« Rien reçu », « − », « + » ou une quantité tapée dise ce qui est arrivé. La quantité ne dépasse
-pas le reste à recevoir. La barre du bas compte les lignes renseignées et les pièces à ajouter.
-« Vérifier la réception » récapitule chaque ligne avant d'écrire quoi que ce soit ; « Corriger »
-ramène à la tuile sans perdre la saisie, et « Valider » n'est possible qu'une fois toutes les
-lignes précisées.
+« Tout est arrivé » remplit les lignes vides avec le reste attendu. Après une première
+saisie, le bouton indique combien de lignes il va remplir. « Annuler le remplissage »
+conserve les corrections et les quantités saisies individuellement. « À saisir » montre
+les lignes à compléter ou à corriger. « Toutes les lignes » rétablit la liste.
 
-L'emplacement de chaque ligne est proposé d'après celui du composant. Un emplacement saisi
-sur une ligne range le composant à cet endroit. Le champ « Même emplacement pour tous » avec
-« Remplir les lignes vides » remplit d'un coup les lignes qui n'en ont pas, mais il ne range
-qu'un composant qui n'a encore aucun emplacement : il ne déplace jamais un composant déjà rangé.
+Toucher la date pour modifier la date, « Reçu par » ou l'emplacement commun. Chaque ligne
+propose l'emplacement connu du composant. L'emplacement commun s'applique aux lignes sans
+emplacement et ne déplace pas un composant déjà rangé. « Remplir les emplacements vides »
+copie ce lieu dans chaque champ vide. Un emplacement inscrit sur la ligne prime et range
+le composant à cet endroit.
+
+La barre du bas indique le nombre de pièces à ajouter. « Vérifier » ouvre le récapitulatif.
+Toucher une ligne pour la corriger. « Valider » exige une quantité entière sur chaque ligne,
+entre zéro et le reste attendu, et au moins une pièce reçue. Quitter une réception commencée
+demande confirmation.
 Une réception partielle est normale. Chaque réception crée un mouvement d'entrée en stock,
 et le statut de la commande passe tout seul à « livré en partie » ou « livré ». Une fois la
 réception validée, un panneau « Ajouté au stock » liste chaque composant entré, les pièces
@@ -1138,7 +1148,7 @@ association, une entreprise), le dossier (une édition d'une épreuve, par exemp
 projet (le robot d'une équipe). Organismes et dossiers se créent dans l'application : leur
 code d'adresse, choisi à la création, ne change plus ; leur nom, si.
 
-L'administrateur du serveur crée les organismes depuis l'accueil (« Nouvel organisme ») et
+L'administrateur du serveur crée les organismes depuis le menu de l'accueil (« Nouvel organisme ») et
 range les projets « hors dossier », par exemple le projet d'une instance d'avant cette
 version. La page d'un organisme compare d'abord ses dossiers (commandes en
 retard, à réceptionner, engagé, enveloppe et budgets des projets), puis présente ses réglages en
@@ -1149,18 +1159,20 @@ de trois profils, valables dans tous les projets de l'organisme : « Gestion com
 Un profil ne remplace pas le rôle qu'on a déjà dans un projet : le plus fort des deux
 s'applique.
 
-Le panneau « Budget » de la page d'un dossier montre son enveloppe budgétaire HT, la somme des budgets déjà connus de ses projets (« Budgets connus des projets ») et ce qui reste à répartir, ou le dépassement, en rouge. L'enveloppe se règle dans la ligne « Enveloppe du dossier » des réglages et peut rester vide. La page de l'organisme reprend l'enveloppe et les budgets connus des projets de chaque dossier. Quand l'organisme saisit en TTC, la page du dossier affiche ses budgets en TTC (enveloppe, réparti, reste, budget de chaque projet), avec le taux employé. Sur la page de l'organisme, la ligne « Saisie des budgets » choisit l'unité de saisie des budgets des dossiers et des projets, HT ou TTC : ils restent stockés et calculés en HT, et un montant saisi en TTC est converti au taux de TVA par défaut (celui des paramètres communs du dossier).
+Le premier panneau de la page d'un dossier montre l'engagé sur son enveloppe budgétaire HT, la somme des budgets déjà connus de ses projets (« Budgets des projets ») et ce qui reste à répartir, ou le dépassement, en rouge. L'enveloppe se règle dans la ligne « Enveloppe du dossier » des réglages et peut rester vide. La page de l'organisme reprend l'enveloppe et les budgets connus des projets de chaque dossier. Quand l'organisme saisit en TTC, la page du dossier affiche ses budgets en TTC (enveloppe, réparti, reste, budget de chaque projet), avec le taux employé. Sur la page de l'organisme, la ligne « Saisie des budgets » choisit l'unité de saisie des budgets des dossiers et des projets, HT ou TTC : ils restent stockés et calculés en HT, et un montant saisi en TTC est converti au taux de TVA par défaut (celui des paramètres communs du dossier).
 
-La page d'un dossier commence par les achats (en retard, à réceptionner, engagé, budget, commandes
-communes), présente ensuite ses projets en cartes, puis ses réglages en lignes. Une carte porte
-l'avancement du projet, son budget et son engagé (le coût estimé, marqué comme tel, tant que rien n'est engagé). « Nouveau projet » demande le nom d'équipe, le code d'adresse et le préfixe
+La page d'un dossier commence par les achats (engagé, budgets, en retard, à réceptionner), présente
+ensuite ses projets, une ligne chacun, puis les commandes communes. « Réglages du dossier », en
+dernier, ouvre les réglages dans un panneau. La ligne d'un projet porte l'avancement de son
+approvisionnement, son budget et son engagé (le coût estimé, marqué comme tel, tant que rien n'est engagé). « Nouveau projet » demande le nom d'équipe, le code d'adresse et le préfixe
 des identifiants (proposés à partir du nom d'équipe, figés ensuite) et, si l'on veut,
 l'adresse de l'administrateur du projet, qui reçoit un lien d'invitation. « Reprendre de »
 part d'un autre projet du dossier : le nouveau reçoit ses statuts d'appro et de choix et son
 arborescence d'ensembles, sans ses composants, ses commandes, son stock ni ses responsables.
 Le nom du projet vient du dossier quand celui-ci en donne un ; sinon la fenêtre demande aussi le nom du projet, que son administrateur pourra changer ensuite dans Paramètres › Projet. Le projet est aussitôt en ligne.
 
-Qui gère l'organisme trouve sous chaque projet le bouton « Renommer ou retirer ». Il y
+Qui gère l'organisme trouve à droite de chaque projet un menu « … », avec « Renommer ou retirer » et le
+budget. Il y
 change le nom d'équipe (le code d'adresse, lui, ne change pas) et y trouve « Retirer le
 projet », après confirmation. Un projet sans composant (archivés compris), sans commande,
 sans mouvement de stock et sans document est supprimé : une sauvegarde de sa base est prise,
@@ -1182,8 +1194,8 @@ du projet. Ces réglages communs se modifient depuis la page du dossier, ligne
 aussitôt recopiée dans tous les projets du dossier. Dans un projet rangé, ils restent
 visibles mais ne se modifient plus. Le budget global de chaque projet est un cas à part : tant que le dossier n'en
 a pas fixé, le projet règle le sien dans Paramètres › Projet, panneau « Réglages propres au
-projet » (avec le nom, quand le dossier le laisse libre), et la page du dossier ajoute
-« projet » après son montant. Fixé depuis la page du dossier, par le bouton « Fixer le budget »,
+projet » (avec le nom, quand le dossier le laisse libre), et le menu du projet, sur la page du
+dossier, indique « Budget fixé par le projet ». Fixé depuis ce menu, par « Fixer le budget »,
 le budget s'impose au projet. Effacé de la page du dossier, il est rendu au projet, qui garde
 le dernier montant. Restent propres à chaque projet : le budget cible et
 le responsable de chaque bloc, les statuts d'appro et de choix, les ensembles et le préfixe
@@ -1229,8 +1241,8 @@ dans un projet : une valeur que le dossier retire mais que le projet utilise est
 pas supprimée, et un bloc qui porte encore des composants reste en place. Un projet qui a
 un attribut de même code mais d'un autre type que celui du dossier ne peut pas y être rangé
 tant que la différence n'est pas réglée. Sorti d'un dossier, un projet garde ses réglages,
-redevenus les siens. La carte de chaque projet, sur la page du dossier, dit si ses
-réglages communs sont à jour.
+redevenus les siens. Sur la page du dossier, un projet dont les réglages communs ne sont pas à
+jour porte l'étiquette « Réglages communs en retard ».
 
 La case « Mettre en commun les composants », dans le panneau Dossier, autorise chaque équipe
 du dossier à se voir proposer, à la création d'un composant, les références des autres
@@ -1242,7 +1254,7 @@ n'a pas, et ne garde une caractéristique que si le projet a un attribut de mêm
 même type. Les membres des projets voient sur la page du dossier si elle est active.
 
 Les fournisseurs sont communs à tout l'organisme. Leur liste se tient depuis la page de
-l'organisme, bouton « Fournisseurs », par ses administrateurs aux profils « Gestion
+l'organisme, ligne « Fiches fournisseurs », par ses administrateurs aux profils « Gestion
 complète » et « Achats et stock » : création, fiches, validation, renommage, archivage,
 comparaison avec un classeur. Chaque modification est recopiée dans tous les projets de
 l'organisme, où la liste se consulte sans se modifier ; un fournisseur nouveau s'ajoute donc
@@ -1252,7 +1264,7 @@ chaque projet. Un fournisseur retiré de la liste reste archivé dans les projet
 citent. Au rangement d'un projet, ses fournisseurs absents de la liste la rejoignent ; pour
 un nom déjà présent, majuscules et accents mis à part, la fiche de l'organisme fait foi.
 
-La page de l'organisme règle aussi, à la ligne « Qui tient la liste des fournisseurs » :
+La page de l'organisme règle aussi, à la ligne « Liste des fournisseurs » :
 « Liste imposée à tous les projets » (le fonctionnement décrit ci-dessus) ou « Liste propre
 à chaque projet ». Dans ce second cas, la liste de l'organisme devient une base : chaque
 projet n'y garde que les fournisseurs dont il a besoin. Dans un projet, « Ajouter un
@@ -1268,7 +1280,7 @@ différente), avec le détail par projet.
 
 Quand des fournisseurs attendent leur validation, la page de l'organisme affiche, pour la
 gestion et le profil « Achats et stock », un bouton « N fournisseur(s) à valider »
-en tête, qui mène à la liste. Le même compte est repris par l'étiquette de
+en tête, qui mène à la liste. Le même compte est repris sur
 l'accueil.
 
 ### Les commandes communes
@@ -1279,7 +1291,7 @@ gère depuis la page du dossier, panneau « Commandes communes », par les respo
 achats du dossier et les administrateurs de l'organisme aux profils « Gestion complète » et
 « Achats et stock ». Les autres la consultent.
 
-« Nouvelle commande commune » demande le fournisseur, pris dans la liste de l'organisme, et montre
+Le bouton « + » (« Nouvelle commande commune ») demande le fournisseur, pris dans la liste de l'organisme, et montre
 aussitôt ce que chaque équipe a encore à lui commander. Tout est coché : on décoche, on ajuste les
 lots et les prix, et la part de chaque équipe se recalcule à côté. La commande se crée en une fois
 avec ses lignes ; si une ligne est refusée, rien n'est créé et la saisie reste. Si
@@ -1327,7 +1339,8 @@ La page d'un dossier porte un bouton « Commandes » : toutes les commandes de s
 commandes communes, sur un seul écran. En tête, les commandes en retard, à réceptionner et les
 devis en cours filtrent la liste d'un clic, à côté du montant engagé ; on filtre aussi par
 équipe, par statut, sur les communes, ou par numéro et fournisseur. Une commande commune tient
-sur une ligne, à son montant total, avec la part de l'équipe choisie. Un clic n'importe où sur la
+sur une ligne, à son montant total, avec la part de l'équipe choisie. Au téléphone, les commandes sont
+groupées par date de livraison, les retards d'abord, et le bouton « Filtres » ouvre les choix d'équipe, de statut et de communes. Un clic n'importe où sur la
 ligne ouvre la commande ; les responsables achats y changent le statut et les dates, valident un
 devis, déposent un document et réceptionnent, sans passer par la page du projet. Un projet hors
 ligne, ou dont les commandes ne vous sont pas ouvertes, est nommé en tête et les totaux sont
@@ -1335,9 +1348,9 @@ annoncés partiels.
 
 Une commande commune passée se reçoit des deux côtés. Sur sa page, « Réceptionner » montre
 les lignes de tous les projets ; chacune entre dans le stock de son projet. Dans un projet,
-« Réceptionner » sur sa propre commande reçoit ses seules lignes. Sur la commune, chaque
-ligne propose l'emplacement du composant dans son projet, et « Même
-emplacement pour tous » remplit les lignes vides ; le panneau « Ajouté au stock » indique
+« Réceptionner » sur sa propre commande reçoit ses seules lignes. Sur la commune, les lignes
+sont groupées par équipe. Toucher la date pour renseigner « Reçu par » et l'emplacement
+commun. Le panneau « Ajouté au stock » indique
 le projet de chaque entrée. Une ligne reçue d'un côté
 ne peut pas l'être une seconde fois de l'autre : si une réception est passée entre
 l'ouverture de la saisie et sa validation, Nomentrace la refuse et demande de recharger la

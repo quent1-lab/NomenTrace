@@ -15,6 +15,10 @@ import {
 } from "../ui.js";
 import { STATUTS_COMMANDE } from "../valeurs.js";
 
+import { icone, outil, recherche } from "./elements.js";
+
+export const telephone = window.matchMedia("(max-width: 800px)");
+
 const DATES = [
   ["date_demande", "Demande"],
   ["date_reception_devis", "Devis reçu"],
@@ -47,24 +51,23 @@ function perimetre(r) {
 
 function reperes(r, filtres, filtrer) {
   const t = r.totaux;
-  function repere(cle, titre, nombre, classe, detail) {
+  function repere(cle, titre, nombre, classe) {
     const actif = filtres.vue === cle;
     return el("button", {
       type: "button", class: "registre__repere", "aria-pressed": String(actif),
       onclick: () => filtrer({ vue: actif ? "" : cle }),
-    }, titre, el("strong", { class: nombre ? classe : "texte-doux" }, formatNombre(nombre)), detail);
+    }, el("strong", { class: nombre ? classe : "texte-doux" }, formatNombre(nombre)), " ", titre);
   }
-  return el("div", { class: "registre__reperes" },
-    repere("retard", "En retard", t.nb_en_retard, "texte-alerte"),
-    repere("reception", "À réceptionner", t.nb_a_receptionner, "texte-surveiller"),
-    el("div", { class: "registre__repere" }, "Engagé HT", el("strong", {}, formatMontant(t.engage_ht)),
-      el("small", {}, `dont ${formatMontant(t.dont_estime_ht)} estimés`)),
-    repere("devis", "Devis en cours", r.commandes.filter(devis).length, "texte-doux",
-      el("small", {}, `${formatMontant(t.devis_ht)} HT hors engagé`)));
-}
-
-function recherche(texte) {
-  return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  return el("div", { class: "commun-pile" },
+    el("div", { class: "registre__totaux" },
+      el("span", {}, "Engagé HT · ", el("strong", {}, formatMontant(t.engage_ht)),
+        t.dont_estime_ht != null && Math.abs(t.dont_estime_ht - t.engage_ht) >= 0.005
+          ? el("small", {}, `dont ${formatMontant(t.dont_estime_ht)} estimés`) : null),
+      el("small", {}, `Devis hors engagé · ${formatMontant(t.devis_ht)}`)),
+    el("div", { class: "registre__reperes" },
+      repere("retard", "en retard", t.nb_en_retard, "texte-alerte"),
+      repere("reception", "à réceptionner", t.nb_a_receptionner, "texte-surveiller"),
+      repere("devis", "devis", r.commandes.filter(devis).length, "texte-doux")));
 }
 
 function selection(r, f) {
@@ -74,13 +77,14 @@ function selection(r, f) {
     (!f.equipe || c.projets.some((p) => p.projet === f.equipe)) &&
     (!f.statut || c.statut === f.statut) &&
     (!f.communes || c.commune) &&
+    (f.vue !== "alertes" || c.en_retard || c.a_receptionner) &&
     (f.vue !== "retard" || c.en_retard) &&
     (f.vue !== "reception" || c.a_receptionner) &&
     (f.vue !== "engage" || c.engagee) &&
     (f.vue !== "devis" || devis(c)));
 }
 
-function barreFiltres(r, f, filtrer, effacer) {
+function barreFiltres(r, f, filtrer, effacer, etatFiltres) {
   // Une session de frappe occupe une seule entrée dans l'historique.
   let saisie = false;
   const champ = champTexte("q", f.q, {
@@ -99,10 +103,20 @@ function barreFiltres(r, f, filtrer, effacer) {
   }
   const communes = bouton("Communes", () => filtrer({ communes: f.communes ? "" : "1" }));
   communes.setAttribute("aria-pressed", String(Boolean(f.communes)));
-  return el("div", { class: "registre__filtres" }, champ,
-    choix("equipe", "Toutes les équipes", r.projets.map((p) => [p.code, p.nom])),
-    choix("statut", "Tous les statuts", STATUTS_COMMANDE), communes,
-    bouton("Effacer les filtres", effacer));
+  const nombre = [f.equipe, f.statut, f.communes].filter(Boolean).length;
+  const bascule = bouton("", () => {
+    etatFiltres.ouvert = !etatFiltres.ouvert;
+    bascule.setAttribute("aria-expanded", String(etatFiltres.ouvert));
+  });
+  bascule.classList.add("registre__bascule");
+  bascule.setAttribute("aria-expanded", String(etatFiltres.ouvert));
+  bascule.setAttribute("aria-controls", "choix-registre");
+  bascule.append(icone("filtre"), nombre ? `Filtres (${nombre})` : "Filtres");
+  return el("div", { class: "registre__filtres" }, champ, bascule,
+    el("div", { id: "choix-registre" },
+      choix("equipe", "Toutes les équipes", r.projets.map((p) => [p.code, p.nom])),
+      choix("statut", "Tous les statuts", STATUTS_COMMANDE), communes),
+    outil("fermer", "Effacer les filtres", effacer));
 }
 
 function etat(c) {
@@ -112,11 +126,12 @@ function etat(c) {
 }
 
 function quantites(c) {
+  if (c.qte_recue == null || c.qte_commandee == null) return "Inconnu";
   return `${formatNombre(c.qte_recue)} / ${formatNombre(c.qte_commandee)}`;
 }
 
 function montant(c, part) {
-  return el("div", {}, el("strong", {}, formatMontant(c.montant_ht)),
+  return el("div", {}, el("strong", {}, formatMontant(c.montant_ht) || "Inconnu"),
     el("small", { class: "texte-doux" }, NATURES[c.nature_montant]),
     part ? el("small", {}, `dont ${formatMontant(part.montant_ht)} pour ${part.nom}`) : null);
 }
@@ -130,40 +145,78 @@ function ligne(c, equipe, ouvrir) {
   const part = c.commune && c.projets.find((p) => p.projet === equipe);
   const noms = c.projets.map((p) => p.nom).join(", ");
   const fournisseur = c.fournisseur_nom || "Sans fournisseur";
-  // Le bouton natif couvre la ligne entière, y compris en présentation carte.
-  const numero = el("button", {
-    type: "button", class: "registre__numero code", onclick: () => ouvrir(c),
+  const action = {
+    type: "button", onclick: () => ouvrir(c), "data-commande": `${projetPropre(c)}/${c.numero}`,
     "aria-label": [`Voir le détail de ${c.numero}`, noms, fournisseur].filter(Boolean).join(" · "),
-  }, c.numero);
+  };
+  if (telephone.matches) {
+    return el("button", { ...action, class: "ligne-commune ligne-achat" },
+      el("span", { class: "commun-texte" },
+        el("strong", {}, fournisseur), " ", el("code", {}, c.numero),
+        el("small", {}, noms || "Aucune part disponible", c.commune ? " · Commune" : null), manquants(c),
+        c.statut !== "Commande" ? badgeStatut(c) : null,
+        terminee(c) ? null : badgeAReceptionner(c)),
+      el("span", { class: "achat-montant" },
+        el("strong", {}, formatMontant(c.montant_ht) || "Inconnu"),
+        el("small", {}, NATURES[c.nature_montant], " HT"),
+        part ? el("small", {}, `dont ${formatMontant(part.montant_ht)} pour ${part.nom}`) : null,
+        el("small", {}, c.manquants.length ? "Réception incomplète" : `Reçu ${quantites(c)}`)),
+      icone("droite"));
+  }
+  const numero = el("button", { ...action, class: "registre__numero code" }, c.numero);
   return el("tr", {},
     el("td", {}, numero, c.commune ? el("small", {}, "Commune") : null),
     el("td", {}, noms || "Aucune part disponible", manquants(c)),
     el("td", {}, el("strong", {}, fournisseur)),
     el("td", {}, etat(c)),
-    el("td", { "data-titre": "Commande" }, formatDate(c.date_commande) || "—"),
-    el("td", { "data-titre": "Livraison prévue" }, formatDate(c.livraison_annoncee) || "—"),
-    el("td", { class: "nombre", "data-titre": "Reçu / commandé" }, quantites(c)),
-    el("td", { class: "nombre", "data-titre": "Montant HT" }, montant(c, part)));
+    el("td", {}, formatDate(c.date_commande) || "—"),
+    el("td", {}, formatDate(c.livraison_annoncee) || "—"),
+    el("td", { class: "nombre" }, quantites(c)),
+    el("td", { class: "nombre" }, montant(c, part)));
+}
+
+function terminee(c) {
+  return c.statut === "Livre" || c.statut === "Refuse";
+}
+
+function livraisons(lignes, equipe, ouvrir) {
+  const groupes = new Map();
+  for (const c of lignes) {
+    const date = c.livraison_annoncee;
+    const cle = terminee(c) ? "3" : !date ? "2" : (c.en_retard ? "0" : "1") + date;
+    if (!groupes.has(cle)) groupes.set(cle, []);
+    groupes.get(cle).push(c);
+  }
+  return el("div", { class: "commun-pile" }, [...groupes.keys()].sort().map((cle) => {
+    const retard = cle.startsWith("0");
+    const titre = cle === "3" ? "Terminées" : cle === "2" ? "Sans date" : `Livraison du ${formatDate(cle.slice(1))}`;
+    return el("section", {},
+      el("h2", { class: retard ? "texte-alerte" : "" }, icone("calendrier"), titre,
+        retard ? el("span", { class: "puce-fiche puce-fiche--alerte" }, "En retard") : null),
+      el("div", { class: "cadre-commun" }, groupes.get(cle).map((c) => ligne(c, equipe, ouvrir))));
+  }));
 }
 
 function resultats(r, f, ouvrir) {
   const lignes = selection(r, f);
   // Sans exclusion, conserver la précision du cumul serveur avant arrondi.
-  const engage = lignes.length === r.totaux.nb ? r.totaux.engage_ht
+  const tout = lignes.length === r.totaux.nb;
+  const engage = tout ? r.totaux.engage_ht
     : lignes.reduce((total, c) => total + (c.engagee ? c.montant_ht : 0), 0);
   const titres = ["Numéro", "Équipe", "Fournisseur", "Statut", "Commande", "Livraison prévue", "Reçu / commandé", "Montant HT"];
-  return [
-    el("div", { class: "registre__bilan", role: "status" },
-      el("strong", {}, f.vue === "engage" ? "Commandes engagées" : "Commandes affichées",
-        ` · ${formatNombre(lignes.length)} sur ${formatNombre(r.totaux.nb)}`),
-      el("span", {}, "Engagé de la sélection HT · ", el("strong", {}, formatMontant(engage))),
-      f.equipe && lignes.some((c) => c.commune) ? el("small", {}, "Communes comptées en totalité") : null),
-    lignes.length ? el("div", { class: "registre__liste" },
-      el("table", { class: "table" },
-        el("thead", {}, el("tr", {}, titres.map((t, i) => el("th", { scope: "col", class: i >= 6 ? "nombre" : "" }, t)))),
-        el("tbody", {}, lignes.map((c) => ligne(c, f.equipe, ouvrir)))))
-      : el("p", { class: "etat-vide" }, "Aucune commande à afficher."),
-  ];
+  const nombre = formatNombre(lignes.length);
+  const titre = f.vue === "engage" ? "Commandes engagées" : f.vue === "alertes" ? "Commandes en alerte" : "";
+  const bilan = el("div", { class: "registre__bilan", role: "status" },
+    el("strong", {}, titre ? titre + " · " : "",
+      tout && !titre ? `${nombre} commande${lignes.length > 1 ? "s" : ""}` : `${nombre} sur ${formatNombre(r.totaux.nb)}`),
+    !tout ? el("span", {}, "Sélection engagée HT · ", el("strong", {}, formatMontant(engage))) : null,
+    f.equipe && lignes.some((c) => c.commune) ? el("small", {}, "Communes comptées en totalité") : null);
+  if (!lignes.length) return [bilan, el("p", { class: "etat-vide" }, "Aucune commande à afficher.")];
+  if (telephone.matches) return [bilan, livraisons(lignes, f.equipe, ouvrir)];
+  return [bilan, el("div", { class: "registre__liste" },
+    el("table", { class: "table" },
+      el("thead", {}, el("tr", {}, titres.map((t, i) => el("th", { scope: "col", class: i >= 6 ? "nombre" : "" }, t)))),
+      el("tbody", {}, lignes.map((c) => ligne(c, f.equipe, ouvrir)))))];
 }
 
 function formulaireStatut(code, c, initial, retour, actualiser) {
@@ -223,11 +276,19 @@ async function documents(code, c, retour, actualiser) {
 
 async function recevoir(dossier, c, retour, actualiser) {
   const projet = projetPropre(c);
-  const groupes = c.commune ? (await api.getCommune(dossier.code, c.numero)).projets
-    : [{ lignes: await api.getLignesProjet(projet, c.numero) }];
+  const commande = c.commune ? await api.getCommune(dossier.code, c.numero) : c;
+  const groupes = c.commune ? commande.projets : [{ lignes: await api.getLignesProjet(projet, c.numero) }];
   return reception({
-    groupes, dateInitiale: aujourdhui(), auteur: c.commune ? null : dossier.compte.nom,
-    identifiant: (l, p) => idComposantSaisie(l.composant_id, { lien: l.lien_produit, projet: p || projet }),
+    commande, contexte: c.commune ? dossier.nom : c.projets[0].nom,
+    groupes, dateInitiale: aujourdhui(), auteur: dossier.compte.local ? "" : dossier.compte.nom,
+    identifiant: (l, p) => {
+      const code = p || projet;
+      const id = idComposantSaisie(l.composant_id, { lien: l.lien_produit, projet: code });
+      if (!dossier.projets.some((e) => e.code === code && e.acces && !e.hors_ligne)) {
+        id.firstChild.replaceWith(el("code", {}, l.composant_id));
+      }
+      return id;
+    },
     annuler: retour,
     valider: async (livraison) => {
       const resultat = c.commune
@@ -295,9 +356,11 @@ function fiche(dossier, c, acheteur, actualiser) {
 export function creerRegistre(dossier, contenu) {
   const liste = el("div", { class: "registre__resultats" });
   const cadre = el("section", { class: "registre", "aria-label": "Commandes du dossier" });
-  const titre = el("div", { class: "titre-section" },
-    el("h1", {}, `Commandes · ${dossier.nom}`),
-    el("a", { class: "bouton bouton--discret", href: "#/" }, "Retour au dossier"));
+  const titre = el("div", { class: "titre-commun" },
+    el("h1", {}, "Commandes", el("small", {}, dossier.nom)),
+    el("a", { class: "bouton bouton--discret", href: `/o/${dossier.organisme.code}/`,
+      "aria-label": `Organisme · ${dossier.organisme.nom}` }, icone("ecole"), "Organisme"));
+  const etatFiltres = { ouvert: false };
   contenu.replaceChildren(cadre);
   let registre;
   let filtres;
@@ -323,8 +386,16 @@ export function creerRegistre(dossier, contenu) {
     }
   }
 
+  function retrouver(cle) {
+    const ligne = [...liste.querySelectorAll("[data-commande]")].find((b) => b.dataset.commande === cle);
+    ligne?.focus({ preventScroll: true });
+  }
+
   function rendreListe() {
+    if (!registre || !actif()) return;
+    const cle = document.activeElement.dataset.commande;
     liste.replaceChildren(...resultats(registre, filtres, ouvrir));
+    if (cle) retrouver(cle);
   }
 
   function ouvrir(c) {
@@ -378,7 +449,7 @@ export function creerRegistre(dossier, contenu) {
       adresseListe = adresse;
       const alerte = perimetre(registre);
       cadre.replaceChildren(titre, ...(alerte ? [alerte] : []), reperes(registre, filtres, filtrer),
-        barreFiltres(registre, filtres, filtrer, () => filtrer(null)), liste);
+        barreFiltres(registre, filtres, filtrer, () => filtrer(null), etatFiltres), liste);
       rendreListe();
       liste.lastElementChild.scrollTop = defilement;
     }
@@ -386,8 +457,7 @@ export function creerRegistre(dossier, contenu) {
     if (commande) montrerCommande(commande);
     else if (numero) afficherErreur("Cette commande n’est plus disponible dans le registre.");
     else if (derniereCommande) {
-      const index = selection(registre, filtres).indexOf(derniereCommande);
-      liste.querySelectorAll(".registre__numero")[index]?.focus({ preventScroll: true });
+      retrouver(`${projetPropre(derniereCommande)}/${derniereCommande.numero}`);
       derniereCommande = null;
     }
   }
@@ -416,5 +486,5 @@ export function creerRegistre(dossier, contenu) {
       afficherErreur(erreur);
     }
   }
-  return { charger, afficher };
+  return { charger, afficher, rendreListe };
 }
