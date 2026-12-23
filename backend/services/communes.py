@@ -266,8 +266,11 @@ def _lecture(conn: sqlite3.Connection, emp: Emplacements, numero: str, acheteur:
     return {
         **commune,
         "dossier": emp.dossier,
-        # Lu des lignes elles-mêmes : juste même si une synchronisation est en retard.
-        "statut_affiche": communes_sync.statut_deduit(
+        # Lu des lignes elles-mêmes : juste même si une synchronisation est en retard. Sans toutes
+        # les lignes (projet hors ligne), le dernier statut connu.
+        "statut_affiche": statut_affiche(commune)
+        if manquants
+        else communes_sync.statut_deduit(
             commune["type"], commune["statut"], [ligne for lp in lignes.values() for ligne in lp]
         ),
         "acheteur": acheteur,
@@ -419,7 +422,20 @@ def patch_commune(
         }
         apres = {**apres, **modifs}
         engagee = communes_sync.est_engagee(apres["type"], apres["statut"])
-        if (not engagee or modifs.get("archive")) and _a_recu(ref, emp, numero):
+        participants = set(communes_sync.lire_participants(ref, numero))
+        manquants = sorted(participants - set(emp.projets))
+        renonce = not engagee or modifs.get("archive")
+        if renonce and manquants and communes_sync.est_engagee(avant["type"], avant["statut"]):
+            raise ErreurMetier(
+                f"Projets hors ligne : {', '.join(manquants)}. Impossible de savoir s'ils ont déjà"
+                " reçu des pièces : réessayer à leur retour.",
+                503,
+            )
+        if apres["fournisseur_nom"] != avant["fournisseur_nom"]:
+            _check_fournisseur_des_projets(
+                emp, apres["fournisseur_nom"], participants & set(emp.projets)
+            )
+        if renonce and _a_recu(ref, emp, numero):
             raise ErreurMetier(
                 f"{numero} a déjà reçu des pièces : elle reste une commande passée, ni refusée,"
                 " ni ramenée au devis, ni archivée. Pour renoncer au reste, ramener la quantité"
@@ -440,7 +456,7 @@ def patch_commune(
 
 
 def _a_recu(ref: sqlite3.Connection, emp: Emplacements, numero: str) -> bool:
-    """Une copie de la commune a reçu des pièces (projets hors ligne non lus)."""
+    """Une copie de la commune a reçu des pièces (les projets hors ligne ne sont pas lus)."""
     participants = communes_sync.lire_participants(ref, numero)
     return any(
         ligne["qte_recue"] > 0
@@ -478,7 +494,7 @@ def _check_projet(emp: Emplacements, projet: str) -> None:
 
 
 def _check_fournisseur_des_projets(emp: Emplacements, nom: str, projets: set[str]) -> None:
-    """Chaque projet qui rejoint la commune peut porter son fournisseur."""
+    """Chaque projet écrit peut porter le fournisseur de la commune."""
     for projet in sorted(projets):
         communes_sync.verifier_fournisseur(emp.projets[projet], projet, nom, emp.organisme)
 
@@ -578,7 +594,7 @@ def add_lignes(
     try:
         deja = set(communes_sync.lire_participants(ref, numero))
         fournisseur = _get(ref, numero)["fournisseur_nom"]
-        _check_fournisseur_des_projets(emp, fournisseur, set(par_projet) - deja)
+        _check_fournisseur_des_projets(emp, fournisseur, set(par_projet))
         communes_sync.augmenter_version(ref, numero)
         commune = _get(ref, numero)
         locaux = {p: _numero_local(ref, emp, commune, p, compte.nom) for p in par_projet}

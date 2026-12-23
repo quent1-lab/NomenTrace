@@ -163,11 +163,11 @@ function synthese(noeud) {
 }
 
 // Intervalles semi-ouverts. Les dates réelles incluent déjà tous les décalages du serveur.
-// Une feuille terminée figée avant la pause conserve la totalité de ses jours calendaires.
+// Une feuille terminée figée avant une pause ne s'y arrête pas : ses jours travaillés, comptés par
+// le serveur, ne sont plus ceux que laissent les pauses, et sa barre reste entière.
 function joursTravailles(t, pauses) {
   const debut = jr(t.debut);
   const fin = jr(t.fin) + 1;
-  if (!t.a_sous_taches && t.avancement >= 100 && t.duree === fin - debut) return [{ debut, fin }];
   const plages = [];
   let jour = debut;
   for (const p of pauses) {
@@ -177,6 +177,8 @@ function joursTravailles(t, pauses) {
     jour = Math.max(jour, jr(p.fin) + 1);
   }
   if (jour < fin) plages.push({ debut: jour, fin });
+  const travailles = plages.reduce((n, p) => n + p.fin - p.debut, 0);
+  if (!t.a_sous_taches && !t.synthese && t.avancement >= 100 && t.duree !== travailles) return [{ debut, fin }];
   return plages;
 }
 
@@ -802,7 +804,7 @@ function glisserDansLeTemps(temps) {
 // --- État, navigation -------------------------------------------------------------------------
 
 function contexteFiche() {
-  const ctx = { donnees: etat.donnees, index: etat.index, recharger, rangsBlocs: etat.rangsBlocs };
+  const ctx = { donnees: etat.donnees, index: etat.index, recharger, saisieEnregistree: () => { etat.selection.modifiee = false; }, rangsBlocs: etat.rangsBlocs };
   if (etat.vue === "taches" && !telephone.matches) {
     ctx.choisir = (id) => {
       if (!quitterFiche(etat.selection)) return;

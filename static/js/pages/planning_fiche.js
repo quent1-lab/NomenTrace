@@ -346,14 +346,14 @@ export async function ouvrirFicheTache(identifiant, ctx, zone = null) {
     const nouvelles = { composants: choisies.filter((v) => v.startsWith("C:")).map((v) => v.slice(2)), ensembles: choisies.filter((v) => v.startsWith("E:")).map((v) => v.slice(2)) };
     if (ecrit("pieces") && JSON.stringify([...nouvelles.composants].sort()) + JSON.stringify([...nouvelles.ensembles].sort()) !== JSON.stringify([...tache.pieces.composants].sort()) + JSON.stringify([...tache.pieces.ensembles].sort())) modifs.pieces = nouvelles;
     if (!Object.keys(modifs).length) return fermer();
-    if (await executer(() => api.patchTache(identifiant, modifs), ctx, null, alerte)) fermer();
+    if (await executer(async () => { await api.patchTache(identifiant, modifs); ctx.saisieEnregistree(); }, ctx, null, alerte)) fermer();
   }
 
   formulaire.addEventListener("submit", enregistrer);
   const actions = el(
     "div",
     { class: "actions-formulaire" },
-    el("button", { type: "button", class: "bouton bouton--discret bouton--danger si-planning", onclick: async () => { if (window.confirm(`Archiver la tâche « ${tache.nom} » ?`) && (await executer(() => api.archiverTache(identifiant), ctx, "Tâche archivée."))) fermer(); } }, "Archiver"),
+    el("button", { type: "button", class: "bouton bouton--discret bouton--danger si-planning", onclick: async () => { if (window.confirm(`Archiver la tâche « ${tache.nom} » ?`) && (await executer(async () => { await api.archiverTache(identifiant); ctx.saisieEnregistree(); }, ctx, "Tâche archivée."))) fermer(); } }, "Archiver"),
     el("span", { class: "planning-fiche__espace" }),
     zone ? null : el("button", { type: "button", class: "bouton bouton--discret", onclick: fermer }, "Fermer"),
     peutEcrire() && (planning || assigne) ? el("button", { type: "submit", class: "bouton" }, "Enregistrer") : null,

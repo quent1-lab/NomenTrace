@@ -123,3 +123,20 @@ def test_apercu_malgre_une_base_illisible(app: FastAPI, gestion: TestClient) -> 
     assert reponse.status_code == 200, reponse.text
     assert len(reponse.json()["hors_ligne"]) == 1
     assert [p["projet"] for p in reponse.json()["projets"]] == [PROJET]
+
+
+def test_tache_figee_corrigee_ou_decalee(app: FastAPI, gestion: TestClient) -> None:  # noqa: F811
+    """Une fin tapée un jour de pause est refusée ; décalée, la tâche garde ses dix jours."""
+    lot = _lot(gestion)
+    _pause(gestion, _f(9), _f(14))
+    finie = _tache(gestion, lot, _f(5), _f(20), avancement=100)
+    _pause(gestion, _f(2), _f(3))
+    url = f"{API}/taches/{finie}"
+    assert gestion.patch(url, json={"fin": _f(12)}).status_code == 400
+    assert _dates(app)[finie] == (_f(5), _f(20))
+    avant = _tache(gestion, lot, _f(4), _f(6))
+    assert gestion.patch(url, json={"precedentes": [avant]}).status_code == 200
+    assert gestion.post(f"{API}/taches/{avant}/decalage").status_code == 200
+    duree = "SELECT duree FROM v_tache_feuille ORDER BY id LIMIT 1"
+    assert lire(app, PROJET, duree) == [(10,)]
+    assert _dates(app)[finie][0] == _f(7)

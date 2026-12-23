@@ -1082,14 +1082,14 @@ def test_statut_refuse_visible_malgre_un_projet_hors_ligne(
 
 
 def test_prix_propose_precis_pour_un_gros_lot(app: FastAPI, client: TestClient) -> None:
-    """1 € TTC à 20 % : 120 lots au prix proposé font 100 € HT, pas 99,60 €."""
+    """1 € TTC à 20 % : 1 200 lots au prix proposé font 1 000 € HT, pas 996 €."""
     identifiant = composant(client, PROJET, "Farnell")
-    corps = {"pu_releve": 1, "base_prix_releve": "TTC", "qte_besoin": 120}
+    corps = {"pu_releve": 1, "base_prix_releve": "TTC", "qte_besoin": 1200}
     reponse = client.patch(f"/p/{PROJET}/api/composants/{identifiant}", json=corps)
     assert reponse.status_code == 200, reponse.text
     projets = {p["projet"]: p["composants"] for p in client.get(f"{URL}/candidats").json()}
     (candidat,) = [c for c in projets[PROJET] if c["id"] == identifiant]
-    assert round(120 * candidat["prix_lot_ht"], 2) == 100.0
+    assert round(1200 * candidat["prix_lot_ht"], 2) == 1000.0
 
 
 def test_commune_lisible_malgre_une_base_illisible(
@@ -1107,3 +1107,61 @@ def test_commune_lisible_malgre_une_base_illisible(
     modifiee = client.patch(f"{URL}/{exemple}", json={"montant_commande_ht": 410})
     assert modifiee.status_code == 200, modifiee.text
     assert modifiee.json()["synchronisation"]["manquants"] == ["beta"]
+
+
+def test_commande_passee_non_annulable_avec_un_projet_hors_ligne(
+    app: FastAPI, client: TestClient, passee: str
+) -> None:
+    """Un projet non lu a peut-être reçu des pièces : ni refus, ni archivage, ni « Livré »."""
+    lue = client.get(f"{URL}/{passee}").json()
+    (alpha,) = [p for p in lue["projets"] if p["projet"] == PROJET]
+    recues = [
+        {"projet": PROJET, "id": x["id"], "qte_recue_lue": 0, "qte": x["qte_commandee"]}
+        for x in alpha["lignes"]
+    ]
+    reponse = client.post(f"{URL}/{passee}/reception", json={"lignes": recues})
+    assert reponse.status_code in (200, 201), reponse.text
+    beta = app.state.registre.projets.pop("beta")
+    try:
+        assert client.get(f"{URL}/{passee}").json()["statut_affiche"] == "Livre partiel"
+        assert client.patch(f"{URL}/{passee}", json={"statut": "Refuse"}).status_code == 503
+        assert client.delete(f"{URL}/{passee}").status_code == 503
+    finally:
+        app.state.registre.projets["beta"] = beta
+
+
+def test_nouveau_fournisseur_verifie_dans_chaque_projet(
+    app: FastAPI, client: TestClient, exemple: str
+) -> None:
+    """Fournisseur absent d'un participant : ni l'en-tête ni aucune copie ne change."""
+    autre = next(f for f in client.get(f"{URL}/fournisseurs").json() if f != "Farnell")
+    conn = db.connect(base(app, "beta"), creer=False)
+    try:
+        with db.transaction(conn):
+            conn.execute("UPDATE reglages_imposes SET propagation = 1")
+            conn.execute("DELETE FROM fournisseur WHERE nom = ?", (autre,))
+            conn.execute("UPDATE reglages_imposes SET propagation = 0")
+    finally:
+        conn.close()
+    reponse = client.patch(f"{URL}/{exemple}", json={"fournisseur_nom": autre})
+    assert reponse.status_code == 409, reponse.text
+    assert client.get(f"{URL}/{exemple}").json()["fournisseur_nom"] == "Farnell"
+    assert copie(app, PROJET, exemple)["fournisseur_nom"] == "Farnell"
+
+
+def test_fournisseur_libre_ecrit_autrement_refuse_avant_ecriture(
+    app: FastAPI, client: TestClient
+) -> None:
+    a = composant(client, PROJET, "Farnell")
+    conn = db.connect(base(app, PROJET), creer=False)
+    try:
+        with db.transaction(conn):
+            conn.execute("UPDATE reglages_imposes SET propagation = 1, fournisseurs_libres = 1")
+            conn.execute("UPDATE fournisseur SET nom = 'FARNELL' WHERE nom = 'Farnell'")
+            conn.execute("UPDATE reglages_imposes SET propagation = 0")
+    finally:
+        conn.close()
+    corps = {"fournisseur_nom": "Farnell", "lignes": [ligne(PROJET, a, 1, 5.0)]}
+    reponse = client.post(URL, json=corps)
+    assert reponse.status_code == 409 and "FARNELL" in reponse.json()["erreur"], reponse.text
+    assert client.get(URL).json()["communes"] == []

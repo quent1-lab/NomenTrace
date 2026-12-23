@@ -47,13 +47,15 @@ function suivreSaisie(fiche, selection) {
 export function vueLots(ctx, selection, garde, poleFiltre) {
   const lots = el("aside", { class: "planning-colonne", "aria-label": "Lots" });
   const liste = el("section", { class: "planning-colonne", "aria-label": "Tâches du lot" });
-  const fiche = el("section", { class: "planning-colonne planning-colonne--fiche", "aria-label": "Fiche de la tâche" });
+  // Page redessinée (sous-tâche ajoutée, fenêtre rétrécie) : une saisie en cours garde sa fiche.
+  const enCours = selection.modifiee ? selection.fiche : null;
+  const fiche = enCours ?? el("section", { class: "planning-colonne planning-colonne--fiche", "aria-label": "Fiche de la tâche" });
+  selection.fiche = fiche;
   const visibles = new Map();
   const boutons = new Map();
   const parLot = new Map();
 
-  selection.modifiee = false;
-  suivreSaisie(fiche, selection);
+  if (!enCours) suivreSaisie(fiche, selection);
 
   function choisir(id) {
     selection.modifiee = false;
@@ -86,7 +88,8 @@ export function vueLots(ctx, selection, garde, poleFiltre) {
       liste.append(b);
     }
     if (!taches.length) liste.append(el("p", { class: "planning-vide" }, "Aucune tâche à afficher."));
-    choisir(boutons.has(selection.tache) ? selection.tache : taches[0]?.id);
+    if (selection.modifiee && boutons.has(selection.tache)) boutons.get(selection.tache).setAttribute("aria-pressed", "true");
+    else choisir(boutons.has(selection.tache) ? selection.tache : taches[0]?.id);
   }
 
   for (const pole of ctx.donnees.poles) {

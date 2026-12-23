@@ -236,6 +236,14 @@ def _fiche_a_placer(conn: sqlite3.Connection, nom: str, organisme: Path | None) 
         fiche = fournisseurs_communs.fiche_de_la_base(organisme, nom)
         if fiche is None:
             raise Conflit(f"Le fournisseur « {nom} » n'est plus dans la base de l'organisme.")
+        # Même fournisseur, écrit autrement (casse, espaces) : la copie ne pourrait pas le citer.
+        voisins = {n for (n,) in conn.execute("SELECT nom FROM fournisseur")} | {fiche["nom"]}
+        cle = fournisseurs_communs.cle_nom(nom)
+        autres = sorted(n for n in voisins if n != nom and fournisseurs_communs.cle_nom(n) == cle)
+        if autres:
+            raise Conflit(
+                f"Le fournisseur « {nom} » y est écrit « {autres[0]} » : accorder les deux noms."
+            )
         return fiche
     if ligne is None:
         raise Conflit(

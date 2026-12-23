@@ -127,6 +127,8 @@ def _dates_a_enregistrer(
         return dates, {c: (lues[c], r) for c, r in retenues.items() if r != lues[c]}
     if actuel["hors_pauses"]:
         dates = {champ: apres for champ, (_, apres) in changes.items()}
+        for tapee in dates.values():
+            pauses.enregistrer(tapee)  # Refuse un jour de pause ; la date, elle, reste réelle.
         if dates:
             dates["duree_figee"] = pauses.jours_travailles(nouveau_debut, nouvelle_fin)
         return dates, changes

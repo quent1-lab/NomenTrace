@@ -194,7 +194,8 @@ def decalage_suivantes(conn: sqlite3.Connection, identifiant: str, jour: date) -
             continue
         borne = max(fins[p] for p in t["precedentes"])
         if debuts[t_id] <= borne:
-            duree = _jour(t["fin_saisie"]) - _jour(t["debut_saisi"])
+            # Jours travaillés : les dates d'une tâche figée comptent aussi ses jours de pause.
+            duree = timedelta(days=round(t["duree"]) - 1)
             debut_saisi = (_jour(borne) + timedelta(days=1)).isoformat()
             fin_saisie = (_jour(debut_saisi) + duree).isoformat()
             debut = pauses.afficher(debut_saisi)

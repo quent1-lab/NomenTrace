@@ -71,13 +71,13 @@ def list_fournisseurs(code: str, request: Request, compte: Compte, conn: ConnCom
 
 
 def _arrondir_candidats(projets: list[dict]) -> list[dict]:
-    """Prix proposé à quatre décimales : repris dans une ligne, il se multiplie par les lots
+    """Prix proposé à six décimales : repris dans une ligne, il se multiplie par les lots
     (1 € TTC, 120 lots : 100 € HT, et non 99,60 €)."""
     arrondis = round_output(projets)
     for brut, arrondi in zip(projets, arrondis, strict=True):
         for k, sortie in zip(brut["composants"], arrondi["composants"], strict=True):
             if k["prix_lot_ht"] is not None:
-                sortie["prix_lot_ht"] = round(k["prix_lot_ht"], 4)
+                sortie["prix_lot_ht"] = round(k["prix_lot_ht"], 6)
     return arrondis
 
 
